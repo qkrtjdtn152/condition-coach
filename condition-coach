@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>선수용 30초 컨디션 체크 & AI 리커버리 코치</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans KR', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              950: '#0a1120',
+              900: '#0f172a',
+              800: '#1e293b',
+            },
+            electric: {
+              400: '#38bdf8',
+              500: '#0ea5e9',
+              600: '#0284c7',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+      background-color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .score-transition {
+      transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .hide-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .hide-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="text-slate-900 min-h-screen pb-16">
+  <!-- Header -->
+  <header class="bg-navy-950 text-white sticky top-0 z-30 border-b border-slate-800 shadow-lg">
+    <div class="max-w-lg mx-auto px-4 py-3.5 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-electric-600/20 border border-electric-500/40 flex items-center justify-center text-electric-400">
+          <i data-lucide="activity" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight leading-tight">30초 컨디션 체크</h1>
+          <p class="text-[11px] text-slate-400 leading-tight">AI 리커버리 &amp; 트레이닝 코치</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="tab-check-btn" onclick="switchTab('check')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-electric-600 text-white transition">체크</button>
+        <button id="tab-history-btn" onclick="switchTab('history')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">기록</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-lg mx-auto px-4 pt-4 space-y-4">
+    <!-- Check-In View -->
+    <div id="view-check" class="space-y-4">
+
+      <!-- 1. Mode Toggle (Top Switch) -->
+      <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <button id="mode-offseason" onclick="setMode('offseason')" class="py-2.5 px-3 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 transition shadow-sm bg-navy-900 text-white">
+            <i data-lucide="dumbbell" class="w-4 h-4"></i>
+            <span>비시즌</span>
+          </button>
+          <button id="mode-inseason" onclick="setMode('inseason')" class="py-2.5 px-3 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 transition text-slate-500 hover:text-slate-800">
+            <i data-lucide="trophy" class="w-4 h-4"></i>
+            <span>시즌 중</span>
+          </button>
+        </div>
+
+        <!-- Off-season Phase Selector -->
+        <div id="offseason-options" class="mt-3">
+          <p class="text-[11px] font-semibold text-slate-500 mb-2 flex items-center gap-1">
+            <i data-lucide="calendar-range" class="w-3.5 h-3.5"></i>
+            비시즌 훈련 단계
+          </p>
+          <div class="grid grid-cols-3 gap-1.5" id="phase-buttons">
+            <button data-phase="휴식/회복기" onclick="setPhase('휴식/회복기')" class="phase-btn py-2 px-1.5 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 bg-slate-50 transition">휴식/회복기</button>
+            <button data-phase="기초 체력/근력 강화기" onclick="setPhase('기초 체력/근력 강화기')" class="phase-btn py-2 px-1.5 rounded-xl text-xs font-semibold border border-electric-500 text-electric-600 bg-sky-50 transition">기초 근력기</button>
+            <button data-phase="전지훈련 대비 피크기" onclick="setPhase('전지훈련 대비 피크기')" class="phase-btn py-2 px-1.5 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 bg-slate-50 transition">전지훈련 대비</button>
+          </div>
+        </div>
+
+        <!-- In-season MD Selector -->
+        <div id="inseason-options" class="mt-3 hidden">
+          <p class="text-[11px] font-semibold text-slate-500 mb-2 flex items-center gap-1">
+            <i data-lucide="calendar-check" class="w-3.5 h-3.5"></i>
+            경기 기준일 (Match Day)
+          </p>
+          <div class="flex gap-1.5 overflow-x-auto hide-scrollbar pb-1" id="md-buttons">
+            <button data-md="MD+1 회복" onclick="setMD('MD+1 회복')" class="md-btn shrink-0 py-2 px-3 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 bg-slate-50 transition">MD+1 회복</button>
+            <button data-md="MD+2" onclick="setMD('MD+2')" class="md-btn shrink-0 py-2 px-3 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 bg-slate-50 transition">MD+2</button>
+            <button data-md="MD-4" onclick="setMD('MD-4')" class="md-btn shrink-0 py-2 px-3 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 bg-slate-50 transition">MD-4</button>
+            <button data-md="MD-3" onclick="setMD('MD-3')" class="md-btn shrink-0 py-2 px-3 rounded-xl text-xs font-semibold border border-electric-500 text-electric-600 bg-sky-50 transition">MD-3</button>
+            <button data-md="MD-2" onclick="setMD('MD-2')" class="md-btn shrink-0 py-2 px-3 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 bg-slate-50 transition">MD-2</button>
+            <button data-md="MD-1" onclick="setMD('MD-1')" class="md-btn shrink-0 py-2 px-3 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 bg-slate-50 transition">MD-1</button>
+            <button data-md="MD 경기일" onclick="setMD('MD 경기일')" class="md-btn shrink-0 py-2 px-3 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 bg-slate-50 transition">MD 경기일</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Real-Time Readiness Score Card -->
+      <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">오늘의 컨디션 준비도</p>
+            <div class="flex items-baseline gap-1.5 mt-0.5">
+              <span id="readiness-score" class="text-4xl font-extrabold text-slate-900 score-transition">74</span>
+              <span class="text-sm font-semibold text-slate-400">/ 100</span>
+            </div>
+            <div id="readiness-badge" class="inline-flex items-center gap-1 mt-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+              <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+              보통 · 강도 조절 권장
+            </div>
+          </div>
+          <!-- Radial Progress Ring -->
+          <div class="relative w-20 h-20 shrink-0">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 36 36">
+              <path class="text-slate-100" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+              <path id="score-ring" class="text-amber-500 score-transition" stroke-width="3.5" stroke-dasharray="74, 100" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+            </svg>
+            <div class="absolute inset-0 flex items-center justify-center">
+              <i id="score-icon" data-lucide="zap" class="w-6 h-6 text-amber-500"></i>
+            </div>
+          </div>
+        </div>
+
+        <div id="guide-box" class="mt-3.5 pt-3.5 border-t border-slate-100">
+          <p class="text-xs font-bold text-navy-900 flex items-center gap-1.5 mb-1.5">
+            <i data-lucide="clipboard-list" class="w-4 h-4 text-electric-600"></i>
+            오늘의 권장 훈련 &amp; 회복 가이드
+          </p>
+          <p id="guide-summary" class="text-sm text-slate-700 leading-relaxed font-medium"></p>
+          <ul id="guide-bullets" class="mt-2 space-y-1.5 text-xs text-slate-600"></ul>
+        </div>
+      </section>
+
+      <!-- 3. 30-Second Quick Check-In Card -->
+      <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-navy-900 flex items-center gap-1.5">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500"></i>
+            30초 빠른 체크인
+          </h2>
+          <span class="text-[11px] font-medium text-slate-400">터치로 즉시 반영</span>
+        </div>
+
+        <!-- Position Selector -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">포지션</label>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button data-pos="GK" onclick="setPosition('GK')" class="pos-btn py-2 rounded-xl text-xs font-bold border border-navy-900 bg-navy-900 text-white transition">GK</button>
+            <button data-pos="DF" onclick="setPosition('DF')" class="pos-btn py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-600 transition">DF</button>
+            <button data-pos="MF" onclick="setPosition('MF')" class="pos-btn py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-600 transition">MF</button>
+            <button data-pos="FW" onclick="setPosition('FW')" class="pos-btn py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-600 transition">FW</button>
+          </div>
+        </div>
+
+        <!-- Subjective 1-5 Indicators -->
+        <div class="space-y-3">
+          <!-- Sleep -->
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="font-semibold text-slate-700">수면의 질</span>
+              <span id="label-sleep" class="font-bold text-electric-600">4 / 5 · 잘 잤음</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5" id="btns-sleep"></div>
+          </div>
+          <!-- Soreness -->
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="font-semibold text-slate-700">근육 피로도 <span class="text-[10px] font-normal text-slate-400">(1=매우 뻐근, 5=가벼움)</span></span>
+              <span id="label-soreness" class="font-bold text-electric-600">3 / 5 · 보통</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5" id="btns-soreness"></div>
+          </div>
+          <!-- Energy -->
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="font-semibold text-slate-700">에너지 / 컨디션</span>
+              <span id="label-energy" class="font-bold text-electric-600">4 / 5 · 좋음</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5" id="btns-energy"></div>
+          </div>
+          <!-- Stress -->
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="font-semibold text-slate-700">스트레스 <span class="text-[10px] font-normal text-slate-400">(1=높음, 5=편안함)</span></span>
+              <span id="label-stress" class="font-bold text-electric-600">4 / 5 · 안정</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5" id="btns-stress"></div>
+          </div>
+        </div>
+
+        <!-- Pain / Tightness Tags -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">통증 / 뻐근한 부위 (복수 선택)</label>
+          <div class="flex flex-wrap gap-1.5" id="pain-tags">
+            <button data-pain="없음" onclick="togglePain('없음')" class="pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-emerald-500 bg-emerald-50 text-emerald-700 transition">없음</button>
+            <button data-pain="어깨/손목" onclick="togglePain('어깨/손목')" class="pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 transition">어깨/손목</button>
+            <button data-pain="허리/골반" onclick="togglePain('허리/골반')" class="pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 transition">허리/골반</button>
+            <button data-pain="햄스트링" onclick="togglePain('햄스트링')" class="pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 transition">햄스트링</button>
+            <button data-pain="종아리/발목" onclick="togglePain('종아리/발목')" class="pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 transition">종아리/발목</button>
+            <button data-pain="무릎" onclick="togglePain('무릎')" class="pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 transition">무릎</button>
+          </div>
+        </div>
+
+        <!-- Optional Wearable Accordion -->
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+          <button type="button" onclick="toggleWearable()" class="w-full px-3.5 py-2.5 bg-slate-50 flex items-center justify-between text-xs font-bold text-slate-700">
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="watch" class="w-4 h-4 text-slate-500"></i>
+              웨어러블 데이터 입력 <span class="font-normal text-slate-400">(선택 · WHOOP/가민/애플워치)</span>
+            </span>
+            <i id="wearable-chevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform"></i>
+          </button>
+          <div id="wearable-panel" class="hidden p-3.5 bg-white border-t border-slate-100">
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-1">회복도 (%)</label>
+                <input id="input-recovery" type="number" min="0" max="100" placeholder="예: 72" oninput="updateWearable()" class="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-electric-500" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-1">HRV (ms)</label>
+                <input id="input-hrv" type="number" min="0" max="250" placeholder="예: 65" oninput="updateWearable()" class="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-electric-500" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-1">수면 시간</label>
+                <input id="input-sleep-hours" type="number" step="0.5" min="0" max="16" placeholder="예: 7.5" oninput="updateWearable()" class="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-electric-500" />
+              </div>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-2">입력 시 준비도 점수에 자동 반영됩니다. 비워두면 주관적 지표만으로 계산합니다.</p>
+          </div>
+        </div>
+
+        <!-- Save Today's Record Button -->
+        <button onclick="saveTodayRecord()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-900 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="save" class="w-4 h-4"></i>
+          오늘의 컨디션 기록 저장하기
+        </button>
+      </section>
+
+      <!-- 4. Hydration & Supplement Checklist -->
+      <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-sm font-bold text-navy-900 flex items-center gap-1.5">
+            <i data-lucide="droplets" class="w-4 h-4 text-sky-500"></i>
+            수분 &amp; 영양/보충제 체크리스트
+          </h2>
+          <span id="checklist-progress" class="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">0 / 5</span>
+        </div>
+        <div class="space-y-2" id="supplement-list"></div>
+      </section>
+
+      <!-- 5. One-Click AI Trainer Prompt Generator -->
+      <section class="bg-navy-950 text-white rounded-2xl p-4 shadow-lg border border-slate-800">
+        <div class="flex items-start justify-between gap-2 mb-2">
+          <div>
+            <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-electric-400 bg-electric-500/10 border border-electric-500/20 px-2 py-0.5 rounded-full mb-1.5">
+              <i data-lucide="sparkles" class="w-3 h-3"></i>
+              AI Trainer Agent
+            </span>
+            <h2 class="text-sm font-bold">맞춤형 AI 정밀 분석 요청</h2>
+            <p class="text-[11px] text-slate-400 mt-0.5">현재 입력된 컨디션 데이터를 구조화해 ChatGPT · 제미나이에 바로 붙여넣을 수 있게 복사합니다.</p>
+          </div>
+        </div>
+
+        <button onclick="copyAIPrompt()" class="w-full mt-2 py-3 rounded-xl bg-electric-600 hover:bg-electric-500 active:scale-[0.99] text-white font-bold text-sm flex items-center justify-center gap-2 transition shadow-md shadow-sky-900/40">
+          <i data-lucide="copy" class="w-4 h-4"></i>
+          AI 트레이너 정밀 분석 질문 복사하기
+        </button>
+
+        <!-- Collapsible Prompt Preview -->
+        <button type="button" onclick="togglePromptPreview()" class="w-full mt-2.5 text-[11px] text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1 transition">
+          <span>생성된 프롬프트 미리보기</span>
+          <i id="prompt-chevron" data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform"></i>
+        </button>
+        <div id="prompt-preview-box" class="hidden mt-2 p-3 rounded-xl bg-navy-900 border border-slate-700/80 text-[11px] text-slate-300 whitespace-pre-wrap leading-relaxed font-mono max-h-60 overflow-y-auto"></div>
+      </section>
+    </div>
+
+    <!-- History View -->
+    <div id="view-history" class="hidden space-y-4">
+      <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-navy-900">최근 컨디션 기록</h2>
+            <p class="text-[11px] text-slate-400">최근 7개의 저장된 기록을 보여줍니다.</p>
+          </div>
+          <button onclick="clearHistory()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 transition">기록 삭제</button>
+        </div>
+        <div id="history-list" class="space-y-2.5"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-navy-950 text-white text-xs font-semibold shadow-xl border border-slate-700 flex items-center gap-2 opacity-0 pointer-events-none transition-opacity duration-300 whitespace-nowrap">
+    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toast-msg">복사 완료! ChatGPT나 제미나이에 붙여넣어 보세요.</span>
+  </div>
+
+  <script>
+    // ---------- App State ----------
+    const STORAGE_KEY_STATE = 'athlete_coach_state_v1';
+    const STORAGE_KEY_HISTORY = 'athlete_coach_history_v1';
+
+    const DEFAULT_SUPPLEMENTS = [
+      { id: 'creatine', label: '크레아틴 3~5g + 수분 2L 이상', checked: false },
+      { id: 'magnesium', label: '마그네슘 (취침 1시간 전)', checked: false },
+      { id: 'omega3', label: '오메가3 (식후 복용)', checked: false },
+      { id: 'protein', label: 'EAA / 단백질 보충 (훈련 전후)', checked: false },
+      { id: 'nodrink', label: '액상과당 · 야식 피하기', checked: false }
+    ];
+
+    let state = {
+      mode: 'offseason',
+      phase: '기초 체력/근력 강화기',
+      md: 'MD-3',
+      position: 'GK',
+      sleep: 4,
+      soreness: 3,
+      energy: 4,
+      stress: 4,
+      pains: ['없음'],
+      recovery: '',
+      hrv: '',
+      sleepHours: '',
+      supplements: DEFAULT_SUPPLEMENTS
+    };
+
+    const LABELS = {
+      sleep: ['', '매우 나쁨', '부족함', '보통', '잘 잤음', '최상'],
+      soreness: ['', '매우 뻐근', '피로 높음', '보통', '가벼움', '회복 완료'],
+      energy: ['', '방전됨', '낮음', '보통', '좋음', '넘침'],
+      stress: ['', '매우 높음', '약간 높음', '보통', '안정', '매우 편안']
+    };
+
+    // ---------- Initialization ----------
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_STATE);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state = { ...state, ...parsed };
+          if (!Array.isArray(state.supplements) || state.supplements.length === 0) {
+            state.supplements = DEFAULT_SUPPLEMENTS;
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to load state:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Failed to save state:', e);
+      }
+    }
+
+    // ---------- UI Rendering ----------
+    function renderAll() {
+      // Mode buttons
+      const offBtn = document.getElementById('mode-offseason');
+      const inBtn = document.getElementById('mode-inseason');
+      const offOpts = document.getElementById('offseason-options');
+      const inOpts = document.getElementById('inseason-options');
+
+      if (state.mode === 'offseason') {
+        offBtn.className = 'py-2.5 px-3 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 transition shadow-sm bg-navy-900 text-white';
+        inBtn.className = 'py-2.5 px-3 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 transition text-slate-500 hover:text-slate-800';
+        offOpts.classList.remove('hidden');
+        inOpts.classList.add('hidden');
+      } else {
+        inBtn.className = 'py-2.5 px-3 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 transition shadow-sm bg-navy-900 text-white';
+        offBtn.className = 'py-2.5 px-3 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 transition text-slate-500 hover:text-slate-800';
+        inOpts.classList.remove('hidden');
+        offOpts.classList.add('hidden');
+      }
+
+      // Phase buttons
+      document.querySelectorAll('.phase-btn').forEach(btn => {
+        const active = btn.dataset.phase === state.phase;
+        btn.className = active
+          ? 'phase-btn py-2 px-1.5 rounded-xl text-xs font-semibold border border-electric-500 text-electric-600 bg-sky-50 transition'
+          : 'phase-btn py-2 px-1.5 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 bg-slate-50 transition';
+      });
+
+      // MD buttons
+      document.querySelectorAll('.md-btn').forEach(btn => {
+        const active = btn.dataset.md === state.md;
+        btn.className = active
+          ? 'md-btn shrink-0 py-2 px-3 rounded-xl text-xs font-semibold border border-electric-500 text-electric-600 bg-sky-50 transition'
+          : 'md-btn shrink-0 py-2 px-3 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 bg-slate-50 transition';
+      });
+
+      // Position buttons
+      document.querySelectorAll('.pos-btn').forEach(btn => {
+        const active = btn.dataset.pos === state.position;
+        btn.className = active
+          ? 'pos-btn py-2 rounded-xl text-xs font-bold border border-navy-900 bg-navy-900 text-white transition'
+          : 'pos-btn py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-600 transition';
+      });
+
+      // Subjective 1-5 buttons
+      ['sleep', 'soreness', 'energy', 'stress'].forEach(metric => {
+        const container = document.getElementById(`btns-${metric}`);
+        container.innerHTML = '';
+        for (let i = 1; i <= 5; i++) {
+          const active = state[metric] === i;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = i;
+          btn.onclick = () => {
+            state[metric] = i;
+            saveState();
+            renderAll();
+          };
+          btn.className = active
+            ? 'py-2 rounded-xl text-xs font-bold bg-electric-600 text-white shadow-sm transition'
+            : 'py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+          container.appendChild(btn);
+        }
+        document.getElementById(`label-${metric}`).textContent = `${state[metric]} / 5 · ${LABELS[metric][state[metric]]}`;
+      });
+
+      // Pain tags
+      document.querySelectorAll('.pain-btn').forEach(btn => {
+        const pain = btn.dataset.pain;
+        const active = state.pains.includes(pain);
+        if (pain === '없음') {
+          btn.className = active
+            ? 'pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-emerald-500 bg-emerald-50 text-emerald-700 transition'
+            : 'pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 transition';
+        } else {
+          btn.className = active
+            ? 'pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-rose-500 bg-rose-50 text-rose-700 transition'
+            : 'pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 transition';
+        }
+      });
+
+      // Wearable inputs
+      document.getElementById('input-recovery').value = state.recovery;
+      document.getElementById('input-hrv').value = state.hrv;
+      document.getElementById('input-sleep-hours').value = state.sleepHours;
+
+      // Supplements
+      renderSupplements();
+
+      // Readiness Score & Coaching Guide
+      const score = calculateReadiness();
+      renderReadiness(score);
+
+      // Prompt preview
+      document.getElementById('prompt-preview-box').textContent = buildAIPrompt(score);
+
+      // Render Icons
+      lucide.createIcons();
+    }
+
+    function renderSupplements() {
+      const list = document.getElementById('supplement-list');
+      list.innerHTML = '';
+      let checkedCount = 0;
+      state.supplements.forEach((item, idx) => {
+        if (item.checked) checkedCount++;
+        const row = document.createElement('label');
+        row.className = `flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition ${item.checked ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50 border-slate-200/80'}`;
+        row.innerHTML = `
+          <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleSupplement(${idx})" class="w-4 h-4 rounded accent-emerald-600 shrink-0" />
+          <span class="text-xs font-semibold ${item.checked ? 'text-emerald-800 line-through opacity-80' : 'text-slate-700'}">${item.label}</span>
+        `;
+        list.appendChild(row);
+      });
+      document.getElementById('checklist-progress').textContent = `${checkedCount} / ${state.supplements.length}`;
+    }
+
+    // ---------- Score & Coaching Logic ----------
+    function calculateReadiness() {
+      // Base subjective average (1-5 -> 0-100)
+      const subjAvg = (state.sleep + state.soreness + state.energy + state.stress) / 4;
+      let score = ((subjAvg - 1) / 4) * 100;
+
+      // Pain penalty
+      const activePains = state.pains.filter(p => p !== '없음');
+      score -= Math.min(activePains.length * 6, 18);
+
+      // Optional Wearable blending
+      const rec = parseFloat(state.recovery);
+      const slpH = parseFloat(state.sleepHours);
+      if (!isNaN(rec) && rec >= 0 && rec <= 100) {
+        score = score * 0.55 + rec * 0.45;
+      }
+      if (!isNaN(slpH) && slpH > 0) {
+        if (slpH >= 7.5) score += 4;
+        else if (slpH < 6) score -= 7;
+      }
+
+      return Math.max(10, Math.min(100, Math.round(score)));
+    }
+
+    function renderReadiness(score) {
+      const scoreEl = document.getElementById('readiness-score');
+      const badgeEl = document.getElementById('readiness-badge');
+      const ringEl = document.getElementById('score-ring');
+      const iconEl = document.getElementById('score-icon');
+
+      scoreEl.textContent = score;
+      ringEl.setAttribute('stroke-dasharray', `${score}, 100`);
+
+      let level = 'yellow';
+      if (score >= 80) {
+        level = 'green';
+        badgeEl.className = 'inline-flex items-center gap-1 mt-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+        badgeEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span>최상 · 고강도 훈련 가능';
+        ringEl.setAttribute('class', 'text-emerald-500 score-transition');
+        iconEl.setAttribute('class', 'w-6 h-6 text-emerald-500');
+      } else if (score >= 60) {
+        level = 'yellow';
+        badgeEl.className = 'inline-flex items-center gap-1 mt-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+        badgeEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span>보통 · 강도 조절 권장';
+        ringEl.setAttribute('class', 'text-amber-500 score-transition');
+        iconEl.setAttribute('class', 'w-6 h-6 text-amber-500');
+      } else {
+        level = 'red';
+        badgeEl.className = 'inline-flex items-center gap-1 mt-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800';
+        badgeEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-500"></span>주의 · 회복 집중 필요';
+        ringEl.setAttribute('class', 'text-rose-500 score-transition');
+        iconEl.setAttribute('class', 'w-6 h-6 text-rose-500');
+      }
+
+      // Generate coaching summary & bullets
+      const summaryEl = document.getElementById('guide-summary');
+      const bulletsEl = document.getElementById('guide-bullets');
+      const bullets = [];
+
+      if (state.mode === 'offseason') {
+        if (state.phase === '휴식/회복기') {
+          summaryEl.textContent = level === 'red'
+            ? '비시즌 회복기입니다. 오늘은 완전 휴식과 가벼운 스트레칭에 집중해 누적 피로를 완전히 털어내세요.'
+            : '관절과 신경계를 리셋하는 시기입니다. 무리한 고중량보다 가동성 확보와 가벼운 유산소로 몸을 깨우세요.';
+          bullets.push('존2(Zone 2) 유산소 20~30분 또는 가벼운 수영/사이클');
+          bullets.push('고관절 · 흉추 가동성(Mobility) 루틴 15분');
+        } else if (state.phase === '기초 체력/근력 강화기') {
+          summaryEl.textContent = level === 'green'
+            ? '근비대와 기초 파워를 쌓기 최적의 컨디션입니다! 하체·코어 메인 리프팅 볼륨을 계획대로 진행하세요.'
+            : level === 'yellow'
+              ? '피로가 살짝 남아있습니다. 메인 운동 중량은 유지하되 세트 수를 20% 줄이고 코어·보강에 집중하세요.'
+              : '피로 누적이 감지됩니다. 오늘은 무거운 바벨 대신 템포를 낮춘 테크닉 훈련과 폼롤러 회복으로 전환하세요.';
+          bullets.push(level === 'green' ? '메인 스트렝스(스쿼트/데드리프트/힙스러스트) 4세트 + 코어' : '머신/맨몸 기반 안정성 운동 및 볼륨 조절');
+          bullets.push('유산소 베이스 구축: 인터벌 또는 존2 러닝 25~35분');
+        } else {
+          summaryEl.textContent = level === 'green'
+            ? '전지훈련 대비 폭발력을 끌어올릴 타이밍입니다. 플라이오메트릭과 스피드 작업의 질을 극대화하세요.'
+            : '전지훈련 전 부상 방지가 최우선입니다. 고강도 점프/스프린트 양을 줄이고 회복과 퀄리티에 집중하세요.';
+          bullets.push('민첩성/반응속도 드릴은 짧은 휴식보다 완벽한 회복 후 수행');
+          bullets.push('체지방/체수분 관리 및 수면 7.5시간 이상 확보');
+        }
+      } else {
+        // In-season MD
+        if (state.md === 'MD+1 회복' || state.md === 'MD+2') {
+          summaryEl.textContent = '경기 직후 피로 해소와 염증 완화 구간입니다. 혈류 순환을 돕는 저강도 회복 루틴을 권장합니다.';
+          bullets.push('가벼운 사이클/조깅 15~20분 + 냉온욕 또는 폼롤러');
+          bullets.push('탄수화물/단백질 충분히 보충하고 수분 섭취 극대화');
+        } else if (state.md === 'MD-1' || state.md === 'MD 경기일') {
+          summaryEl.textContent = state.md === 'MD 경기일'
+            ? '경기 당일입니다! 새로운 자극 없이 신경계 활성화와 집중력, 수분·에너지 보충에 집중하세요.'
+            : '경기 전날(MD-1)입니다. 짧은 세트피스·반응 활성화 위주로 마치고 피로를 남기지 마세요.';
+          bullets.push('동적 스트레칭 + 짧은 반응성 activation (15~20분)');
+          bullets.push('야간 수면 리듬 유지 및 카페인/식사 타이밍 점검');
+        } else {
+          summaryEl.textContent = level === 'green'
+            ? `${state.md} 핵심 훈련일입니다. 컨디션이 좋으므로 전술·피지컬 강도를 100%로 소화해도 좋습니다.`
+            : level === 'yellow'
+              ? `${state.md} 훈련일이지만 약간의 피로가 있습니다. 본 훈련은 소화하되 추가 개인 운동은 가볍게 조절하세요.`
+              : `${state.md}이나 컨디션이 떨어져 있습니다. 코칭스태프와 볼륨 조절을 상의하고 회복에 집중하세요.`;
+          bullets.push('본 훈련 전/후 10분 웜업·쿨다운 철저히 수행');
+        }
+      }
+
+      // Position-specific bullet
+      if (state.position === 'GK') {
+        bullets.push('GK 특화: Y-T-W-L 어깨 안정화 + 손목 보강, 점프/다이빙 착지 부하 관리');
+      } else {
+        bullets.push(`${state.position} 특화: 햄스트링·내전근 편심성 보강 및 스프린트 쿨다운`);
+      }
+
+      // Pain-specific bullet
+      const activePains = state.pains.filter(p => p !== '없음');
+      if (activePains.length > 0) {
+        bullets.push(`주의 부위(${activePains.join(', ')}): 통증 유발 각도 제한 및 훈련 후 아이싱/이완 필수`);
+      }
+
+      bulletsEl.innerHTML = bullets.map(b => `<li class="flex items-start gap-1.5"><span class="text-electric-500 mt-0.5">•</span><span>${b}</span></li>`).join('');
+    }
+
+    // ---------- Actions ----------
+    function setMode(mode) {
+      state.mode = mode;
+      saveState();
+      renderAll();
+    }
+
+    function setPhase(phase) {
+      state.phase = phase;
+      saveState();
+      renderAll();
+    }
+
+    function setMD(md) {
+      state.md = md;
+      saveState();
+      renderAll();
+    }
+
+    function setPosition(pos) {
+      state.position = pos;
+      saveState();
+      renderAll();
+    }
+
+    function togglePain(pain) {
+      if (pain === '없음') {
+        state.pains = ['없음'];
+      } else {
+        state.pains = state.pains.filter(p => p !== '없음');
+        if (state.pains.includes(pain)) {
+          state.pains = state.pains.filter(p => p !== pain);
+        } else {
+          state.pains.push(pain);
+        }
+        if (state.pains.length === 0) state.pains = ['없음'];
+      }
+      saveState();
+      renderAll();
+    }
+
+    function toggleWearable() {
+      const panel = document.getElementById('wearable-panel');
+      const chev = document.getElementById('wearable-chevron');
+      panel.classList.toggle('hidden');
+      chev.classList.toggle('rotate-180');
+    }
+
+    function updateWearable() {
+      state.recovery = document.getElementById('input-recovery').value;
+      state.hrv = document.getElementById('input-hrv').value;
+      state.sleepHours = document.getElementById('input-sleep-hours').value;
+      saveState();
+      const score = calculateReadiness();
+      renderReadiness(score);
+      document.getElementById('prompt-preview-box').textContent = buildAIPrompt(score);
+    }
+
+    function toggleSupplement(idx) {
+      state.supplements[idx].checked = !state.supplements[idx].checked;
+      saveState();
+      renderSupplements();
+    }
+
+    function togglePromptPreview() {
+      const box = document.getElementById('prompt-preview-box');
+      const chev = document.getElementById('prompt-chevron');
+      box.classList.toggle('hidden');
+      chev.classList.toggle('rotate-180');
+    }
+
+    // ---------- AI Prompt Builder ----------
+    function buildAIPrompt(score) {
+      const modeText = state.mode === 'offseason'
+        ? `비시즌 (${state.phase})`
+        : `시즌 중 (${state.md})`;
+      const wearableLines = [];
+      if (state.recovery) wearableLines.push(`- 회복도(Recovery): ${state.recovery}%`);
+      if (state.hrv) wearableLines.push(`- HRV: ${state.hrv} ms`);
+      if (state.sleepHours) wearableLines.push(`- 수면 시간: ${state.sleepHours}시간`);
+      const wearableSection = wearableLines.length > 0
+        ? `\n[웨어러블 데이터]\n${wearableLines.join('\n')}`
+        : '\n[웨어러블 데이터]\n- 미입력 (주관적 지표 기반)';
+
+      return `당신은 프로 축구 구단 전담 스포츠 과학자이자 최고의 퍼포먼스/AT 트레이너입니다.
+아래 저의 오늘 컨디션 체크인 데이터를 바탕으로, 오늘 수행할 최적의 훈련/회복 루틴을 구체적으로 제안해 주세요.
+
+[기본 정보]
+- 포지션: ${state.position}${state.position === 'GK' ? ' (골키퍼)' : ''}
+- 현재 시기: ${modeText}
+- 계산된 준비도 점수: ${score} / 100
+
+[주관적 컨디션 지표 (1~5점)]
+- 수면의 질: ${state.sleep}/5 (${LABELS.sleep[state.sleep]})
+- 근육 피로도(높을수록 가벼움): ${state.soreness}/5 (${LABELS.soreness[state.soreness]})
+- 에너지/컨디션: ${state.energy}/5 (${LABELS.energy[state.energy]})
+- 스트레스(높을수록 편안함): ${state.stress}/5 (${LABELS.stress[state.stress]})
+- 통증/뻐근한 부위: ${state.pains.join(', ')}${wearableSection}
+
+[요청 사항]
+1. 오늘의 훈련 강도 판단 (GO / 조절 / 회복 집중)과 이유
+2. 오늘 당장 할 수 있는 맞춤형 워밍업·본운동(또는 보강/회복 루틴) 3~4가지 (세트/시간 포함)
+3. 통증 부위 및 포지션 특화 주의사항
+4. 오늘의 수분/영양/보충제 및 취침 전 회복 팁
+
+핵심만 명확하고 실전적으로 답변해 주세요.`;
+    }
+
+    function copyAIPrompt() {
+      const score = calculateReadiness();
+      const prompt = buildAIPrompt(score);
+      const textarea = document.createElement('textarea');
+      textarea.value = prompt;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('복사 완료! ChatGPT나 제미나이에 붙여넣어 보세요.');
+      } catch (err) {
+        showToast('복사에 실패했습니다. 미리보기를 열어 직접 복사해 주세요.');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // ---------- History Management ----------
+    function saveTodayRecord() {
+      const score = calculateReadiness();
+      const now = new Date();
+      const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const record = {
+        date: dateStr,
+        mode: state.mode === 'offseason' ? `비시즌·${state.phase.split(' ')[0]}` : `시즌·${state.md}`,
+        pos: state.position,
+        score,
+        pains: state.pains.join(', ')
+      };
+
+      let history = [];
+      try {
+        history = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY) || '[]');
+      } catch (e) {
+        history = [];
+      }
+      history.unshift(record);
+      history = history.slice(0, 7);
+      localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(history));
+      showToast('오늘의 컨디션 기록이 저장되었습니다.');
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('history-list');
+      let history = [];
+      try {
+        history = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY) || '[]');
+      } catch (e) {
+        history = [];
+      }
+
+      if (history.length === 0) {
+        list.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">저장된 기록이 없습니다.<br/>체크 탭에서 <strong>'오늘의 컨디션 기록 저장하기'</strong>를 눌러보세요.</div>`;
+        return;
+      }
+
+      list.innerHTML = history.map(item => {
+        const badgeClass = item.score >= 80
+          ? 'bg-emerald-100 text-emerald-800'
+          : item.score >= 60
+            ? 'bg-amber-100 text-amber-800'
+            : 'bg-rose-100 text-rose-800';
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold text-navy-900">${item.date}</span>
+                <span class="text-[10px] font-semibold text-slate-500 bg-white border border-slate-200 px-1.5 py-0.5 rounded">${item.mode}</span>
+                <span class="text-[10px] font-bold text-electric-600">${item.pos}</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-1">통증/뻐근함: ${item.pains}</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${badgeClass}">${item.score}점</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function clearHistory() {
+      localStorage.removeItem(STORAGE_KEY_HISTORY);
+      renderHistory();
+      showToast('최근 기록이 삭제되었습니다.');
+    }
+
+    function switchTab(tab) {
+      const checkView = document.getElementById('view-check');
+      const historyView = document.getElementById('view-history');
+      const checkBtn = document.getElementById('tab-check-btn');
+      const historyBtn = document.getElementById('tab-history-btn');
+
+      if (tab === 'check') {
+        checkView.classList.remove('hidden');
+        historyView.classList.add('hidden');
+        checkBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-electric-600 text-white transition';
+        historyBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+      } else {
+        checkView.classList.add('hidden');
+        historyView.classList.remove('hidden');
+        historyBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-electric-600 text-white transition';
+        checkBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+        renderHistory();
+      }
+    }
+
+    // ---------- Toast ----------
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'pointer-events-none');
+      }, 2400);
+    }
+
+    // Boot
+    loadState();
+    renderAll();
+    renderHistory();
+  </script>
+</body>
+</html>
