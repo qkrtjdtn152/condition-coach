@@ -215,15 +215,79 @@
         </div>
 
         <!-- Pain / Tightness Tags -->
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1.5">통증 / 뻐근한 부위 (복수 선택)</label>
-          <div class="flex flex-wrap gap-1.5" id="pain-tags">
-            <button data-pain="없음" onclick="togglePain('없음')" class="pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-emerald-500 bg-emerald-50 text-emerald-700 transition">없음</button>
-            <button data-pain="어깨/손목" onclick="togglePain('어깨/손목')" class="pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 transition">어깨/손목</button>
-            <button data-pain="허리/골반" onclick="togglePain('허리/골반')" class="pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 transition">허리/골반</button>
-            <button data-pain="햄스트링" onclick="togglePain('햄스트링')" class="pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 transition">햄스트링</button>
-            <button data-pain="종아리/발목" onclick="togglePain('종아리/발목')" class="pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 transition">종아리/발목</button>
-            <button data-pain="무릎" onclick="togglePain('무릎')" class="pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 transition">무릎</button>
+        <div class="space-y-4 pt-1">
+          <!-- Section A: Injury / Joint Pain -->
+          <div class="p-3 rounded-xl bg-rose-50/50 border border-rose-200/70 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-rose-800 flex items-center gap-1.5">
+                <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600"></i>
+                통증 부위 <span class="text-[10px] font-medium text-rose-600">(관절·인대·부상 주의)</span>
+              </label>
+              <span id="count-injury" class="text-[10px] font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">없음</span>
+            </div>
+            <div class="space-y-2" id="injury-tags">
+              <div>
+                <p class="text-[10px] font-semibold text-rose-700/80 mb-1">하체 / 발목 · 발</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <button data-injury="없음" onclick="toggleInjury('없음')" class="injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-emerald-500 bg-emerald-50 text-emerald-700 transition">없음</button>
+                  <button data-injury="발가락/발바닥" onclick="toggleInjury('발가락/발바닥')" class="injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">발가락/발바닥</button>
+                  <button data-injury="발목(외측/내측)" onclick="toggleInjury('발목(외측/내측)')" class="injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">발목(외측/내측)</button>
+                  <button data-injury="아킬레스건" onclick="toggleInjury('아킬레스건')" class="injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">아킬레스건</button>
+                  <button data-injury="정강이" onclick="toggleInjury('정강이')" class="injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">정강이</button>
+                  <button data-injury="무릎(전방/슬개건)" onclick="toggleInjury('무릎(전방/슬개건)')" class="injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">무릎(전방/슬개건)</button>
+                  <button data-injury="무릎(내측/외측)" onclick="toggleInjury('무릎(내측/외측)')" class="injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">무릎(내측/외측)</button>
+                  <button data-injury="사타구니(내전근 건)" onclick="toggleInjury('사타구니(내전근 건)')" class="injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">사타구니(내전근 건)</button>
+                  <button data-injury="고관절" onclick="toggleInjury('고관절')" class="injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">고관절</button>
+                </div>
+              </div>
+              <div>
+                <p class="text-[10px] font-semibold text-rose-700/80 mb-1">상체 / 코어 · GK</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <button data-injury="허리(요추)" onclick="toggleInjury('허리(요추)')" class="injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">허리(요추)</button>
+                  <button data-injury="골반/천장관절" onclick="toggleInjury('골반/천장관절')" class="injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">골반/천장관절</button>
+                  <button data-injury="어깨(회전근개)" onclick="toggleInjury('어깨(회전근개)')" class="injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">어깨(회전근개)</button>
+                  <button data-injury="팔꿈치" onclick="toggleInjury('팔꿈치')" class="injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">팔꿈치</button>
+                  <button data-injury="손목" onclick="toggleInjury('손목')" class="injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">손목</button>
+                  <button data-injury="손가락" onclick="toggleInjury('손가락')" class="injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">손가락</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section B: Muscle Soreness (DOMS) -->
+          <div class="p-3 rounded-xl bg-amber-50/50 border border-amber-200/70 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-amber-800 flex items-center gap-1.5">
+                <i data-lucide="flame" class="w-4 h-4 text-amber-600"></i>
+                근육통 부위 <span class="text-[10px] font-medium text-amber-600">(피로 · DOMS)</span>
+              </label>
+              <span id="count-doms" class="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">없음</span>
+            </div>
+            <div class="space-y-2" id="doms-tags">
+              <div>
+                <p class="text-[10px] font-semibold text-amber-700/80 mb-1">하체</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <button data-doms="없음" onclick="toggleDoms('없음')" class="doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-emerald-500 bg-emerald-50 text-emerald-700 transition">없음</button>
+                  <button data-doms="종아리" onclick="toggleDoms('종아리')" class="doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">종아리</button>
+                  <button data-doms="햄스트링" onclick="toggleDoms('햄스트링')" class="doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">햄스트링</button>
+                  <button data-doms="대퇴사두근(앞허벅지)" onclick="toggleDoms('대퇴사두근(앞허벅지)')" class="doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">대퇴사두근(앞허벅지)</button>
+                  <button data-doms="내전근(안쪽허벅지)" onclick="toggleDoms('내전근(안쪽허벅지)')" class="doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">내전근(안쪽허벅지)</button>
+                  <button data-doms="둔근(엉덩이)" onclick="toggleDoms('둔근(엉덩이)')" class="doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">둔근(엉덩이)</button>
+                </div>
+              </div>
+              <div>
+                <p class="text-[10px] font-semibold text-amber-700/80 mb-1">상체 / 코어</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <button data-doms="허리(척추기립근)" onclick="toggleDoms('허리(척추기립근)')" class="doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">허리(척추기립근)</button>
+                  <button data-doms="복부/코어" onclick="toggleDoms('복부/코어')" class="doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">복부/코어</button>
+                  <button data-doms="등/광배근" onclick="toggleDoms('등/광배근')" class="doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">등/광배근</button>
+                  <button data-doms="승모근/목" onclick="toggleDoms('승모근/목')" class="doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">승모근/목</button>
+                  <button data-doms="가슴" onclick="toggleDoms('가슴')" class="doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">가슴</button>
+                  <button data-doms="어깨(삼각근)" onclick="toggleDoms('어깨(삼각근)')" class="doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">어깨(삼각근)</button>
+                  <button data-doms="전완근/팔" onclick="toggleDoms('전완근/팔')" class="doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition">전완근/팔</button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -249,17 +313,17 @@
               <div>
                 <label class="block text-[10px] font-semibold text-slate-500 mb-1">수면 시간</label>
                 <input id="input-sleep-hours" type="number" step="0.5" min="0" max="16" placeholder="예: 7.5" oninput="updateWearable()" class="w-full px-2.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-electric-500" />
-              </div>
-            </div>
-            <p class="text-[10px] text-slate-400 mt-2">입력 시 준비도 점수에 자동 반영됩니다. 비워두면 주관적 지표만으로 계산합니다.</p>
-          </div>
+        <!-- Save & Reset Buttons -->
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="saveTodayRecord()" class="col-span-2 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-900 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            오늘의 컨디션 기록 저장하기
+          </button>
+          <button onclick="resetAllState()" class="py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-xs flex items-center justify-center gap-1 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            초기화
+          </button>
         </div>
-
-        <!-- Save Today's Record Button -->
-        <button onclick="saveTodayRecord()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-900 font-bold text-xs flex items-center justify-center gap-1.5 transition">
-          <i data-lucide="save" class="w-4 h-4"></i>
-          오늘의 컨디션 기록 저장하기
-        </button>
       </section>
 
       <!-- 4. Hydration & Supplement Checklist -->
@@ -344,7 +408,8 @@
       soreness: 3,
       energy: 4,
       stress: 4,
-      pains: ['없음'],
+      injuryPains: ['없음'],
+      domsPains: ['없음'],
       recovery: '',
       hrv: '',
       sleepHours: '',
@@ -365,6 +430,12 @@
         if (saved) {
           const parsed = JSON.parse(saved);
           state = { ...state, ...parsed };
+          if (!Array.isArray(state.injuryPains) || state.injuryPains.length === 0) {
+            state.injuryPains = ['없음'];
+          }
+          if (!Array.isArray(state.domsPains) || state.domsPains.length === 0) {
+            state.domsPains = ['없음'];
+          }
           if (!Array.isArray(state.supplements) || state.supplements.length === 0) {
             state.supplements = DEFAULT_SUPPLEMENTS;
           }
@@ -429,37 +500,37 @@
       // Subjective 1-5 buttons
       ['sleep', 'soreness', 'energy', 'stress'].forEach(metric => {
         const container = document.getElementById(`btns-${metric}`);
-        container.innerHTML = '';
-        for (let i = 1; i <= 5; i++) {
-          const active = state[metric] === i;
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.textContent = i;
-          btn.onclick = () => {
-            state[metric] = i;
-            saveState();
-            renderAll();
-          };
-          btn.className = active
-            ? 'py-2 rounded-xl text-xs font-bold bg-electric-600 text-white shadow-sm transition'
-            : 'py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
-          container.appendChild(btn);
-        }
-        document.getElementById(`label-${metric}`).textContent = `${state[metric]} / 5 · ${LABELS[metric][state[metric]]}`;
-      });
-
-      // Pain tags
-      document.querySelectorAll('.pain-btn').forEach(btn => {
-        const pain = btn.dataset.pain;
-        const active = state.pains.includes(pain);
+      // Injury / Joint Pain tags (Red / Rose)
+      const activeInjuries = state.injuryPains.filter(p => p !== '없음');
+      document.getElementById('count-injury').textContent = activeInjuries.length > 0 ? `${activeInjuries.length}개 선택됨` : '없음';
+      document.querySelectorAll('.injury-btn').forEach(btn => {
+        const pain = btn.dataset.injury;
+        const active = state.injuryPains.includes(pain);
         if (pain === '없음') {
           btn.className = active
-            ? 'pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-emerald-500 bg-emerald-50 text-emerald-700 transition'
-            : 'pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 transition';
+            ? 'injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-emerald-500 bg-emerald-50 text-emerald-700 transition'
+            : 'injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition';
         } else {
           btn.className = active
-            ? 'pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-rose-500 bg-rose-50 text-rose-700 transition'
-            : 'pain-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 transition';
+            ? 'injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-bold border border-rose-600 bg-rose-600 text-white shadow-sm transition'
+            : 'injury-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 hover:border-rose-300 transition';
+        }
+      });
+
+      // Muscle Soreness / DOMS tags (Amber / Orange)
+      const activeDoms = state.domsPains.filter(p => p !== '없음');
+      document.getElementById('count-doms').textContent = activeDoms.length > 0 ? `${activeDoms.length}개 선택됨` : '없음';
+      document.querySelectorAll('.doms-btn').forEach(btn => {
+        const pain = btn.dataset.doms;
+        const active = state.domsPains.includes(pain);
+        if (pain === '없음') {
+          btn.className = active
+            ? 'doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-emerald-500 bg-emerald-50 text-emerald-700 transition'
+            : 'doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 transition';
+        } else {
+          btn.className = active
+            ? 'doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-bold border border-amber-500 bg-amber-500 text-white shadow-sm transition'
+            : 'doms-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 hover:border-amber-300 transition';
         }
       });
 
@@ -505,9 +576,13 @@
       const subjAvg = (state.sleep + state.soreness + state.energy + state.stress) / 4;
       let score = ((subjAvg - 1) / 4) * 100;
 
-      // Pain penalty
-      const activePains = state.pains.filter(p => p !== '없음');
-      score -= Math.min(activePains.length * 6, 18);
+      // Injury pain penalty (heavier: injury risk)
+      const activeInjuries = state.injuryPains.filter(p => p !== '없음');
+      score -= Math.min(activeInjuries.length * 8, 28);
+
+      // Muscle soreness / DOMS penalty (lighter: normal fatigue)
+      const activeDoms = state.domsPains.filter(p => p !== '없음');
+      score -= Math.min(activeDoms.length * 2.5, 10);
 
       // Optional Wearable blending
       const rec = parseFloat(state.recovery);
@@ -604,25 +679,71 @@
 
       // Position-specific bullet
       if (state.position === 'GK') {
-        bullets.push('GK 특화: Y-T-W-L 어깨 안정화 + 손목 보강, 점프/다이빙 착지 부하 관리');
-      } else {
-        bullets.push(`${state.position} 특화: 햄스트링·내전근 편심성 보강 및 스프린트 쿨다운`);
-      }
+      // Injury vs Muscle Soreness distinct bullets
+      const activeInjuries = state.injuryPains.filter(p => p !== '없음');
+      const activeDoms = state.domsPains.filter(p => p !== '없음');
 
-      // Pain-specific bullet
-      const activePains = state.pains.filter(p => p !== '없음');
-      if (activePains.length > 0) {
-        bullets.push(`주의 부위(${activePains.join(', ')}): 통증 유발 각도 제한 및 훈련 후 아이싱/이완 필수`);
+      if (activeInjuries.length > 0) {
+        bullets.push(`<strong class="text-rose-600">[부상 경고] 통증 부위(${activeInjuries.join(', ')})</strong>: 관절·인대 부하 제한, 통증 유발 동작 중단 및 아이싱/물리치료 점검 권장`);
+      }
+      if (activeDoms.length > 0) {
+        bullets.push(`<strong class="text-amber-600">[피로 관리] 근육통 부위(${activeDoms.join(', ')})</strong>: 폼롤러 이완, 동적 스트레칭, 가벼운 순환 운동으로 회복 촉진 권장`);
       }
 
       bulletsEl.innerHTML = bullets.map(b => `<li class="flex items-start gap-1.5"><span class="text-electric-500 mt-0.5">•</span><span>${b}</span></li>`).join('');
     }
-
-    // ---------- Actions ----------
-    function setMode(mode) {
-      state.mode = mode;
+    function toggleInjury(pain) {
+      if (pain === '없음') {
+        state.injuryPains = ['없음'];
+      } else {
+        state.injuryPains = state.injuryPains.filter(p => p !== '없음');
+        if (state.injuryPains.includes(pain)) {
+          state.injuryPains = state.injuryPains.filter(p => p !== pain);
+        } else {
+          state.injuryPains.push(pain);
+        }
+        if (state.injuryPains.length === 0) state.injuryPains = ['없음'];
+      }
       saveState();
       renderAll();
+    }
+
+    function toggleDoms(pain) {
+      if (pain === '없음') {
+        state.domsPains = ['없음'];
+      } else {
+        state.domsPains = state.domsPains.filter(p => p !== '없음');
+        if (state.domsPains.includes(pain)) {
+          state.domsPains = state.domsPains.filter(p => p !== pain);
+        } else {
+          state.domsPains.push(pain);
+        }
+        if (state.domsPains.length === 0) state.domsPains = ['없음'];
+      }
+      saveState();
+      renderAll();
+    }
+
+    function resetAllState() {
+      state = {
+        mode: 'offseason',
+        phase: '기초 체력/근력 강화기',
+        md: 'MD-3',
+        position: 'GK',
+        sleep: 4,
+        soreness: 3,
+        energy: 4,
+        stress: 4,
+        injuryPains: ['없음'],
+        domsPains: ['없음'],
+        recovery: '',
+        hrv: '',
+        sleepHours: '',
+        supplements: DEFAULT_SUPPLEMENTS.map(item => ({ ...item, checked: false }))
+      };
+      saveState();
+      renderAll();
+      showToast('모든 체크 항목이 초기화되었습니다.');
     }
 
     function setPhase(phase) {
@@ -715,12 +836,17 @@
 - 근육 피로도(높을수록 가벼움): ${state.soreness}/5 (${LABELS.soreness[state.soreness]})
 - 에너지/컨디션: ${state.energy}/5 (${LABELS.energy[state.energy]})
 - 스트레스(높을수록 편안함): ${state.stress}/5 (${LABELS.stress[state.stress]})
-- 통증/뻐근한 부위: ${state.pains.join(', ')}${wearableSection}
+
+[통증 부위 (관절·인대)]
+- ${state.injuryPains.join(', ')}
+
+[근육통 부위 (피로·DOMS)]
+- ${state.domsPains.join(', ')}${wearableSection}
 
 [요청 사항]
 1. 오늘의 훈련 강도 판단 (GO / 조절 / 회복 집중)과 이유
 2. 오늘 당장 할 수 있는 맞춤형 워밍업·본운동(또는 보강/회복 루틴) 3~4가지 (세트/시간 포함)
-3. 통증 부위 및 포지션 특화 주의사항
+3. 통증 부위(부상 주의) 및 근육통 부위(DOMS)별 차별화된 관리/주의사항
 4. 오늘의 수분/영양/보충제 및 취침 전 회복 팁
 
 핵심만 명확하고 실전적으로 답변해 주세요.`;
@@ -754,7 +880,8 @@
         mode: state.mode === 'offseason' ? `비시즌·${state.phase.split(' ')[0]}` : `시즌·${state.md}`,
         pos: state.position,
         score,
-        pains: state.pains.join(', ')
+        injuries: state.injuryPains.join(', '),
+        doms: state.domsPains.join(', ')
       };
 
       let history = [];
@@ -790,6 +917,8 @@
           : item.score >= 60
             ? 'bg-amber-100 text-amber-800'
             : 'bg-rose-100 text-rose-800';
+        const injuryText = item.injuries || item.pains || '없음';
+        const domsText = item.doms || '없음';
         return `
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
             <div>
@@ -798,7 +927,8 @@
                 <span class="text-[10px] font-semibold text-slate-500 bg-white border border-slate-200 px-1.5 py-0.5 rounded">${item.mode}</span>
                 <span class="text-[10px] font-bold text-electric-600">${item.pos}</span>
               </div>
-              <p class="text-[11px] text-slate-500 mt-1">통증/뻐근함: ${item.pains}</p>
+              <p class="text-[11px] text-rose-600 font-medium mt-1">통증(관절·인대): ${injuryText}</p>
+              <p class="text-[11px] text-amber-600 font-medium">근육통(DOMS): ${domsText}</p>
             </div>
             <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${badgeClass}">${item.score}점</span>
           </div>
