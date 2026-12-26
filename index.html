@@ -24,28 +24,28 @@
   <div id="app" class="max-w-lg mx-auto px-4 pt-4"></div>
 
   <script>
-    const STORAGE_KEY = 'condition_coach_db_v1';
+    var STORAGE_KEY = 'condition_coach_db_v1';
 
-    const ROLES = {
+    var ROLES = {
       GK: ['스위퍼형 GK', '샷스토퍼 GK', '빌드업 GK'],
       DF: ['센터백(CB)', '볼플레잉 CB', '사이드백(FB)', '인버티드 FB', '윙백(WB)'],
       MF: ['홀딩/수비형(CDM)', '딥라잉 플메(DLP)', '박스투박스(B2B)', '메짤라', '공격형(CAM)', '와이드 미드필더', '인사이드 포워드'],
       FW: ['타겟형 ST', '침투형/포처 ST', '연계형/펄스9', '컴플리트 ST', '클래식 윙어', '인사이드 윙어']
     };
 
-    const STYLES = ['스피드형', '민첩형', '파워형', '지구력/활동량형', '테크니션/밸런스형', '공중볼/피지컬형'];
+    var STYLES = ['스피드형', '민첩형', '파워형', '지구력/활동량형', '테크니션/밸런스형', '공중볼/피지컬형'];
 
-    const PAIN_SITES = {
+    var PAIN_SITES = {
       '하체/관절': ['발가락/발바닥', '발목(외측/내측)', '아킬레스건', '정강이', '무릎(전방/슬개건)', '무릎(내측/외측)', '사타구니(내전근 건)', '고관절'],
       '상체/코어·GK': ['허리(요추)', '골반/천장관절', '어깨(회전근개)', '팔꿈치', '손목', '손가락']
     };
 
-    const DOMS_SITES = {
+    var DOMS_SITES = {
       '하체': ['종아리', '햄스트링', '대퇴사두근', '내전근', '둔근(엉덩이)'],
       '상체/코어': ['허리(척추기립근)', '복부/코어', '등/광배근', '승모근/목', '가슴', '어깨(삼각근)', '전완근/팔']
     };
 
-    const SUPPS_MORNING = {
+    var SUPPS_MORNING = {
       COMMON: ['기상 후 물 500ml', '전해질 음료', '멀티비타민', '오메가3', '유산균', '비타민C'],
       GK: ['루테인/지아잔틴', 'MSM(관절/인대)', '콜라겐'],
       DF: ['MSM(관절/인대)', '콜라겐', '크레아틴'],
@@ -53,7 +53,7 @@
       FW: ['크레아틴', '베타알라닌', '탄수화물/에너지']
     };
 
-    const SUPPS_POST = {
+    var SUPPS_POST = {
       COMMON: ['훈련 직후 수분/전해질', '단백질 쉐이크', '마그네슘 킬레이트', '취침 1시간 전 스마트폰 OFF'],
       GK: ['EAA(훈련 중/후)', '크레아틴', '아이싱/손목·어깨 케어'],
       DF: ['타트체리/항산화', 'EAA', '글리코겐(탄수화물) 보충'],
@@ -61,8 +61,8 @@
       FW: ['EAA', '빠른 탄수화물+단백질', '햄스트링 아이싱/스트레칭']
     };
 
-    const SEASON_PHASES = ['MD-5', 'MD-4', 'MD-3', 'MD-2', 'MD-1', 'MD(경기당일)', 'MD+1(다음날)', 'MD+2(다다음날)'];
-    const OFFSEASON_PHASES = ['휴식기', '기초 근력/체력', '전지훈련 대비', '연습경기'];
+    var SEASON_PHASES = ['MD-5', 'MD-4', 'MD-3', 'MD-2', 'MD-1', 'MD(경기당일)', 'MD+1(다음날)', 'MD+2(다다음날)'];
+    var OFFSEASON_PHASES = ['휴식기', '기초 근력/체력', '전지훈련 대비', '연습경기'];
 
     function toArr(v) {
       if (Array.isArray(v)) return v;
@@ -131,7 +131,7 @@
       checkType: 'morning',
       seasonMode: 'offseason',
       phase: '기초 근력/체력',
-      matchStatus: 'played', // 'played' | 'bench'
+      matchStatus: 'played',
       trainingTime: '15:00',
       position: 'GK',
       role: ROLES.GK[0],
@@ -154,7 +154,9 @@
       customInput: '',
       memo: '',
       toast: '',
-      promptOpen: false
+      promptOpen: false,
+      aiReply: '',
+      aiLoading: false
     };
 
     function showToast(msg) {
@@ -491,9 +493,13 @@
           html += '<div class="card p-4 border-sky-500/30">'
             + '<div class="text-[10px] font-bold text-sky-400 mb-1">AI TRAINER AGENT</div>'
             + '<div class="text-sm font-bold text-white mb-1">' + (state.checkType === 'morning' ? '훈련 전 컨디션 관리 & 보강운동 요청' : '훈련 후 추가운동 & 회복 루틴 요청') + '</div>'
-            + '<p class="text-[11px] text-slate-400 mb-3">현재 체크한 모든 데이터를 구조화해 ChatGPT·제미나이에 바로 붙여넣을 수 있게 복사합니다.</p>'
-            + '<button type="button" data-action="copyPrompt" class="w-full py-2.5 rounded-xl bg-sky-600 text-xs font-bold text-white mb-2">AI 트레이너 정밀 분석 질문 복사하기</button>'
-            + '<button type="button" data-action="togglePromptPreview" class="w-full text-[11px] text-slate-400 underline">' + (state.promptOpen ? '프롬프트 미리보기 닫기' : '생성된 프롬프트 미리보기') + '</button>'
+            + '<p class="text-[11px] text-slate-400 mb-3">버튼을 누르면 AI 코치가 현재 체크한 데이터를 바탕으로 앱 안에서 바로 답변해 줍니다.</p>'
+            + '<button type="button" data-action="askAI" ' + (state.aiLoading ? 'disabled' : '') + ' class="w-full py-2.5 rounded-xl bg-sky-600 text-xs font-bold text-white mb-2 disabled:opacity-60">' + (state.aiLoading ? '⏳ AI 코치가 분석 중...' : '✨ AI 코치에게 바로 분석받기') + '</button>'
+            + (state.aiReply ? '<div class="mt-2 mb-2 p-3 rounded-xl bg-slate-950 border border-sky-500/40 text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">' + state.aiReply + '</div>' : '')
+            + '<div class="flex gap-2 mt-1">'
+            + '<button type="button" data-action="copyPrompt" class="flex-1 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] text-slate-300">질문만 복사</button>'
+            + '<button type="button" data-action="togglePromptPreview" class="flex-1 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] text-slate-400">' + (state.promptOpen ? '미리보기 닫기' : '질문 미리보기') + '</button>'
+            + '</div>'
             + (state.promptOpen ? '<pre class="mt-2 p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-[10px] text-slate-300 whitespace-pre-wrap leading-relaxed">' + buildPrompt() + '</pre>' : '')
             + '</div>';
         } else {
@@ -581,7 +587,7 @@
       var val = btn.dataset.val;
       var field = btn.dataset.field;
       if (action === 'tab') { state.tab = val; render(); }
-      else if (action === 'checkType') { state.checkType = val; render(); }
+      else if (action === 'checkType') { state.checkType = val; state.aiReply = ''; render(); }
       else if (action === 'seasonMode') {
         state.seasonMode = val;
         state.phase = val === 'inseason' ? SEASON_PHASES[0] : OFFSEASON_PHASES[1];
@@ -622,17 +628,44 @@
       }
       else if (action === 'save') { saveRecord(); }
       else if (action === 'reset') {
-        state.pain = []; state.doms = []; state.memo = '';
+        state.pain = []; state.doms = []; state.memo = ''; state.aiReply = '';
         if (state.checkType === 'morning') { state.sleep = 4; state.fatigue = 3; state.energy = 4; state.stress = 4; state.suppsMorning = []; }
         else { state.rpe = 6; state.duration = 90; state.suppsPost = []; }
         showToast('현재 입력값이 초기화되었습니다.');
+      }
+      else if (action === 'askAI') {
+        if (state.aiLoading) return;
+        state.aiLoading = true;
+        state.aiReply = '';
+        render();
+        fetch('/api/coach', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: buildPrompt() })
+        })
+          .then(function(res) { return res.json(); })
+          .then(function(data) {
+            state.aiLoading = false;
+            if (data.reply) {
+              state.aiReply = data.reply;
+              showToast('AI 코치 분석이 완료되었습니다!');
+            } else {
+              state.aiReply = '오류: ' + (data.error || '응답을 받지 못했습니다.');
+            }
+            render();
+          })
+          .catch(function(err) {
+            state.aiLoading = false;
+            state.aiReply = '네트워크 오류가 발생했습니다: ' + err.message;
+            render();
+          });
       }
       else if (action === 'copyPrompt') {
         var text = buildPrompt();
         if (navigator.clipboard) {
           navigator.clipboard.writeText(text).then(function() { showToast('AI 트레이너 질문이 복사되었습니다!'); });
         } else {
-          showToast('프롬프트 미리보기를 열어 직접 복사해 주세요.');
+          showToast('질문 미리보기를 열어 직접 복사해 주세요.');
           state.promptOpen = true;
           render();
         }
