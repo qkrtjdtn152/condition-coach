@@ -64,6 +64,41 @@
     const SEASON_PHASES = ['MD-2', 'MD-1', 'MD(경기당일)', 'MD+1(회복)', 'MD+2'];
     const OFFSEASON_PHASES = ['휴식기', '기초 근력/체력', '전지훈련 대비', '연습경기'];
 
+    function toArr(v) {
+      if (Array.isArray(v)) return v;
+      if (typeof v === 'string' && v.trim() && v !== '없음') return v.split(',').map(s => s.trim()).filter(Boolean);
+      return [];
+    }
+
+    function normalizeRecord(r) {
+      if (!r || typeof r !== 'object') return null;
+      return {
+        id: r.id || Date.now() + Math.random(),
+        date: r.date || new Date().toISOString().slice(0, 10),
+        time: r.time || '',
+        checkType: r.checkType === 'post' ? 'post' : 'morning',
+        seasonMode: r.seasonMode || 'offseason',
+        phase: r.phase || '',
+        trainingTime: r.trainingTime || '',
+        position: r.position || 'GK',
+        role: r.role || '',
+        style: r.style || '',
+        score: typeof r.score === 'number' ? r.score : (typeof r.readiness === 'number' ? r.readiness : null),
+        sleep: Number(r.sleep) || 4,
+        fatigue: Number(r.fatigue) || 3,
+        energy: Number(r.energy) || 4,
+        stress: Number(r.stress) || 4,
+        rpe: r.rpe != null ? Number(r.rpe) : null,
+        duration: r.duration != null ? Number(r.duration) : null,
+        sRPE: r.sRPE != null ? Number(r.sRPE) : null,
+        sessionType: r.sessionType || null,
+        pain: toArr(r.pain),
+        doms: toArr(r.doms),
+        supps: toArr(r.supps),
+        memo: typeof r.memo === 'string' ? r.memo : ''
+      };
+    }
+
     function defaultDB() {
       return { schemaVersion: 2, records: [], customMorningSupps: [], customPostSupps: [] };
     }
@@ -74,7 +109,9 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          db = { ...defaultDB(), ...parsed, records: Array.isArray(parsed.records) ? parsed.records : [] };
+          db.records = Array.isArray(parsed.records) ? parsed.records.map(normalizeRecord).filter(Boolean) : [];
+          db.customMorningSupps = toArr(parsed.customMorningSupps);
+          db.customPostSupps = toArr(parsed.customPostSupps);
         }
         // 예전 키 자동 마이그레이션 (중복 방지)
         for (let i = 0; i < localStorage.length; i++) {
@@ -84,9 +121,9 @@
             try {
               const oldVal = JSON.parse(localStorage.getItem(k));
               const arr = Array.isArray(oldVal) ? oldVal : (Array.isArray(oldVal?.records) ? oldVal.records : []);
-              arr.forEach(r => {
-                if (r && r.date && !db.records.some(x => x.id === r.id || (x.date === r.date && x.checkType === (r.checkType || 'morning') && x.score === r.score))) {
-                  db.records.push({ ...r, checkType: r.checkType || 'morning' });
+              arr.map(normalizeRecord).filter(Boolean).forEach(r => {
+                if (!db.records.some(x => x.id === r.id || (x.date === r.date && x.checkType === r.checkType && x.score === r.score))) {
+                  db.records.push(r);
                 }
               });
             } catch (_) {}
@@ -111,16 +148,13 @@
       position: 'GK',
       role: ROLES.GK[0],
       style: STYLES[0],
-      // 아침 주관적 지표 (1~5)
       sleep: 4,
-      fatigue: 3, // 1=매우 피곤, 5=가벼움
+      fatigue: 3,
       energy: 4,
-      stress: 4, // 1=높음, 5=편안함
-      // 훈련 후 지표
-      rpe: 6, // 1~10
-      duration: 90, // 분
+      stress: 4,
+      rpe: 6,
+      duration: 90,
       sessionType: '팀 훈련',
-      // 공통
       pain: [],
       doms: [],
       wearableOpen: false,
@@ -173,15 +207,14 @@
       const now = new Date();
       const target = new Date();
       target.setHours(h, m, 0, 0);
-      const diff = Math.round((target - now) / 60000);
-      return diff;
+      return Math.round((target - now) / 60000);
     }
 
     function getCumulativeWarnings() {
       const recent = db.records.slice(-6);
       const counts = {};
       recent.forEach(r => {
-        (r.pain || []).forEach(p => { counts[p] = (counts[p] || 0) + 1; });
+        toArr(r.pain).forEach(p => { counts[p] = (counts[p] || 0) + 1; });
       });
       return Object.entries(counts).filter(([_, c]) => c >= 3).map(([name, c]) => `${name}(${c}회)`);
     }
@@ -191,7 +224,7 @@
       const painText = state.pain.length ? state.pain.join(', ') : '없음';
       const domsText = state.doms.length ? state.doms.join(', ') : '없음';
       const wearable = (state.whoopRecovery || state.whoopHrv || state.sleepHours)
-        ? `회복도 ${state.whoopRecovery || '-'}%, HRV ${state.whoopHrv || '-'}ms, 수면 ${state.sleepHours || '-'}시간`
+        ? `회복도 ${state.whoopRecovery || '-'}%, HRV${state.whoopHrv || '-'}ms, 수면 ${state.sleepHours || '-'}시간`
         : '미입력';
 
       if (state.checkType === 'morning') {
@@ -199,13 +232,13 @@
         const diff = getRemainingMinutes();
         const remainText = diff !== null ? (diff > 0 ? `약 ${Math.floor(diff/60)}시간 ${diff%60}분 남음` : '이미 시작되었거나 지난 시간') : '미입력';
         const suppsText = state.suppsMorning.length ? state.suppsMorning.join(', ') : '없음';
-        return `너는 프로 축구 ${state.position}(${state.role} / ${state.style}) 전담 피지컬 & 리커버리 코치야.
+        return `너는 프로 축구 ${state.position}(${state.role} /${state.style}) 전담 피지컬 & 리커버리 코치야.
 아래 [아침·훈련 전 컨디션 체크] 데이터를 바탕으로 오늘 본 훈련 전까지 내가 무엇을 해야 하는지 구체적으로 알려줘.
 
 [기본 정보]
 - 일정: ${modeLabel}
 - 본 훈련 시작 시간: ${state.trainingTime || '미입력'} (${remainText})
-- 포지션/스타일: ${state.position} / ${state.role} / ${state.style}
+- 포지션/스타일: ${state.position} / ${state.role} /${state.style}
 
 [아침 컨디션]
 - 준비도 점수: ${score}/100점
@@ -223,12 +256,12 @@
       } else {
         const sRPE = state.rpe * state.duration;
         const suppsText = state.suppsPost.length ? state.suppsPost.join(', ') : '없음';
-        return `너는 프로 축구 ${state.position}(${state.role} / ${state.style}) 전담 리커버리 & 스포츠 사이언스 코치야.
+        return `너는 프로 축구 ${state.position}(${state.role} /${state.style}) 전담 리커버리 & 스포츠 사이언스 코치야.
 아래 [훈련 후·취침 전 체크] 데이터를 바탕으로 오늘 밤 회복 루틴과 추가 보강 운동을 구체적으로 알려줘.
 
 [기본 정보]
 - 일정: ${modeLabel}
-- 포지션/스타일: ${state.position} / ${state.role} / ${state.style}
+- 포지션/스타일: ${state.position} / ${state.role} /${state.style}
 
 [오늘 훈련 부하]
 - 세션 유형: ${state.sessionType}
@@ -279,23 +312,23 @@
     }
 
     function renderSVGChart() {
-      const morningRecords = db.records.filter(r => r.checkType === 'morning' && typeof r.score === 'number').slice(-10);
+      const morningRecords = db.records.filter(r => r.checkType === 'morning' && typeof r.score === 'number' && !isNaN(r.score)).slice(-10);
       if (morningRecords.length < 2) {
         return `<div class="text-center text-xs text-slate-400 py-6">아침 체크 기록이 2개 이상 쌓이면 준비도 추이 그래프가 표시됩니다.</div>`;
       }
       const w = 320, h = 110, pad = 16;
       const pts = morningRecords.map((r, i) => {
         const x = pad + (i / (morningRecords.length - 1)) * (w - pad * 2);
-        const y = h - pad - ((r.score / 100) * (h - pad * 2));
+        const y = h - pad - ((Math.max(0, Math.min(100, r.score)) / 100) * (h - pad * 2));
         return `${x},${y}`;
       }).join(' ');
       const circles = morningRecords.map((r, i) => {
         const x = pad + (i / (morningRecords.length - 1)) * (w - pad * 2);
-        const y = h - pad - ((r.score / 100) * (h - pad * 2));
+        const y = h - pad - ((Math.max(0, Math.min(100, r.score)) / 100) * (h - pad * 2));
         return `<circle cx="${x}" cy="${y}" r="3.5" fill="#38bdf8" /><text x="${x}" y="${y - 7}" font-size="9" fill="#cbd5e1" text-anchor="middle">${r.score}</text>`;
       }).join('');
       return `
-        <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto">
+        <svg viewBox="0 0 ${w}${h}" class="w-full h-auto">
           <line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="#1e293b" stroke-width="1"/>
           <polyline fill="none" stroke="#38bdf8" stroke-width="2" points="${pts}" />
           ${circles}
@@ -307,11 +340,11 @@
         <div class="mb-3">
           <div class="flex justify-between text-xs mb-1.5">
             <span class="font-medium text-slate-200">${label}</span>
-            <span class="text-sky-400 font-semibold">${value} / 5 ${hint ? `<span class="text-slate-400 font-normal">· ${hint}</span>` : ''}</span>
+            <span class="text-sky-400 font-semibold">${value} / 5${hint ? `<span class="text-slate-400 font-normal">· ${hint}</span>` : ''}</span>
           </div>
           <div class="grid grid-cols-5 gap-1.5">
             ${[1,2,3,4,5].map(n => `
-              <button data-action="rate" data-field="${field}" data-val="${n}"
+              <button type="button" data-action="rate" data-field="${field}" data-val="${n}"
                 class="py-2 rounded-lg text-sm font-semibold border chip ${value === n ? 'chip-active' : 'chip-inactive'}">${n}</button>
             `).join('')}
           </div>
@@ -329,15 +362,14 @@
       const customList = state.checkType === 'morning' ? db.customMorningSupps : db.customPostSupps;
 
       let html = `
-        <!-- 헤더 -->
         <div class="flex items-center justify-between mb-4">
           <div>
             <h1 class="text-lg font-bold text-white leading-tight">30초 컨디션 체크</h1>
             <p class="text-[11px] text-slate-400">아침 · 훈련 후 2단계 AI 리커버리 코치</p>
           </div>
           <div class="flex gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
-            <button data-action="tab" data-val="check" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.tab === 'check' ? 'bg-blue-600 text-white' : 'text-slate-400'}">체크</button>
-            <button data-action="tab" data-val="history" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.tab === 'history' ? 'bg-blue-600 text-white' : 'text-slate-400'}">기록(${db.records.length})</button>
+            <button type="button" data-action="tab" data-val="check" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.tab === 'check' ? 'bg-blue-600 text-white' : 'text-slate-400'}">체크</button>
+            <button type="button" data-action="tab" data-val="history" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.tab === 'history' ? 'bg-blue-600 text-white' : 'text-slate-400'}">기록(${db.records.length})</button>
           </div>
         </div>
       `;
@@ -350,24 +382,22 @@
 
       if (state.tab === 'check') {
         html += `
-          <!-- 체크 시점 2단 토글 -->
           <div class="grid grid-cols-2 gap-2 mb-3">
-            <button data-action="checkType" data-val="morning" class="py-2.5 rounded-xl text-xs font-bold border chip ${state.checkType === 'morning' ? 'bg-sky-600/20 border-sky-400 text-sky-300' : 'chip-inactive'}">
+            <button type="button" data-action="checkType" data-val="morning" class="py-2.5 rounded-xl text-xs font-bold border chip ${state.checkType === 'morning' ? 'bg-sky-600/20 border-sky-400 text-sky-300' : 'chip-inactive'}">
               ☀️ 아침 · 훈련 전
             </button>
-            <button data-action="checkType" data-val="post" class="py-2.5 rounded-xl text-xs font-bold border chip ${state.checkType === 'post' ? 'bg-indigo-600/20 border-indigo-400 text-indigo-300' : 'chip-inactive'}">
+            <button type="button" data-action="checkType" data-val="post" class="py-2.5 rounded-xl text-xs font-bold border chip ${state.checkType === 'post' ? 'bg-indigo-600/20 border-indigo-400 text-indigo-300' : 'chip-inactive'}">
               🌙 훈련 후 · 취침 전
             </button>
           </div>
 
-          <!-- 비시즌 / 시즌 중 & 세부 단계 -->
           <div class="card p-3.5 mb-3">
             <div class="grid grid-cols-2 gap-2 mb-2.5">
-              <button data-action="seasonMode" data-val="offseason" class="py-2 rounded-lg text-xs font-semibold border chip ${state.seasonMode === 'offseason' ? 'chip-active' : 'chip-inactive'}">비시즌</button>
-              <button data-action="seasonMode" data-val="inseason" class="py-2 rounded-lg text-xs font-semibold border chip ${state.seasonMode === 'inseason' ? 'chip-active' : 'chip-inactive'}">시즌 중</button>
+              <button type="button" data-action="seasonMode" data-val="offseason" class="py-2 rounded-lg text-xs font-semibold border chip ${state.seasonMode === 'offseason' ? 'chip-active' : 'chip-inactive'}">비시즌</button>
+              <button type="button" data-action="seasonMode" data-val="inseason" class="py-2 rounded-lg text-xs font-semibold border chip ${state.seasonMode === 'inseason' ? 'chip-active' : 'chip-inactive'}">시즌 중</button>
             </div>
             <div class="flex flex-wrap gap-1.5 mb-2.5">
-              ${phases.map(p => `<button data-action="phase" data-val="${p}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border chip ${state.phase === p ? 'chip-active' : 'chip-inactive'}">${p}</button>`).join('')}
+              ${phases.map(p => `<button type="button" data-action="phase" data-val="${p}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border chip ${state.phase === p ? 'chip-active' : 'chip-inactive'}">${p}</button>`).join('')}
             </div>
             ${state.checkType === 'morning' ? `
               <div class="flex items-center justify-between pt-2 border-t border-slate-800">
@@ -377,11 +407,10 @@
             ` : ''}
           </div>
 
-          <!-- 포지션 / 세부 역할 / 스타일 -->
           <div class="card p-3.5 mb-3">
             <div class="text-xs font-semibold text-slate-300 mb-2">포지션 · 세부 역할 · 플레이 스타일</div>
             <div class="grid grid-cols-4 gap-1.5 mb-2">
-              ${Object.keys(ROLES).map(pos => `<button data-action="position" data-val="${pos}" class="py-1.5 rounded-lg text-xs font-bold border chip ${state.position === pos ? 'chip-active' : 'chip-inactive'}">${pos}</button>`).join('')}
+              ${Object.keys(ROLES).map(pos => `<button type="button" data-action="position" data-val="${pos}" class="py-1.5 rounded-lg text-xs font-bold border chip ${state.position === pos ? 'chip-active' : 'chip-inactive'}">${pos}</button>`).join('')}
             </div>
             <div class="grid grid-cols-2 gap-2">
               <select id="roleSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-2 text-xs text-slate-100">
@@ -396,7 +425,6 @@
 
         if (state.checkType === 'morning') {
           html += `
-            <!-- 준비도 점수 카드 -->
             <div class="card p-4 mb-3">
               <div class="flex items-center justify-between mb-2">
                 <div>
@@ -411,7 +439,6 @@
               <p class="text-[11px] text-slate-300 leading-relaxed">${info.tip}</p>
             </div>
 
-            <!-- 1~5 주관적 지표 -->
             <div class="card p-3.5 mb-3">
               <div class="text-xs font-semibold text-slate-200 mb-3">아침 컨디션 점수 (1~5점)</div>
               ${renderRatingRow('수면의 질', 'sleep', state.sleep, state.sleep >= 4 ? '잘 잤음' : state.sleep <= 2 ? '부족' : '보통')}
@@ -423,14 +450,13 @@
         } else {
           const sRPE = state.rpe * state.duration;
           html += `
-            <!-- 훈련 후 부하 체크 -->
             <div class="card p-3.5 mb-3">
               <div class="flex items-center justify-between mb-3">
                 <span class="text-xs font-semibold text-slate-200">오늘 훈련 부하 체크</span>
                 <span class="text-xs font-bold text-indigo-300">내부 부하 sRPE: ${sRPE}</span>
               </div>
               <div class="grid grid-cols-3 gap-1.5 mb-3">
-                ${['팀 훈련', '웨이트/보강', '개인/경기'].map(t => `<button data-action="sessionType" data-val="${t}" class="py-1.5 rounded-lg text-[11px] font-semibold border chip ${state.sessionType === t ? 'chip-active' : 'chip-inactive'}">${t}</button>`).join('')}
+                ${['팀 훈련', '웨이트/보강', '개인/경기'].map(t => `<button type="button" data-action="sessionType" data-val="${t}" class="py-1.5 rounded-lg text-[11px] font-semibold border chip ${state.sessionType === t ? 'chip-active' : 'chip-inactive'}">${t}</button>`).join('')}
               </div>
               <div class="mb-3">
                 <div class="flex justify-between text-xs mb-1">
@@ -447,7 +473,6 @@
           `;
         }
 
-        // 통증 / 근육통 분리
         html += `
           <div class="card p-3.5 mb-3 border-rose-500/30">
             <div class="flex justify-between items-center mb-2">
@@ -457,7 +482,7 @@
             ${Object.entries(PAIN_SITES).map(([grp, items]) => `
               <div class="text-[10px] text-slate-400 mt-2 mb-1">${grp}</div>
               <div class="flex flex-wrap gap-1.5">
-                ${items.map(it => `<button data-action="togglePain" data-val="${it}" class="px-2.5 py-1 rounded-full text-[11px] border chip ${state.pain.includes(it) ? 'chip-pain-active' : 'chip-inactive'}">${it}</button>`).join('')}
+                ${items.map(it => `<button type="button" data-action="togglePain" data-val="${it}" class="px-2.5 py-1 rounded-full text-[11px] border chip ${state.pain.includes(it) ? 'chip-pain-active' : 'chip-inactive'}">${it}</button>`).join('')}
               </div>
             `).join('')}
           </div>
@@ -470,14 +495,13 @@
             ${Object.entries(DOMS_SITES).map(([grp, items]) => `
               <div class="text-[10px] text-slate-400 mt-2 mb-1">${grp}</div>
               <div class="flex flex-wrap gap-1.5">
-                ${items.map(it => `<button data-action="toggleDoms" data-val="${it}" class="px-2.5 py-1 rounded-full text-[11px] border chip ${state.doms.includes(it) ? 'chip-doms-active' : 'chip-inactive'}">${it}</button>`).join('')}
+                ${items.map(it => `<button type="button" data-action="toggleDoms" data-val="${it}" class="px-2.5 py-1 rounded-full text-[11px] border chip ${state.doms.includes(it) ? 'chip-doms-active' : 'chip-inactive'}">${it}</button>`).join('')}
               </div>
             `).join('')}
           </div>
 
-          <!-- 웨어러블 선택 입력 -->
           <div class="card p-3.5 mb-3">
-            <button data-action="toggleWearable" class="w-full flex justify-between items-center text-xs font-semibold text-slate-200">
+            <button type="button" data-action="toggleWearable" class="w-full flex justify-between items-center text-xs font-semibold text-slate-200">
               <span>웨어러블 데이터 입력 (선택 · WHOOP/가민)</span>
               <span class="text-slate-400">${state.wearableOpen ? '▲' : '▼'}</span>
             </button>
@@ -490,49 +514,45 @@
             ` : ''}
           </div>
 
-          <!-- 영양 / 보충제 체크리스트 -->
           <div class="card p-3.5 mb-3">
             <div class="flex justify-between items-center mb-2">
               <span class="text-xs font-semibold text-slate-200">${state.checkType === 'morning' ? '아침 · 훈련 전' : '훈련 후 · 취침 전'} 영양/보충제 (${state.position})</span>
-              <span class="text-[11px] text-emerald-400">${checkedSupps.length} / ${activeSupps.length}</span>
+              <span class="text-[11px] text-emerald-400">${checkedSupps.length} /${activeSupps.length}</span>
             </div>
             <div class="flex flex-wrap gap-1.5 mb-2.5">
               ${activeSupps.map(item => {
                 const isCustom = customList.includes(item);
                 const checked = checkedSupps.includes(item);
                 return `<span class="inline-flex items-center rounded-full border text-[11px] ${checked ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300' : 'chip-inactive'}">
-                  <button data-action="toggleSupp" data-val="${item}" class="px-2.5 py-1">${checked ? '✓ ' : ''}${item}</button>
-                  ${isCustom ? `<button data-action="removeCustomSupp" data-val="${item}" class="pr-2 text-slate-400 hover:text-rose-400">×</button>` : ''}
+                  <button type="button" data-action="toggleSupp" data-val="${item}" class="px-2.5 py-1">${checked ? '✓ ' : ''}${item}</button>
+                  ${isCustom ? `<button type="button" data-action="removeCustomSupp" data-val="${item}" class="pr-2 text-slate-400 hover:text-rose-400">×</button>` : ''}
                 </span>`;
               }).join('')}
             </div>
             <div class="flex gap-1.5">
               <input id="customSuppInput" type="text" placeholder="내 루틴 직접 추가" value="${state.customInput}" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
-              <button data-action="addCustomSupp" class="px-3 py-1.5 rounded-lg bg-slate-700 text-xs font-semibold text-white">추가</button>
+              <button type="button" data-action="addCustomSupp" class="px-3 py-1.5 rounded-lg bg-slate-700 text-xs font-semibold text-white">추가</button>
             </div>
           </div>
 
-          <!-- 메모 & 저장/초기화 -->
           <div class="card p-3.5 mb-3">
             <input id="memoInput" type="text" placeholder="오늘의 한 줄 메모 (예: 어제 하체 웨이트 후 뻐근함)" value="${state.memo}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mb-2.5" />
             <div class="grid grid-cols-3 gap-2">
-              <button data-action="save" class="col-span-2 py-2.5 rounded-xl bg-blue-600 text-xs font-bold text-white">오늘 ${state.checkType === 'morning' ? '아침' : '훈련 후'} 기록 저장</button>
-              <button data-action="reset" class="py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300">초기화</button>
+              <button type="button" data-action="save" class="col-span-2 py-2.5 rounded-xl bg-blue-600 text-xs font-bold text-white">오늘 ${state.checkType === 'morning' ? '아침' : '훈련 후'} 기록 저장</button>
+              <button type="button" data-action="reset" class="py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300">초기화</button>
             </div>
           </div>
 
-          <!-- AI 트레이너 프롬프트 -->
           <div class="card p-4 border-sky-500/30">
             <div class="text-[10px] font-bold text-sky-400 mb-1">AI TRAINER AGENT</div>
             <div class="text-sm font-bold text-white mb-1">${state.checkType === 'morning' ? '훈련 전 컨디션 관리 & 보강운동 요청' : '훈련 후 추가운동 & 회복 루틴 요청'}</div>
             <p class="text-[11px] text-slate-400 mb-3">현재 체크한 모든 데이터를 구조화해 ChatGPT·제미나이에 바로 붙여넣을 수 있게 복사합니다.</p>
-            <button data-action="copyPrompt" class="w-full py-2.5 rounded-xl bg-sky-600 text-xs font-bold text-white mb-2">AI 트레이너 정밀 분석 질문 복사하기</button>
-            <button data-action="togglePromptPreview" class="w-full text-[11px] text-slate-400 underline">${state.promptOpen ? '프롬프트 미리보기 닫기' : '생성된 프롬프트 미리보기'}</button>
+            <button type="button" data-action="copyPrompt" class="w-full py-2.5 rounded-xl bg-sky-600 text-xs font-bold text-white mb-2">AI 트레이너 정밀 분석 질문 복사하기</button>
+            <button type="button" data-action="togglePromptPreview" class="w-full text-[11px] text-slate-400 underline">${state.promptOpen ? '프롬프트 미리보기 닫기' : '생성된 프롬프트 미리보기'}</button>
             ${state.promptOpen ? `<pre class="mt-2 p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-[10px] text-slate-300 whitespace-pre-wrap leading-relaxed">${buildPrompt()}</pre>` : ''}
           </div>
         `;
       } else {
-        // 기록 탭
         html += `
           <div class="card p-3.5 mb-3">
             <div class="flex justify-between items-center mb-1">
@@ -545,154 +565,5 @@
           <div class="card p-3.5 mb-3">
             <div class="text-xs font-bold text-white mb-2">데이터 백업 / 복구</div>
             <div class="grid grid-cols-2 gap-2">
-              <button data-action="exportJSON" class="py-2 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200">JSON 내보내기</button>
-              <label class="py-2 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 text-center cursor-pointer">
-                JSON 불러오기
-                <input id="importFile" type="file" accept=".json" class="hidden" />
-              </label>
-            </div>
-          </div>
-
-          <div class="space-y-2">
-            ${db.records.slice().reverse().map(r => `
-              <div class="card p-3">
-                <div class="flex justify-between items-center mb-1">
-                  <span class="text-xs font-bold text-white">${r.date} <span class="text-slate-400 font-normal">${r.time || ''}</span> · ${r.checkType === 'post' ? '🌙 훈련 후' : '☀️ 아침'}</span>
-                  <span class="text-xs font-bold ${r.checkType === 'post' ? 'text-indigo-400' : 'text-sky-400'}">${r.checkType === 'post' ? `sRPE ${r.sRPE || '-'}` : `${r.score ?? '-'}점`}</span>
-                </div>
-                <div class="text-[11px] text-slate-300">${r.position || ''} ${r.role ? `(${r.role})` : ''} · ${r.phase || ''}</div>
-                ${(r.pain?.length || r.doms?.length) ? `<div class="text-[10px] mt-1">
-                  ${r.pain?.length ? `<span class="text-rose-400 mr-2">통증: ${r.pain.join(', ')}</span>` : ''}
-                  ${r.doms?.length ? `<span class="text-amber-400">근육통: ${r.doms.join(', ')}</span>` : ''}
-                </div>` : ''}
-                ${r.memo ? `<div class="text-[11px] text-slate-400 mt-1">"${r.memo}"</div>` : ''}
-              </div>
-            `).join('') || '<div class="text-center text-xs text-slate-400 py-8">아직 저장된 기록이 없습니다.</div>'}
-          </div>
-        `;
-      }
-
-      if (state.toast) {
-        html += `<div class="fixed bottom-5 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-slate-900 border border-sky-500/50 text-xs text-white shadow-lg">${state.toast}</div>`;
-      }
-
-      app.innerHTML = html;
-
-      // 입력 컨트롤 바인딩
-      const tt = document.getElementById('trainingTimeInput');
-      if (tt) tt.onchange = e => { state.trainingTime = e.target.value; };
-      const rs = document.getElementById('roleSelect');
-      if (rs) rs.onchange = e => { state.role = e.target.value; };
-      const ss = document.getElementById('styleSelect');
-      if (ss) ss.onchange = e => { state.style = e.target.value; };
-      const rpe = document.getElementById('rpeInput');
-      if (rpe) rpe.oninput = e => { state.rpe = Number(e.target.value); render(); };
-      const dur = document.getElementById('durationInput');
-      if (dur) dur.onchange = e => { state.duration = Number(e.target.value) || 0; render(); };
-      const wr = document.getElementById('whoopRecovery');
-      if (wr) wr.onchange = e => { state.whoopRecovery = e.target.value; render(); };
-      const wh = document.getElementById('whoopHrv');
-      if (wh) wh.onchange = e => { state.whoopHrv = e.target.value; };
-      const sh = document.getElementById('sleepHours');
-      if (sh) sh.onchange = e => { state.sleepHours = e.target.value; };
-      const cs = document.getElementById('customSuppInput');
-      if (cs) cs.oninput = e => { state.customInput = e.target.value; };
-      const mm = document.getElementById('memoInput');
-      if (mm) mm.oninput = e => { state.memo = e.target.value; };
-      const imp = document.getElementById('importFile');
-      if (imp) imp.onchange = e => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = ev => {
-          try {
-            const imported = JSON.parse(ev.target.result);
-            if (Array.isArray(imported.records)) {
-              imported.records.forEach(r => {
-                if (!db.records.some(x => x.id === r.id)) db.records.push(r);
-              });
-              saveDB();
-              showToast('백업 데이터를 성공적으로 불러왔습니다.');
-            }
-          } catch (_) { showToast('올바른 JSON 파일이 아닙니다.'); }
-        };
-        reader.readAsText(file);
-      };
-    }
-
-    document.addEventListener('click', e => {
-      const btn = e.target.closest('[data-action]');
-      if (!btn) return;
-      const { action, val, field } = btn.dataset;
-      if (action === 'tab') { state.tab = val; render(); }
-      else if (action === 'checkType') { state.checkType = val; render(); }
-      else if (action === 'seasonMode') {
-        state.seasonMode = val;
-        state.phase = val === 'inseason' ? SEASON_PHASES[0] : OFFSEASON_PHASES[1];
-        render();
-      }
-      else if (action === 'phase') { state.phase = val; render(); }
-      else if (action === 'position') { state.position = val; state.role = ROLES[val][0]; render(); }
-      else if (action === 'rate') { state[field] = Number(val); render(); }
-      else if (action === 'sessionType') { state.sessionType = val; render(); }
-      else if (action === 'togglePain') {
-        state.pain = state.pain.includes(val) ? state.pain.filter(x => x !== val) : [...state.pain, val];
-        render();
-      }
-      else if (action === 'toggleDoms') {
-        state.doms = state.doms.includes(val) ? state.doms.filter(x => x !== val) : [...state.doms, val];
-        render();
-      }
-      else if (action === 'toggleWearable') { state.wearableOpen = !state.wearableOpen; render(); }
-      else if (action === 'toggleSupp') {
-        const key = state.checkType === 'morning' ? 'suppsMorning' : 'suppsPost';
-        state[key] = state[key].includes(val) ? state[key].filter(x => x !== val) : [...state[key], val];
-        render();
-      }
-      else if (action === 'addCustomSupp') {
-        const v = state.customInput.trim();
-        if (!v) return;
-        const list = state.checkType === 'morning' ? db.customMorningSupps : db.customPostSupps;
-        if (!list.includes(v)) { list.push(v); saveDB(); }
-        state.customInput = '';
-        render();
-      }
-      else if (action === 'removeCustomSupp') {
-        const key = state.checkType === 'morning' ? 'customMorningSupps' : 'customPostSupps';
-        db[key] = db[key].filter(x => x !== val);
-        saveDB();
-        render();
-      }
-      else if (action === 'save') { saveRecord(); }
-      else if (action === 'reset') {
-        state.pain = []; state.doms = []; state.memo = '';
-        if (state.checkType === 'morning') { state.sleep = 4; state.fatigue = 3; state.energy = 4; state.stress = 4; state.suppsMorning = []; }
-        else { state.rpe = 6; state.duration = 90; state.suppsPost = []; }
-        showToast('현재 입력값이 초기화되었습니다.');
-      }
-      else if (action === 'copyPrompt') {
-        const text = buildPrompt();
-        if (navigator.clipboard) {
-          navigator.clipboard.writeText(text).then(() => showToast('AI 트레이너 질문이 복사되었습니다!'));
-        } else {
-          showToast('프롬프트 미리보기를 열어 직접 복사해 주세요.');
-          state.promptOpen = true;
-          render();
-        }
-      }
-      else if (action === 'togglePromptPreview') { state.promptOpen = !state.promptOpen; render(); }
-      else if (action === 'exportJSON') {
-        const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `condition-coach-backup-${new Date().toISOString().slice(0,10)}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-      }
-    });
-
-    render();
-  </script>
-</body>
-</html>
+              <button type="button" data-action="exportJSON" class="py-2 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200">JSON 내보내기</button>
+              <label class="py-2 rounded-lg bg-slate-800 border
