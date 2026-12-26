@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0a0f1d" />
+  <meta name="theme-color" content="#0b1120" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="컨디션코치" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>30초 컨디션 체크 & AI 리커버리 코치</title>
-  <!-- Inline SVG App Icon for PWA/Home Screen -->
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230a0f1d'/%3E%3Cpath d='M18 54h16l10-26 14 44 10-22h14' fill='none' stroke='%2338bdf8' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230a0f1d'/%3E%3Cpath d='M18 54h16l10-26 14 44 10-22h14' fill='none' stroke='%2338bdf8' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <title>30초 컨디션 체크 &amp; AI 리커버리 코치</title>
+  <!-- Inline SVG App Icon (PWA / Home Screen) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230b1120'/%3E%3Cpath d='M16 54h16l10-26 14 44 10-22h18' fill='none' stroke='%2338bdf8' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230b1120'/%3E%3Cpath d='M16 54h16l10-26 14 44 10-22h18' fill='none' stroke='%2338bdf8' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter & Noto Sans KR -->
@@ -29,7 +29,7 @@
             sans: ['Inter', 'Noto Sans KR', 'sans-serif'],
           },
           colors: {
-            appbg: '#0a0f1d',
+            appbg: '#0b1120',
             cardbg: '#131c31',
             cardborder: '#1f2d47',
             subbg: '#0e1628',
@@ -41,7 +41,7 @@
   <style>
     body {
       font-family: 'Inter', 'Noto Sans KR', sans-serif;
-      background-color: #0a0f1d;
+      background-color: #0b1120;
       color: #f1f5f9;
       -webkit-tap-highlight-color: transparent;
     }
@@ -57,7 +57,7 @@
 </head>
 <body class="min-h-screen bg-appbg text-slate-100 pb-20 antialiased">
 
-  <!-- 1. Sticky Header -->
+  <!-- 1. Sticky Dark Header -->
   <header class="sticky top-0 z-40 bg-appbg/90 backdrop-blur-md border-b border-cardborder shadow-lg">
     <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -70,12 +70,12 @@
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        <button id="btn-pwa-tip" type="button" class="p-2 rounded-xl bg-cardbg border border-cardborder text-sky-400 hover:bg-slate-800 transition" title="홈 화면에 앱으로 추가">
+        <button id="btn-pwa-tip" type="button" class="p-2 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-cardbg border border-cardborder text-sky-400 hover:bg-slate-800 transition" title="홈 화면에 추가">
           <i data-lucide="smartphone" class="w-4 h-4"></i>
         </button>
         <div class="flex items-center gap-1 bg-cardbg p-1 rounded-xl border border-cardborder">
-          <button id="tab-check-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-white shadow-sm transition">체크</button>
-          <button id="tab-history-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition">기록</button>
+          <button id="tab-check-btn" type="button" class="px-3 py-1.5 min-h-[32px] rounded-lg text-xs font-bold bg-sky-500 text-white shadow-sm transition">체크</button>
+          <button id="tab-history-btn" type="button" class="px-3 py-1.5 min-h-[32px] rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition">기록</button>
         </div>
       </div>
     </div>
@@ -86,7 +86,7 @@
     <!-- ==================== CHECK TAB ==================== -->
     <div id="view-check" class="space-y-4">
 
-      <!-- Cumulative Warning Banner (Check Tab) -->
+      <!-- Cumulative Pain/DOMS Warning Banner -->
       <div id="warning-banner-check" class="hidden rounded-2xl p-3.5 border border-rose-500/50 bg-rose-950/50 shadow-md">
         <div class="flex items-start gap-2.5">
           <div class="w-8 h-8 rounded-xl bg-rose-500/20 border border-rose-400/30 flex items-center justify-center text-rose-400 shrink-0 mt-0.5">
@@ -99,16 +99,16 @@
         </div>
       </div>
 
-      <!-- 2. Season / Off-season Toggle -->
+      <!-- 2. Season / Off-Season Toggle -->
       <section class="bg-cardbg rounded-2xl p-4 border border-cardborder shadow-md space-y-3">
         <div class="grid grid-cols-2 gap-1.5 bg-subbg p-1 rounded-xl border border-cardborder/80">
-          <button id="mode-offseason" type="button" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition bg-sky-500 text-white shadow-sm">
+          <button id="mode-offseason" type="button" class="min-h-[42px] py-2 px-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition bg-sky-500 text-white shadow-sm">
             <i data-lucide="dumbbell" class="w-4 h-4"></i>
-            <span>비시즌</span>
+            <span>비시즌 (Off-season)</span>
           </button>
-          <button id="mode-inseason" type="button" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition text-slate-400 hover:text-slate-200">
+          <button id="mode-inseason" type="button" class="min-h-[42px] py-2 px-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition text-slate-400 hover:text-slate-200">
             <i data-lucide="trophy" class="w-4 h-4"></i>
-            <span>시즌 중</span>
+            <span>시즌 중 (In-season)</span>
           </button>
         </div>
         <div>
@@ -120,7 +120,53 @@
         </div>
       </section>
 
-      <!-- 3. Live Readiness Score Card -->
+      <!-- 3. Position -> Tactical Role (21) -> Physical Archetype (6) Selector -->
+      <section class="bg-cardbg rounded-2xl p-4 border border-cardborder shadow-md space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="user-check" class="w-4 h-4 text-sky-400"></i>
+            포지션 · 전술 역할 · 피지컬 유형
+          </h2>
+          <span id="profile-badge" class="text-[10px] font-bold text-sky-300 bg-sky-500/15 border border-sky-400/30 px-2 py-0.5 rounded-full">GK</span>
+        </div>
+
+        <!-- Step 1: Main Position -->
+        <div>
+          <p class="text-[11px] font-semibold text-slate-400 mb-2">1단계 · 포지션</p>
+          <div id="position-buttons" class="grid grid-cols-4 gap-2">
+            <button type="button" data-pos="GK" class="pos-btn min-h-[42px] rounded-xl text-xs font-extrabold border border-sky-400 bg-sky-500/20 text-sky-300 transition">GK</button>
+            <button type="button" data-pos="DF" class="pos-btn min-h-[42px] rounded-xl text-xs font-extrabold border border-cardborder bg-subbg text-slate-400 transition">DF</button>
+            <button type="button" data-pos="MF" class="pos-btn min-h-[42px] rounded-xl text-xs font-extrabold border border-cardborder bg-subbg text-slate-400 transition">MF</button>
+            <button type="button" data-pos="FW" class="pos-btn min-h-[42px] rounded-xl text-xs font-extrabold border border-cardborder bg-subbg text-slate-400 transition">FW</button>
+          </div>
+        </div>
+
+        <!-- Step 2: Tactical Role -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <p class="text-[11px] font-semibold text-slate-400">2단계 · 세부 전술 역할</p>
+            <span id="role-count-label" class="text-[10px] text-slate-500 font-semibold"></span>
+          </div>
+          <div id="role-buttons" class="grid grid-cols-2 gap-1.5"></div>
+        </div>
+
+        <!-- Step 3: Physical / Play Style Archetype (6) -->
+        <div>
+          <p class="text-[11px] font-semibold text-slate-400 mb-2">3단계 · 플레이 스타일 / 피지컬 유형 (6종)</p>
+          <div id="style-buttons" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+        </div>
+
+        <!-- Risk Focus Pill -->
+        <div class="bg-subbg rounded-xl p-3 border border-cardborder/80 flex items-start gap-2">
+          <i data-lucide="target" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+          <div class="min-w-0">
+            <p class="text-[10px] font-bold text-amber-300 uppercase tracking-wider">중점 리스크 &amp; 관리 포인트</p>
+            <p id="risk-focus-text" class="text-[11px] text-slate-300 mt-0.5 leading-relaxed"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Live Readiness Score Card & Tailored Guide -->
       <section class="bg-cardbg rounded-2xl p-4 border border-cardborder shadow-md space-y-3.5">
         <div class="flex items-start justify-between gap-3">
           <div class="flex-1">
@@ -134,57 +180,51 @@
               양호
             </div>
           </div>
-          <div class="w-14 h-14 rounded-2xl bg-subbg border border-cardborder flex items-center justify-center shrink-0">
-            <i id="score-icon" data-lucide="zap" class="w-7 h-7 text-sky-400 score-transition"></i>
+          <!-- Circular Progress Gauge -->
+          <div class="relative w-16 h-16 shrink-0">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 36 36">
+              <path class="text-subbg" stroke-width="3.8" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+              <path id="score-ring" class="text-sky-400 score-transition" stroke-width="3.8" stroke-dasharray="75, 100" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+            </svg>
+            <div class="absolute inset-0 flex items-center justify-center">
+              <i id="score-icon" data-lucide="zap" class="w-5 h-5 text-sky-400 score-transition"></i>
+            </div>
           </div>
         </div>
 
-        <div class="w-full h-2.5 bg-subbg rounded-full overflow-hidden border border-cardborder/80">
+        <div class="w-full h-2 bg-subbg rounded-full overflow-hidden border border-cardborder/80">
           <div id="score-bar" class="h-full rounded-full bg-sky-400 score-transition" style="width: 75%;"></div>
         </div>
 
         <div class="bg-subbg rounded-xl p-3.5 border border-cardborder/80 space-y-2">
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
             <div class="flex items-center gap-1.5 text-xs font-bold text-sky-400">
               <i data-lucide="compass" class="w-4 h-4"></i>
               <span>오늘의 권장 훈련 · 회복 가이드</span>
             </div>
-            <span id="guide-context-pill" class="text-[10px] font-bold text-slate-300 bg-cardbg border border-cardborder px-2 py-0.5 rounded-full">GK · 기초 근력/체력</span>
+            <span id="guide-context-pill" class="text-[10px] font-bold text-slate-300 bg-cardbg border border-cardborder px-2 py-0.5 rounded-full"></span>
           </div>
           <p id="guide-summary" class="text-xs sm:text-sm text-slate-200 leading-relaxed font-medium"></p>
           <ul id="guide-bullets" class="space-y-1.5 text-xs text-slate-300 leading-relaxed pt-1.5 border-t border-cardborder/60"></ul>
         </div>
       </section>
 
-      <!-- 4. Position & 1-5 Subjective Condition Selectors -->
+      <!-- 5. 1-5 Subjective Condition Check Buttons -->
       <section class="bg-cardbg rounded-2xl p-4 border border-cardborder shadow-md space-y-4">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
             <i data-lucide="check-circle-2" class="w-4 h-4 text-sky-400"></i>
-            30초 빠른 체크인
+            30초 빠른 체크인 (1~5점)
           </h2>
-          <span class="text-[11px] font-medium text-slate-400">터치로 즉시 반영</span>
+          <span class="text-[11px] font-medium text-slate-400">터치 즉시 반영</span>
         </div>
-
-        <!-- Position Selector -->
-        <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-2">포지션 선택</label>
-          <div id="position-buttons" class="grid grid-cols-4 gap-2">
-            <button type="button" data-pos="GK" class="pos-btn py-2.5 rounded-xl text-xs font-extrabold border border-sky-400 bg-sky-500/20 text-sky-300 transition">GK</button>
-            <button type="button" data-pos="DF" class="pos-btn py-2.5 rounded-xl text-xs font-extrabold border border-cardborder bg-subbg text-slate-400 transition">DF</button>
-            <button type="button" data-pos="MF" class="pos-btn py-2.5 rounded-xl text-xs font-extrabold border border-cardborder bg-subbg text-slate-400 transition">MF</button>
-            <button type="button" data-pos="FW" class="pos-btn py-2.5 rounded-xl text-xs font-extrabold border border-cardborder bg-subbg text-slate-400 transition">FW</button>
-          </div>
-        </div>
-
-        <!-- 1-5 Subjective Buttons -->
-        <div id="subjective-container" class="space-y-3.5 pt-1"></div>
+        <div id="subjective-container" class="space-y-3.5"></div>
       </section>
 
-      <!-- 5. Separated Pain vs Muscle Soreness Checklists -->
+      <!-- 6. Separated Pain vs. Muscle Soreness Checklists -->
       <section class="space-y-3">
         <!-- Section A: Injury / Joint Pain -->
-        <div class="bg-cardbg rounded-2xl p-4 border border-rose-500/35 shadow-md space-y-3">
+        <div class="bg-cardbg rounded-2xl p-4 border border-rose-500/40 shadow-md space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div>
               <h3 class="text-xs sm:text-sm font-bold text-rose-400 flex items-center gap-1.5">
@@ -199,7 +239,7 @@
         </div>
 
         <!-- Section B: Muscle Soreness (DOMS) -->
-        <div class="bg-cardbg rounded-2xl p-4 border border-amber-500/35 shadow-md space-y-3">
+        <div class="bg-cardbg rounded-2xl p-4 border border-amber-500/40 shadow-md space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div>
               <h3 class="text-xs sm:text-sm font-bold text-amber-400 flex items-center gap-1.5">
@@ -214,9 +254,9 @@
         </div>
       </section>
 
-      <!-- 6. Collapsible Wearable Data -->
+      <!-- 7. Optional Wearable Data Input -->
       <section class="bg-cardbg rounded-2xl border border-cardborder shadow-md overflow-hidden">
-        <button id="btn-toggle-wearable" type="button" class="w-full px-4 py-3.5 flex items-center justify-between text-xs font-bold text-slate-200 hover:bg-slate-800/40 transition">
+        <button id="btn-toggle-wearable" type="button" class="w-full px-4 py-3.5 min-h-[48px] flex items-center justify-between text-xs font-bold text-slate-200 hover:bg-slate-800/40 transition">
           <span class="flex items-center gap-2">
             <i data-lucide="watch" class="w-4 h-4 text-sky-400"></i>
             <span>웨어러블 데이터 입력 <span class="font-normal text-slate-400">(선택 · WHOOP/가민/애플워치)</span></span>
@@ -227,85 +267,90 @@
           <div class="grid grid-cols-3 gap-2.5 mt-2">
             <div>
               <label class="block text-[10px] font-semibold text-slate-400 mb-1">회복도 (%)</label>
-              <input id="input-recovery" type="number" min="0" max="100" placeholder="예: 78" class="w-full px-3 py-2 rounded-xl bg-cardbg border border-cardborder text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              <input id="input-recovery" type="number" min="0" max="100" placeholder="예: 78" class="w-full px-3 py-2.5 min-h-[40px] rounded-xl bg-cardbg border border-cardborder text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500" />
             </div>
             <div>
               <label class="block text-[10px] font-semibold text-slate-400 mb-1">HRV (ms)</label>
-              <input id="input-hrv" type="number" min="0" max="250" placeholder="예: 68" class="w-full px-3 py-2 rounded-xl bg-cardbg border border-cardborder text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              <input id="input-hrv" type="number" min="0" max="250" placeholder="예: 68" class="w-full px-3 py-2.5 min-h-[40px] rounded-xl bg-cardbg border border-cardborder text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500" />
             </div>
             <div>
               <label class="block text-[10px] font-semibold text-slate-400 mb-1">수면 시간 (h)</label>
-              <input id="input-sleep-hours" type="number" step="0.5" min="0" max="16" placeholder="예: 7.5" class="w-full px-3 py-2 rounded-xl bg-cardbg border border-cardborder text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              <input id="input-sleep-hours" type="number" step="0.5" min="0" max="16" placeholder="예: 7.5" class="w-full px-3 py-2.5 min-h-[40px] rounded-xl bg-cardbg border border-cardborder text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500" />
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 7. Position-Specific + Custom Nutrition & Supplement Checklist -->
-      <section class="bg-cardbg rounded-2xl p-4 border border-cardborder shadow-md space-y-3.5">
-        <div class="flex items-center justify-between gap-2">
-          <div>
+      <!-- 8. Dynamic Nutrition & Supplement Checklist -->
+      <section class="bg-cardbg rounded-2xl border border-cardborder shadow-md overflow-hidden">
+        <button id="btn-toggle-supp" type="button" class="w-full px-4 py-3.5 min-h-[52px] flex items-center justify-between gap-2 hover:bg-slate-800/40 transition">
+          <div class="text-left min-w-0">
             <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
               <i data-lucide="droplets" class="w-4 h-4 text-sky-400"></i>
               수분 &amp; 영양/보충제 체크리스트
             </h2>
-            <p class="text-[10px] text-slate-400 mt-0.5">선택 포지션(<span id="supp-pos-label" class="text-sky-400 font-bold">GK</span>) 맞춤 + 내 루틴 커스텀 추가 가능</p>
+            <p class="text-[10px] text-slate-400 mt-0.5 truncate"><span id="supp-profile-label" class="text-sky-400 font-bold"></span> 맞춤 추천 + 내 루틴</p>
           </div>
-          <span id="checklist-progress" class="text-xs font-extrabold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 rounded-full shrink-0">0 / 10</span>
-        </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="checklist-progress" class="text-xs font-extrabold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 rounded-full">0 / 0</span>
+            <i id="supp-chevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 rotate-180 transition-transform"></i>
+          </div>
+        </button>
 
-        <div class="w-full h-1.5 bg-subbg rounded-full overflow-hidden border border-cardborder/80">
-          <div id="supplement-progress-bar" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 0%;"></div>
-        </div>
+        <div id="supp-panel" class="px-4 pb-4 space-y-3 border-t border-cardborder/80 pt-3">
+          <div class="w-full h-1.5 bg-subbg rounded-full overflow-hidden border border-cardborder/80">
+            <div id="supplement-progress-bar" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 0%;"></div>
+          </div>
 
-        <div id="supplement-groups" class="space-y-3"></div>
+          <div id="supplement-groups" class="space-y-2.5"></div>
 
-        <!-- Custom Routine Add Form -->
-        <div class="pt-2 border-t border-cardborder/70">
-          <label class="block text-[11px] font-bold text-slate-300 mb-1.5 flex items-center gap-1">
-            <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-sky-400"></i>
-            내 루틴 항목 직접 추가
-          </label>
-          <div class="flex gap-2">
-            <input id="input-custom-supp" type="text" maxlength="40" placeholder="예: 비타민D, 철분, 폼롤러 10분" class="flex-1 px-3 py-2 rounded-xl bg-subbg border border-cardborder text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500" />
-            <button id="btn-add-custom-supp" type="button" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold shrink-0 transition">추가</button>
+          <!-- Custom Routine Editor -->
+          <div class="pt-2.5 border-t border-cardborder/70">
+            <label class="block text-[11px] font-bold text-slate-300 mb-1.5 flex items-center gap-1">
+              <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-sky-400"></i>
+              내 루틴 항목 직접 추가
+            </label>
+            <div class="flex gap-2">
+              <input id="input-custom-supp" type="text" maxlength="40" placeholder="예: 비타민D, 철분, 폼롤러 10분" class="flex-1 min-h-[40px] px-3 py-2 rounded-xl bg-subbg border border-cardborder text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              <button id="btn-add-custom-supp" type="button" class="px-4 min-h-[40px] rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold shrink-0 transition">추가</button>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- 8. Today's One-Line Memo + Save / Reset -->
+      <!-- 9. One-Line Memo, Save & Reset -->
       <section class="bg-cardbg rounded-2xl p-4 border border-cardborder shadow-md space-y-3">
         <div>
           <label for="input-memo" class="block text-xs font-bold text-white mb-1.5 flex items-center gap-1.5">
             <i data-lucide="sticky-note" class="w-4 h-4 text-amber-400"></i>
             오늘의 한 줄 메모
           </label>
-          <input id="input-memo" type="text" maxlength="100" placeholder="예: 어제 하체 웨이트 후 뻐근함, 수면 중간에 1번 깸" class="w-full px-3.5 py-2.5 rounded-xl bg-subbg border border-cardborder text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <input id="input-memo" type="text" maxlength="100" placeholder="예: 어제 하체 웨이트 후 뻐근함, 수면 중간에 1번 깸" class="w-full min-h-[42px] px-3.5 py-2.5 rounded-xl bg-subbg border border-cardborder text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500" />
         </div>
         <div class="grid grid-cols-3 gap-2">
-          <button id="btn-save-record" type="button" class="col-span-2 py-3 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm">
+          <button id="btn-save-record" type="button" class="col-span-2 min-h-[44px] py-3 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm">
             <i data-lucide="save" class="w-4 h-4"></i>
             오늘 기록 저장
           </button>
-          <button id="btn-reset" type="button" class="py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.99] text-rose-300 border border-rose-500/30 font-bold text-xs flex items-center justify-center gap-1 transition">
+          <button id="btn-reset" type="button" class="min-h-[44px] py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.99] text-rose-300 border border-rose-500/30 font-bold text-xs flex items-center justify-center gap-1 transition">
             <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
             초기화
           </button>
         </div>
       </section>
 
-      <!-- 9. AI Trainer Agent Prompt Generator -->
-      <section class="bg-gradient-to-br from-[#131c31] to-[#0f172a] rounded-2xl p-4 border border-sky-500/30 shadow-lg space-y-3">
+      <!-- 10. One-Click AI Trainer Prompt Generator -->
+      <section class="bg-gradient-to-br from-[#162044] via-[#131c31] to-[#0f172a] rounded-2xl p-4 border border-indigo-400/35 shadow-lg space-y-3">
         <div>
           <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-sky-300 bg-sky-500/15 border border-sky-400/30 px-2.5 py-0.5 rounded-full mb-2">
             <i data-lucide="sparkles" class="w-3 h-3"></i>
             AI TRAINER AGENT
           </span>
           <h2 class="text-sm sm:text-base font-bold text-white">맞춤형 AI 정밀 분석 요청</h2>
-          <p class="text-[11px] text-slate-400 mt-0.5 leading-relaxed">현재 입력된 모든 데이터(포지션·단계·1~5점·통증/근육통·웨어러블·보충제·메모·누적 경고)를 정리해 ChatGPT/제미나이에 바로 붙여넣을 수 있게 복사합니다.</p>
+          <p class="text-[11px] text-slate-400 mt-0.5 leading-relaxed">전술 역할·피지컬 유형·시기·컨디션·통증/근육통·영양 체크·메모를 구조화해 ChatGPT/제미나이에 바로 붙여넣을 수 있게 복사합니다.</p>
         </div>
 
-        <button id="btn-copy-prompt" type="button" class="w-full py-3.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-white font-bold text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-sky-900/40">
+        <button id="btn-copy-prompt" type="button" class="w-full min-h-[48px] py-3.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-white font-bold text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-sky-900/40">
           <i data-lucide="copy" class="w-4 h-4"></i>
           AI 트레이너 정밀 분석 질문 복사하기
         </button>
@@ -314,14 +359,14 @@
           <span>생성된 프롬프트 미리보기</span>
           <i id="prompt-chevron" data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform"></i>
         </button>
-        <div id="prompt-preview-box" class="hidden p-3.5 rounded-xl bg-appbg border border-cardborder text-[11px] text-slate-300 whitespace-pre-wrap leading-relaxed font-mono max-h-64 overflow-y-auto"></div>
+        <div id="prompt-preview-box" class="hidden p-3.5 rounded-xl bg-appbg border border-cardborder text-[11px] text-slate-300 whitespace-pre-wrap leading-relaxed font-mono max-h-72 overflow-y-auto"></div>
       </section>
     </div>
 
     <!-- ==================== HISTORY TAB ==================== -->
     <div id="view-history" class="hidden space-y-4">
 
-      <!-- Cumulative Pain/DOMS Warning Banner (History Tab) -->
+      <!-- Cumulative Pain/DOMS Warning Banner -->
       <div id="warning-banner-history" class="hidden rounded-2xl p-3.5 border border-rose-500/50 bg-rose-950/50 shadow-md">
         <div class="flex items-start gap-2.5">
           <div class="w-8 h-8 rounded-xl bg-rose-500/20 border border-rose-400/30 flex items-center justify-center text-rose-400 shrink-0 mt-0.5">
@@ -334,7 +379,7 @@
         </div>
       </div>
 
-      <!-- Weekly / Recent Trend SVG Chart -->
+      <!-- SVG Weekly / Recent Trend Chart -->
       <section class="bg-cardbg rounded-2xl p-4 border border-cardborder shadow-md space-y-3">
         <div class="flex items-center justify-between gap-2">
           <div>
@@ -342,7 +387,7 @@
               <i data-lucide="trending-up" class="w-4 h-4 text-sky-400"></i>
               최근 컨디션 추이 그래프
             </h2>
-            <p class="text-[10px] text-slate-400 mt-0.5">최근 최대 14회 저장 기록 (준비도 · 수면 · 피로도)</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">최근 최대 14회 기록 (준비도 · 수면 · 피로도)</p>
           </div>
           <div class="flex items-center gap-2 text-[10px] font-semibold">
             <span class="flex items-center gap-1 text-sky-400"><span class="w-2 h-2 rounded-full bg-sky-400"></span>준비도</span>
@@ -353,23 +398,21 @@
         <div id="trend-chart-container" class="bg-subbg rounded-xl border border-cardborder p-2.5 overflow-hidden"></div>
       </section>
 
-      <!-- Backup (Export / Import JSON) -->
+      <!-- JSON Export & Import Backup/Restore -->
       <section class="bg-cardbg rounded-2xl p-4 border border-cardborder shadow-md space-y-2.5">
-        <div class="flex items-center justify-between">
-          <div>
-            <h3 class="text-xs font-bold text-white flex items-center gap-1.5">
-              <i data-lucide="database" class="w-4 h-4 text-emerald-400"></i>
-              기록 백업 및 복원
-            </h3>
-            <p class="text-[10px] text-slate-400 mt-0.5">기기 변경 전 JSON 파일로 저장해 두세요.</p>
-          </div>
+        <div>
+          <h3 class="text-xs font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="database" class="w-4 h-4 text-emerald-400"></i>
+            기록 백업 및 복원
+          </h3>
+          <p class="text-[10px] text-slate-400 mt-0.5">기기 변경 전 JSON 파일로 안전하게 저장해 두세요.</p>
         </div>
         <div class="grid grid-cols-2 gap-2">
-          <button id="btn-export-json" type="button" class="py-2.5 px-3 rounded-xl bg-subbg hover:bg-slate-800 border border-cardborder text-sky-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+          <button id="btn-export-json" type="button" class="min-h-[42px] py-2.5 px-3 rounded-xl bg-subbg hover:bg-slate-800 border border-cardborder text-sky-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
             <i data-lucide="download" class="w-3.5 h-3.5"></i>
             JSON 내보내기
           </button>
-          <label for="input-import-json" class="cursor-pointer py-2.5 px-3 rounded-xl bg-subbg hover:bg-slate-800 border border-cardborder text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+          <label for="input-import-json" class="cursor-pointer min-h-[42px] py-2.5 px-3 rounded-xl bg-subbg hover:bg-slate-800 border border-cardborder text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
             <i data-lucide="upload" class="w-3.5 h-3.5"></i>
             JSON 불러오기
             <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
@@ -387,7 +430,7 @@
             </h2>
             <p class="text-[11px] text-slate-400 mt-0.5">기기에 자동 저장된 최근 기록입니다.</p>
           </div>
-          <button id="btn-clear-history" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-rose-300 bg-rose-500/15 border border-rose-500/30 hover:bg-rose-500/25 transition">전체 삭제</button>
+          <button id="btn-clear-history" type="button" class="px-2.5 py-1.5 min-h-[34px] rounded-lg text-[11px] font-bold text-rose-300 bg-rose-500/15 border border-rose-500/30 hover:bg-rose-500/25 transition">전체 삭제</button>
         </div>
         <div id="history-list" class="space-y-2.5"></div>
       </section>
@@ -396,22 +439,22 @@
   </main>
 
   <!-- PWA Home Screen Guide Modal -->
-  <div id="pwa-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="pwa-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-cardbg border border-cardborder rounded-2xl p-5 max-w-sm w-full space-y-3 shadow-2xl">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-extrabold text-white flex items-center gap-1.5">
           <i data-lucide="smartphone" class="w-4 h-4 text-sky-400"></i>
           앱처럼 홈 화면에 추가하기
         </h3>
-        <button id="btn-close-pwa" type="button" class="p-1 rounded-lg text-slate-400 hover:text-white">
+        <button id="btn-close-pwa" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
-      <div class="text-xs text-slate-300 space-y-2 leading-relaxed bg-subbg p-3.5 rounded-xl border border-cardborder">
-        <p><strong class="text-sky-300">갤럭시 (크롬/삼성 인터넷):</strong> 오른쪽 위 <strong>메뉴(⋮)</strong> → <strong>'홈 화면에 추가'</strong> 또는 <strong>'앱 설치'</strong></p>
-        <p><strong class="text-emerald-300">아이폰 (Safari):</strong> 하단 <strong>공유 버튼(□↑)</strong> → <strong>'홈 화면에 추가'</strong></p>
+      <div class="text-xs text-slate-300 space-y-2.5 leading-relaxed bg-subbg p-3.5 rounded-xl border border-cardborder">
+        <p><strong class="text-sky-300">안드로이드 (Chrome / 삼성 인터넷):</strong> 오른쪽 위 <strong>메뉴(⋮)</strong> → <strong>'홈 화면에 추가'</strong> 또는 <strong>'앱 설치'</strong></p>
+        <p><strong class="text-emerald-300">아이폰 (Safari):</strong> 화면 하단 <strong>공유 버튼(□↑)</strong> → <strong>'홈 화면에 추가'</strong></p>
       </div>
-      <button id="btn-pwa-ok" type="button" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold transition">확인</button>
+      <button id="btn-pwa-ok" type="button" class="w-full min-h-[42px] py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold transition">확인</button>
     </div>
   </div>
 
@@ -426,96 +469,139 @@
       'use strict';
 
       // ---------- Storage Keys ----------
-      const STORAGE_KEY_STATE = 'condition_coach_state_v4';
-      const STORAGE_KEY_HISTORY = 'condition_coach_history_v4';
-      const STORAGE_KEY_CUSTOM_SUPP = 'condition_coach_custom_supp_v4';
+      const STORAGE_KEY_STATE = 'condition_coach_state_v6';
+      const STORAGE_KEY_HISTORY = 'condition_coach_history_v6';
+      const STORAGE_KEY_CUSTOM_SUPP = 'condition_coach_custom_supp_v6';
 
-      // ---------- Constants ----------
+      // ---------- Season / Off-Season Sub-stages ----------
       const SUBPHASES = {
         offseason: ['휴식기', '기초 근력/체력', '전지훈련 대비', '연습경기'],
         inseason: ['MD-2', 'MD-1', 'MD(경기당일)', 'MD+1(회복)', 'MD+2']
       };
 
-      const SUBJECTIVE_METRICS = [
-        { key: 'sleep', title: '수면의 질', hint: '1=매우 나쁨 ~ 5=잘 잤음', labels: ['', '매우 나쁨', '부족함', '보통', '잘 잤음', '최상'] },
-        { key: 'soreness', title: '근육 피로도', hint: '1=매우 뻐근 ~ 5=가벼움', labels: ['', '매우 뻐근', '피로 높음', '보통', '가벼움', '회복 완료'] },
-        { key: 'energy', title: '에너지 / 컨디션', hint: '1=저하 ~ 5=좋음', labels: ['', '저하', '낮음', '보통', '좋음', '최상'] },
-        { key: 'stress', title: '스트레스', hint: '1=높음 ~ 5=편안함', labels: ['', '높음', '약간 높음', '보통', '안정', '매우 편안'] }
-      ];
-
-      const INJURY_GROUPS = [
-        {
-          title: '하체 / 발목·발',
-          items: ['발가락/발바닥', '발목(외측/내측)', '아킬레스건', '정강이', '무릎(전방/슬개건)', '무릎(내측/외측)', '사타구니(내전근 건)', '고관절']
-        },
-        {
-          title: '상체 / 코어·GK',
-          items: ['허리(요추)', '골반/천장관절', '어깨(회전근개)', '팔꿈치', '손목', '손가락']
-        }
-      ];
-
-      const DOMS_GROUPS = [
-        {
-          title: '하체',
-          items: ['종아리', '햄스트링', '대퇴사두근(앞허벅지)', '내전근(안쪽허벅지)', '둔근(엉덩이)']
-        },
-        {
-          title: '상체 / 코어',
-          items: ['허리(척추기립근)', '복부/코어', '등/광배근', '승모근/목', '가슴', '어깨(삼각근)', '전완근/팔']
-        }
-      ];
-
-      const COMMON_SUPPLEMENTS = [
-        { id: 'water_morning', label: '기상 후 수분 500ml' },
-        { id: 'electrolyte_train', label: '훈련 전/중 전해질 보충' },
-        { id: 'multivitamin', label: '멀티비타민' },
-        { id: 'omega3', label: '오메가3' },
-        { id: 'magnesium', label: '마그네슘 (취침 전)' },
-        { id: 'probiotics', label: '유산균' },
-        { id: 'protein_post', label: '훈련 후 단백질 보충' }
-      ];
-
-      const POSITION_SUPPLEMENTS = {
+      // ---------- 21 Modern Tactical Roles across GK/DF/MF/FW ----------
+      const ROLES_BY_POS = {
         GK: [
-          { id: 'gk_creatine', label: '크레아틴 (순발력/파워)' },
-          { id: 'gk_msm_collagen', label: 'MSM + 콜라겐 (관절·손목/어깨)' },
-          { id: 'gk_lutein', label: '루테인 지아잔틴 (시야·눈 피로)' }
+          { id: '스위퍼형 GK', badge: '스위퍼GK', focus: '수비 뒷공간 커버 스프린트, 킥/빌드업 정확도, 고관절·내전근·햄스트링 보호', tip: '짧은 스프린트와 킥 부하 대비 햄스트링·내전근 활성화를 챙기세요.' },
+          { id: '샷스토퍼(라인) GK', badge: '샷스토퍼GK', focus: '연속 다이빙 충격, 어깨·손목·허리 보호, 폭발적 반응속도 및 시야 집중', tip: '반복 다이빙 충격 대비 회전근개·손목·요추 워밍업과 신경계 회복이 핵심입니다.' },
+          { id: '빌드업(볼플레잉) GK', badge: '볼플레잉GK', focus: '압박 속 롱/숏 킥 정밀도, 디딤발 무릎·발목 안정성, 시야 및 집중력', tip: '반복 킥에 따른 고관절·내전근 긴장과 디딤발 발목 안정성 관리를 우선하세요.' }
         ],
         DF: [
-          { id: 'df_creatine', label: '크레아틴 (경합/점프 파워)' },
-          { id: 'df_msm_collagen', label: 'MSM + 콜라겐 (착지·관절 보호)' },
-          { id: 'df_tart_cherry', label: '타트체리 (충격·염증 회복)' }
+          { id: '파이터/스토퍼 CB', badge: '스토퍼CB', focus: '강한 대인 몸싸움, 공중볼 경합 착지 충격, 허리·무릎·발목 관절 보호', tip: '경합과 태클 충격이 집중되므로 코어 안정화와 고관절·무릎 가동성에 집중하세요.' },
+          { id: '커버/볼플레잉 CB', badge: '커버CB', focus: '뒷공간 커버 스프린트, 롱패스 빌드업, 햄스트링·사타구니·허리 관리', tip: '고속 커버 러닝과 롱킥 부하 대비 햄스트링·내전근 이완을 챙기세요.' },
+          { id: '공격형 풀백/윙백(FB/WB)', badge: '공격FB/WB', focus: '반복 오버래핑 스프린트, 전환 가감속, 햄스트링·사타구니·종아리 회복', tip: '고속 왕복 러닝 부하가 매우 큽니다. 전해질 보충과 햄스트링 회복이 필수입니다.' },
+          { id: '수비형 풀백(FB)', badge: '수비FB', focus: '측면 1v1 대인 방어, 백스텝/측면 이동, 발목·무릎·내전근 안정성', tip: '낮은 무게중심의 측면 이동 피로 대비 둔근·내전근·발목 보강을 챙기세요.' },
+          { id: '인버티드 풀백(IFB)', badge: 'IFB', focus: '중앙 지향 포지셔닝, 잦은 방향 전환과 압박 회피, 고관절·무릎·발목 관리', tip: '좁은 공간 턴과 패스 연결 비중이 높아 발목/무릎 안정성과 신경계 신선도가 중요합니다.' }
         ],
         MF: [
-          { id: 'mf_beta_alanine', label: '베타알라닌 (젖산 완충·지구력)' },
-          { id: 'mf_l_carnitine', label: 'L-카르니틴 (유산소·대사)' },
-          { id: 'mf_eaa_carb', label: '훈련 중 EAA + 탄수화물' }
+          { id: '홀딩/앵커맨(CDM)', badge: 'CDM', focus: '수비 밸런스·태클·경합 충격, 방향 전환, 사타구니·무릎·하체 피로 회복', tip: '짧은 가감속과 몸싸움이 반복됩니다. 내전근·고관절 안정성과 중심 코어를 챙기세요.' },
+          { id: '레지스타/딥라잉(DLP)', badge: 'DLP', focus: '롱패스/전환 킥 정확도, 잦은 스캐닝(목/승모), 고관절·내전근 관리', tip: '경기 내내 반복되는 킥과 목 회전 피로 대비 내전근 이완과 승모근/흉추 가동성을 유지하세요.' },
+          { id: '박스투박스(B2B)', badge: 'B2B', focus: '90분 최다 활동량, 글리코겐 고갈 회복, 젖산 완충 및 하체 전면 DOMS 완화', tip: '공수 왕복 활동량이 가장 많습니다. 탄수화물·수분·전해질 재충전에 집중하세요.' },
+          { id: '메짤라(하프스페이스)', badge: '메짤라', focus: '하프스페이스 침투와 측면 커버, 빠른 가감속, 햄스트링·종아리·내전근 관리', tip: '직선과 대각선 스프린트 비중이 높아 하체 피로 누적과 햄스트링 케어가 필수입니다.' },
+          { id: '공격형 미드필더(CAM)', badge: 'CAM', focus: '좁은 공간 턴·방향 전환, 순간 가속, 발목·무릎 보호 및 집중력 유지', tip: '압박 속 빠른 턴과 킬패스 집중력이 핵심입니다. 관절 안정성과 수면 회복을 챙기세요.' },
+          { id: '쉐도우 스트라이커(SS)', badge: 'SS', focus: '2선 폭발 침투, 페널티박스 쇄도, 급정지/가속에 따른 무릎·햄스트링 보호', tip: '고강도 쇄도와 슈팅 부하 대비 슬개건·햄스트링 관리와 크레아틴 회복이 유리합니다.' },
+          { id: '클래식 윙어/사이드(LM/RM)', badge: 'LM/RM', focus: '측면 스프린트 반복, 크로스·커버링 지구력, 햄스트링·종아리 피로 관리', tip: '측면 왕복 스프린트 볼륨이 높으므로 수분·전해질 보충과 종아리/햄스트링 이완을 챙기세요.' }
         ],
         FW: [
-          { id: 'fw_creatine', label: '크레아틴 (폭발적 스프린트)' },
-          { id: 'fw_beta_alanine', label: '베타알라닌 (반복 스프린트)' },
-          { id: 'fw_fast_carb_pro', label: '빠른 탄수화물 + 단백질' }
+          { id: '타겟맨 ST', badge: '타겟ST', focus: '등지고 버티는 몸싸움, 공중볼 착지 충격, 허리·둔근·하체 근피로 해소', tip: '강한 컨택트와 공중볼 착지 피로가 누적됩니다. 요추·둔근 이완과 단백질 회복이 중요합니다.' },
+          { id: '침투/포처 ST', badge: '침투ST', focus: '최대 스피드(Top Speed) 뒷공간 침투, 급정지/가속, 햄스트링·사타구니 예방', tip: '폭발적인 직선 침투가 핵심입니다. 햄스트링 워밍업과 신경계 피로 관리를 최우선으로 두세요.' },
+          { id: '연계형/폴스나인(F9)', badge: 'F9', focus: '잦은 포켓 이동·원투 패스·방향 전환, 발목·무릎 보호 및 집중력 유지', tip: '낮은 위치까지 내려와 움직이는 양이 많습니다. 전신 지구력과 발목/무릎 활성화에 집중하세요.' },
+          { id: '컴플리트 ST', badge: '컴플리트ST', focus: '몸싸움·침투·연계 전 영역 고부하, 하체 전신 피로·관절·신경계 통합 회복', tip: '다양한 움직임으로 전신 에너지 소모가 큽니다. 글리코겐·단백질·수면의 균형을 최우선으로 맞추세요.' },
+          { id: '인버티드 윙어/인사이드 포워드(IW/IF)', badge: 'IW/IF', focus: '1v1 급감속 컷인, 슈팅 파워, 발목·무릎·햄스트링 부상 예방', tip: '급격한 컷인과 슈팅 부하가 집중됩니다. 발목/무릎 테이핑 점검과 햄스트링 이완이 필수입니다.' },
+          { id: '클래식 크로서 윙어(W)', badge: '크로서W', focus: '측면 직선 돌파 반복, 고속 크로스 킥 부하, 햄스트링·종아리·내전근 관리', tip: '고속 직선 돌파와 크로스 반복에 대비해 종아리·햄스트링·내전근을 세심하게 관리하세요.' }
         ]
       };
 
-      const POSITION_AI_CONFIG = {
-        GK: {
-          persona: '골키퍼 전담 피지컬 & 리커버리 코치',
-          focus: '다이빙 충격 회복, 어깨/손목/허리 관절 보호, 순발력/반응속도 유지, GK 전용 보강 및 시야·눈 피로 관리'
-        },
-        DF: {
-          persona: '수비수 전담 피지컬 코치',
-          focus: '공중볼 착지·대인 경합 충격 회복, 햄스트링/사타구니 부상 예방, 반복 스프린트 회복 루틴'
-        },
-        MF: {
-          persona: '미드필더 전담 스포츠 사이언티스트',
-          focus: '고활동량 글리코겐 고갈 회복, 유산소 능력 및 젖산 관리, 하체 근육통(DOMS) 완화 전략'
-        },
-        FW: {
-          persona: '공격수 전담 퍼포먼스 코치',
-          focus: '최대 스피드·슈팅 파워 유지, 햄스트링/내전근 부상 예방, 폭발력 회복 및 신경계 활성화'
-        }
+      // ---------- 6 Physical / Play Style Archetypes ----------
+      const PLAY_STYLES = [
+        { id: '스피드형', badge: '스피드', focus: '최대 스프린트 · 햄스트링 보호 · 신경계(CNS) 회복', tip: '스피드형은 CNS 피로와 햄스트링 텐션이 핵심입니다. 수면과 신경계 회복을 최우선으로 두세요.' },
+        { id: '민첩형', badge: '민첩', focus: '방향 전환(COD) · 발목/무릎 관절 보호 · 순발력', tip: '민첩형은 급격한 방향 전환으로 발목·무릎 인대 피로가 큽니다. 모빌리티와 균형 회복을 챙기세요.' },
+        { id: '파워형', badge: '파워', focus: '몸싸움 · 충격 흡수 · 하체/코어 근피로 해소', tip: '파워형은 강한 경합 충격과 DOMS가 누적됩니다. 단백질·크레아틴·항산화 보충이 중요합니다.' },
+        { id: '지구력/활동량형', badge: '지구력', focus: '글리코겐 고갈 회복 · 젖산 완충 · 전해질/수분', tip: '활동량형은 에너지 고갈과 탈수 위험이 큽니다. 탄수화물·전해질 재충전과 종아리 이완을 챙기세요.' },
+        { id: '테크니션/밸런스형', badge: '테크니션', focus: '미세 근육/관절 협응 · 가동성(Mobility) · 집중력', tip: '테크니션형은 신경 피로와 고관절/발목 미세 긴장을 풀어 몸의 가벼움과 균형을 유지하세요.' },
+        { id: '공중볼/피지컬형', badge: '공중볼', focus: '반복 점프 착지 충격 · 무릎/발목/요추 관절 보호', tip: '공중볼형은 착지 시 관절·척추 충격이 큽니다. 콜라겐/MSM과 요추·둔근·무릎 회복을 우선하세요.' }
+      ];
+
+      // ---------- Subjective 1-5 Metrics ----------
+      const SUBJECTIVE_METRICS = [
+        { key: 'sleep', title: '수면의 질', hint: '1=매우 나쁨 ~ 5=매우 좋음', labels: ['', '매우 나쁨', '부족함', '보통', '좋음', '매우 좋음'] },
+        { key: 'soreness', title: '근육 피로도', hint: '1=매우 뻐근 ~ 5=가벼움', labels: ['', '매우 뻐근', '피로 높음', '보통', '가벼움', '매우 가벼움'] },
+        { key: 'energy', title: '에너지 / 컨디션', hint: '1=방전 ~ 5=최상', labels: ['', '방전', '낮음', '보통', '좋음', '최상'] },
+        { key: 'stress', title: '스트레스', hint: '1=높음 ~ 5=안정', labels: ['', '높음', '약간 높음', '보통', '편안함', '안정'] }
+      ];
+
+      // ---------- Separated Pain vs. Muscle Soreness Checklists ----------
+      const INJURY_GROUPS = [
+        { title: '하체', items: ['발가락/발바닥', '발목 외측/내측', '아킬레스건', '정강이', '무릎 전방/슬개건', '무릎 내측/외측', '사타구니/내전근 건', '고관절'] },
+        { title: '상체 / 코어·GK', items: ['허리 요추', '골반/천장관절', '어깨 회전근개', '팔꿈치', '손목', '손가락'] }
+      ];
+
+      const DOMS_GROUPS = [
+        { title: '하체', items: ['종아리', '햄스트링', '대퇴사두근', '내전근', '둔근'] },
+        { title: '상체 / 코어', items: ['허리 척추기립근', '복부/코어', '등/광배근', '승모근/목', '가슴', '어깨 삼각근', '전완근/팔'] }
+      ];
+
+      // ---------- Nutrition & Supplement Pool ----------
+      const COMMON_SUPPLEMENTS = [
+        { id: 'base_electro', label: '수분/전해질' },
+        { id: 'base_multi', label: '멀티비타민' },
+        { id: 'base_omega3', label: '오메가3' },
+        { id: 'base_mag', label: '마그네슘 킬레이트' },
+        { id: 'base_probi', label: '유산균' },
+        { id: 'base_vitc', label: '비타민C' },
+        { id: 'base_protein', label: '단백질' }
+      ];
+
+      const SPECIAL_SUPP_POOL = {
+        collagen: { id: 'sp_collagen', label: '콜라겐+MSM' },
+        lutein: { id: 'sp_lutein', label: '루테인/지아잔틴' },
+        creatine: { id: 'sp_creatine', label: '크레아틴' },
+        beta_alanine: { id: 'sp_beta', label: '베타알라닌' },
+        l_carnitine: { id: 'sp_carnitine', label: 'L-카르니틴' },
+        eaa: { id: 'sp_eaa', label: 'EAA' },
+        tart_cherry: { id: 'sp_tart', label: '타트체리/항산화' },
+        glycogen: { id: 'sp_glycogen', label: '글리코겐/탄수화물' }
       };
+
+      function getRecommendedSupplements(pos, role, style) {
+        const map = new Map();
+        const add = (key, badge) => {
+          const item = SPECIAL_SUPP_POOL[key];
+          if (!item) return;
+          if (!map.has(item.id)) {
+            map.set(item.id, { id: item.id, label: item.label, badge });
+          } else {
+            const cur = map.get(item.id);
+            if (!cur.badge.includes(badge)) cur.badge = `${cur.badge}·${badge}`;
+          }
+        };
+
+        // Position baseline
+        if (pos === 'GK') {
+          add('collagen', 'GK'); add('lutein', 'GK'); add('creatine', 'GK');
+        } else if (pos === 'DF') {
+          add('collagen', 'DF'); add('tart_cherry', 'DF');
+        } else if (pos === 'MF') {
+          add('beta_alanine', 'MF'); add('l_carnitine', 'MF'); add('glycogen', 'MF');
+        } else if (pos === 'FW') {
+          add('creatine', 'FW'); add('eaa', 'FW');
+        }
+
+        // Physical Archetype additions (6 styles)
+        if (style === '스피드형') { add('creatine', '스피드'); add('tart_cherry', '스피드'); }
+        else if (style === '민첩형') { add('collagen', '민첩'); add('lutein', '민첩'); }
+        else if (style === '파워형') { add('creatine', '파워'); add('eaa', '파워'); }
+        else if (style === '지구력/활동량형') { add('beta_alanine', '지구력'); add('glycogen', '지구력'); }
+        else if (style === '테크니션/밸런스형') { add('l_carnitine', '테크니션'); add('lutein', '테크니션'); }
+        else if (style === '공중볼/피지컬형') { add('collagen', '공중볼'); add('tart_cherry', '공중볼'); }
+
+        // Tactical Role accentuation
+        if (role.includes('B2B') || role.includes('FB/WB') || role.includes('LM/RM')) add('glycogen', '역할');
+        if (role.includes('타겟맨') || role.includes('스토퍼')) add('collagen', '역할');
+        if (role.includes('침투') || role.includes('IW/IF')) add('eaa', '역할');
+
+        return Array.from(map.values());
+      }
 
       // ---------- State ----------
       function createDefaultState() {
@@ -523,6 +609,8 @@
           mode: 'offseason',
           phase: '기초 근력/체력',
           position: 'GK',
+          role: '샷스토퍼(라인) GK',
+          style: '민첩형',
           sleep: 4,
           soreness: 3,
           energy: 4,
@@ -542,54 +630,55 @@
       let historyRecords = [];
       let toastTimer = null;
 
-      // ---------- Safe JSON / Storage ----------
       function safeParse(raw, fallback) {
         try {
           if (!raw) return fallback;
-          const parsed = JSON.parse(raw);
-          return parsed !== null && parsed !== undefined ? parsed : fallback;
-        } catch (err) {
+          const p = JSON.parse(raw);
+          return p !== null && p !== undefined ? p : fallback;
+        } catch (e) {
           return fallback;
         }
       }
 
       function loadAllData() {
-        const savedState = safeParse(localStorage.getItem(STORAGE_KEY_STATE), null);
-        if (savedState && typeof savedState === 'object') {
-          state = { ...createDefaultState(), ...savedState };
+        const saved = safeParse(localStorage.getItem(STORAGE_KEY_STATE), null);
+        if (saved && typeof saved === 'object') {
+          state = { ...createDefaultState(), ...saved };
           if (!SUBPHASES[state.mode]) state.mode = 'offseason';
           if (!SUBPHASES[state.mode].includes(state.phase)) state.phase = SUBPHASES[state.mode][0];
+          if (!ROLES_BY_POS[state.position]) state.position = 'GK';
+          if (!ROLES_BY_POS[state.position].some(r => r.id === state.role)) state.role = ROLES_BY_POS[state.position][0].id;
+          if (!PLAY_STYLES.some(s => s.id === state.style)) state.style = PLAY_STYLES[0].id;
           if (!Array.isArray(state.injuryPains) || state.injuryPains.length === 0) state.injuryPains = ['없음'];
           if (!Array.isArray(state.domsPains) || state.domsPains.length === 0) state.domsPains = ['없음'];
           if (!Array.isArray(state.checkedSupplements)) state.checkedSupplements = [];
         }
         const savedCustom = safeParse(localStorage.getItem(STORAGE_KEY_CUSTOM_SUPP), []);
         customSupplements = Array.isArray(savedCustom) ? savedCustom : [];
-        const savedHistory = safeParse(localStorage.getItem(STORAGE_KEY_HISTORY), []);
-        historyRecords = Array.isArray(savedHistory) ? savedHistory : [];
+        const savedHist = safeParse(localStorage.getItem(STORAGE_KEY_HISTORY), []);
+        historyRecords = Array.isArray(savedHist) ? savedHist : [];
       }
 
-      function saveState() {
-        try { localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(state)); } catch (err) {}
-      }
+      function saveState() { try { localStorage.setItem(STORAGE_KEY_STATE, JSON.stringify(state)); } catch (e) {} }
+      function saveCustomSupplements() { try { localStorage.setItem(STORAGE_KEY_CUSTOM_SUPP, JSON.stringify(customSupplements)); } catch (e) {} }
+      function saveHistory() { try { localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(historyRecords)); } catch (e) {} }
 
-      function saveCustomSupplements() {
-        try { localStorage.setItem(STORAGE_KEY_CUSTOM_SUPP, JSON.stringify(customSupplements)); } catch (err) {}
+      function getCurrentRoleObj() {
+        const list = ROLES_BY_POS[state.position] || ROLES_BY_POS.GK;
+        return list.find(r => r.id === state.role) || list[0];
       }
-
-      function saveHistory() {
-        try { localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(historyRecords)); } catch (err) {}
+      function getCurrentStyleObj() {
+        return PLAY_STYLES.find(s => s.id === state.style) || PLAY_STYLES[0];
       }
-
-      function getActiveSupplements(pos) {
+      function getActiveSupplements() {
         return [
           ...COMMON_SUPPLEMENTS,
-          ...(POSITION_SUPPLEMENTS[pos] || []),
+          ...getRecommendedSupplements(state.position, state.role, state.style),
           ...customSupplements
         ];
       }
 
-      // ---------- Cumulative Pain / DOMS Detection ----------
+      // ---------- Cumulative Warning Detection ----------
       function detectCumulativeWarnings() {
         const recent = historyRecords.slice(0, 5);
         if (recent.length < 3) return { injury: [], doms: [] };
@@ -597,9 +686,7 @@
         const countSite = (arr, field) => {
           const map = {};
           arr.forEach(rec => {
-            const raw = rec[field] || '';
-            const items = raw.split(',').map(s => s.trim()).filter(s => s && s !== '없음');
-            items.forEach(site => {
+            (rec[field] || '').split(',').map(s => s.trim()).filter(s => s && s !== '없음').forEach(site => {
               map[site] = (map[site] || 0) + 1;
             });
           });
@@ -615,25 +702,20 @@
       function renderWarningBanners() {
         const warn = detectCumulativeWarnings();
         const parts = [];
-        if (warn.injury.length > 0) parts.push(`반복 통증 부위: ${warn.injury.join(', ')}`);
-        if (warn.doms.length > 0) parts.push(`반복 근육통 부위: ${warn.doms.join(', ')}`);
-
+        if (warn.injury.length > 0) parts.push(`반복 통증: ${warn.injury.join(', ')}`);
+        if (warn.doms.length > 0) parts.push(`반복 근육통: ${warn.doms.join(', ')}`);
         const hasWarn = parts.length > 0;
         const msg = parts.join(' · ') + ' (최근 5회 기록 중 3회 이상 반복 감지)';
 
         ['check', 'history'].forEach(tab => {
           const banner = document.getElementById(`warning-banner-${tab}`);
           const text = document.getElementById(`warning-text-${tab}`);
-          if (hasWarn) {
-            banner.classList.remove('hidden');
-            text.textContent = msg;
-          } else {
-            banner.classList.add('hidden');
-          }
+          if (hasWarn) { banner.classList.remove('hidden'); text.textContent = msg; }
+          else { banner.classList.add('hidden'); }
         });
       }
 
-      // ---------- Scoring ----------
+      // ---------- Live Readiness Score ----------
       function calculateReadiness() {
         const avg = (state.sleep + state.soreness + state.energy + state.stress) / 4;
         let score = ((avg - 1) / 4) * 100;
@@ -646,9 +728,7 @@
 
         const rec = parseFloat(state.recovery);
         const slpH = parseFloat(state.sleepHours);
-        if (!isNaN(rec) && rec >= 0 && rec <= 100) {
-          score = score * 0.55 + rec * 0.45;
-        }
+        if (!isNaN(rec) && rec >= 0 && rec <= 100) score = score * 0.55 + rec * 0.45;
         if (!isNaN(slpH) && slpH > 0) {
           if (slpH >= 7.5) score += 4;
           else if (slpH < 6) score -= 7;
@@ -657,61 +737,7 @@
         return Math.max(10, Math.min(100, Math.round(score)));
       }
 
-      // ---------- SVG Trend Chart ----------
-      function renderTrendChart() {
-        const container = document.getElementById('trend-chart-container');
-        const data = historyRecords.slice(0, 14).reverse();
-
-        if (data.length < 2) {
-          container.innerHTML = `<div class="py-10 text-center text-[11px] text-slate-400">추이 그래프는 최소 <strong class="text-slate-200">2개 이상</strong>의 기록이 저장되면 표시됩니다.</div>`;
-          return;
-        }
-
-        const W = 360;
-        const H = 150;
-        const padL = 26;
-        const padR = 12;
-        const padT = 14;
-        const padB = 26;
-        const plotW = W - padL - padR;
-        const plotH = H - padT - padB;
-
-        const xFor = i => padL + (plotW * i) / (data.length - 1);
-        const yForScore = v => padT + plotH - ((Math.max(0, Math.min(100, v))) / 100) * plotH;
-        const yFor5 = v => padT + plotH - ((Math.max(1, Math.min(5, v)) - 1) / 4) * plotH;
-
-        const makePath = (getter, yFn) => data.map((d, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFn(getter(d)).toFixed(1)}`).join(' ');
-
-        const scorePath = makePath(d => Number(d.score) || 0, yForScore);
-        const sleepPath = makePath(d => Number(d.sleep) || 3, yFor5);
-        const fatiguePath = makePath(d => Number(d.soreness) || 3, yFor5);
-
-        const gridLines = [0, 50, 100].map(val => {
-          const y = yForScore(val).toFixed(1);
-          return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1f2d47" stroke-dasharray="3,3" stroke-width="1" />
-                  <text x="${padL - 5}" y="${Number(y) + 3}" fill="#64748b" font-size="9" text-anchor="end">${val}</text>`;
-        }).join('');
-
-        const scoreDots = data.map((d, i) => `<circle cx="${xFor(i).toFixed(1)}" cy="${yForScore(Number(d.score) || 0).toFixed(1)}" r="3" fill="#38bdf8" />`).join('');
-        const xLabels = data.map((d, i) => {
-          if (data.length > 7 && i % 2 !== 0 && i !== data.length - 1) return '';
-          const shortDate = (d.date || '').split(' ')[0];
-          return `<text x="${xFor(i).toFixed(1)}" y="${H - 7}" fill="#64748b" font-size="9" text-anchor="middle">${shortDate}</text>`;
-        }).join('');
-
-        container.innerHTML = `
-          <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto block">
-            ${gridLines}
-            <path d="${sleepPath}" fill="none" stroke="#34d399" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" stroke-linecap="round" />
-            <path d="${fatiguePath}" fill="none" stroke="#fbbf24" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" stroke-linecap="round" />
-            <path d="${scorePath}" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
-            ${scoreDots}
-            ${xLabels}
-          </svg>
-        `;
-      }
-
-      // ---------- UI Rendering ----------
+      // ---------- Render Functions ----------
       function renderModeAndSubphases() {
         const offBtn = document.getElementById('mode-offseason');
         const inBtn = document.getElementById('mode-inseason');
@@ -719,12 +745,12 @@
         const container = document.getElementById('subphase-container');
 
         if (state.mode === 'offseason') {
-          offBtn.className = 'py-2.5 px-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition bg-sky-500 text-white shadow-sm';
-          inBtn.className = 'py-2.5 px-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition text-slate-400 hover:text-slate-200';
+          offBtn.className = 'min-h-[42px] py-2 px-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition bg-sky-500 text-white shadow-sm';
+          inBtn.className = 'min-h-[42px] py-2 px-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition text-slate-400 hover:text-slate-200';
           titleEl.innerHTML = '<i data-lucide="calendar-range" class="w-3.5 h-3.5 text-sky-400"></i><span>비시즌 훈련 단계 선택</span>';
         } else {
-          inBtn.className = 'py-2.5 px-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition bg-emerald-500 text-white shadow-sm';
-          offBtn.className = 'py-2.5 px-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition text-slate-400 hover:text-slate-200';
+          inBtn.className = 'min-h-[42px] py-2 px-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition bg-emerald-500 text-white shadow-sm';
+          offBtn.className = 'min-h-[42px] py-2 px-2 rounded-lg text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition text-slate-400 hover:text-slate-200';
           titleEl.innerHTML = '<i data-lucide="calendar-check" class="w-3.5 h-3.5 text-emerald-400"></i><span>시즌 중 경기 기준일 (Match Day)</span>';
         }
 
@@ -736,25 +762,58 @@
           btn.textContent = phase;
           btn.className = active
             ? (state.mode === 'offseason'
-                ? 'py-2 px-3 rounded-xl text-[11px] font-bold border border-sky-400 bg-sky-500/20 text-sky-300 shadow-sm transition'
-                : 'py-2 px-3 rounded-xl text-[11px] font-bold border border-emerald-400 bg-emerald-500/20 text-emerald-300 shadow-sm transition')
-            : 'py-2 px-3 rounded-xl text-[11px] font-semibold border border-cardborder bg-subbg text-slate-400 hover:text-slate-200 transition';
-          btn.addEventListener('click', () => {
-            state.phase = phase;
-            saveState();
-            renderAll();
-          });
+                ? 'min-h-[38px] py-2 px-3 rounded-xl text-[11px] font-bold border border-sky-400 bg-sky-500/20 text-sky-300 shadow-sm transition'
+                : 'min-h-[38px] py-2 px-3 rounded-xl text-[11px] font-bold border border-emerald-400 bg-emerald-500/20 text-emerald-300 shadow-sm transition')
+            : 'min-h-[38px] py-2 px-3 rounded-xl text-[11px] font-semibold border border-cardborder bg-subbg text-slate-400 hover:text-slate-200 transition';
+          btn.addEventListener('click', () => { state.phase = phase; saveState(); renderAll(); });
           container.appendChild(btn);
         });
       }
 
-      function renderPositions() {
+      function renderPositionRoleStyle() {
+        const roleObj = getCurrentRoleObj();
+        const styleObj = getCurrentStyleObj();
+        const roles = ROLES_BY_POS[state.position] || [];
+
+        document.getElementById('profile-badge').textContent = `${roleObj.badge} · ${styleObj.badge}`;
+        document.getElementById('role-count-label').textContent = `${state.position} ${roles.length}종`;
+
         document.querySelectorAll('.pos-btn').forEach(btn => {
           const active = btn.dataset.pos === state.position;
           btn.className = active
-            ? 'pos-btn py-2.5 rounded-xl text-xs font-extrabold border border-sky-400 bg-sky-500/20 text-sky-300 transition'
-            : 'pos-btn py-2.5 rounded-xl text-xs font-extrabold border border-cardborder bg-subbg text-slate-400 hover:text-slate-200 transition';
+            ? 'pos-btn min-h-[42px] rounded-xl text-xs font-extrabold border border-sky-400 bg-sky-500/20 text-sky-300 transition'
+            : 'pos-btn min-h-[42px] rounded-xl text-xs font-extrabold border border-cardborder bg-subbg text-slate-400 hover:text-slate-200 transition';
         });
+
+        const roleContainer = document.getElementById('role-buttons');
+        roleContainer.innerHTML = '';
+        roles.forEach(r => {
+          const active = r.id === state.role;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = r.id;
+          btn.className = active
+            ? 'min-h-[40px] py-2 px-2 rounded-xl text-[11px] font-bold border border-indigo-400 bg-indigo-500/20 text-indigo-200 shadow-sm transition leading-tight'
+            : 'min-h-[40px] py-2 px-2 rounded-xl text-[11px] font-semibold border border-cardborder bg-subbg text-slate-400 hover:text-slate-200 transition leading-tight';
+          btn.addEventListener('click', () => { state.role = r.id; saveState(); renderAll(); });
+          roleContainer.appendChild(btn);
+        });
+
+        const styleContainer = document.getElementById('style-buttons');
+        styleContainer.innerHTML = '';
+        PLAY_STYLES.forEach(s => {
+          const active = s.id === state.style;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = s.id;
+          btn.className = active
+            ? 'min-h-[40px] py-2 px-2 rounded-xl text-[11px] font-bold border border-amber-400 bg-amber-500/20 text-amber-200 shadow-sm transition leading-tight'
+            : 'min-h-[40px] py-2 px-2 rounded-xl text-[11px] font-semibold border border-cardborder bg-subbg text-slate-400 hover:text-slate-200 transition leading-tight';
+          btn.addEventListener('click', () => { state.style = s.id; saveState(); renderAll(); });
+          styleContainer.appendChild(btn);
+        });
+
+        document.getElementById('risk-focus-text').textContent = `${roleObj.focus} | ${styleObj.focus}`;
       }
 
       function renderSubjectiveControls() {
@@ -764,7 +823,6 @@
         SUBJECTIVE_METRICS.forEach(metric => {
           const val = state[metric.key];
           const block = document.createElement('div');
-
           const labelRow = document.createElement('div');
           labelRow.className = 'flex justify-between items-center text-xs mb-1.5';
           labelRow.innerHTML = `
@@ -780,13 +838,9 @@
             btn.type = 'button';
             btn.textContent = String(i);
             btn.className = i === val
-              ? 'py-2 rounded-xl text-xs font-extrabold bg-sky-500 text-white border border-sky-400 shadow-sm transition'
-              : 'py-2 rounded-xl text-xs font-bold bg-subbg text-slate-400 border border-cardborder hover:border-slate-500 transition';
-            btn.addEventListener('click', () => {
-              state[metric.key] = i;
-              saveState();
-              renderAll();
-            });
+              ? 'min-h-[40px] py-2 rounded-xl text-xs font-extrabold bg-sky-500 text-white border border-sky-400 shadow-sm transition'
+              : 'min-h-[40px] py-2 rounded-xl text-xs font-bold bg-subbg text-slate-400 border border-cardborder hover:border-slate-500 transition';
+            btn.addEventListener('click', () => { state[metric.key] = i; saveState(); renderAll(); });
             btnGrid.appendChild(btn);
           }
 
@@ -816,8 +870,8 @@
         noneBtn.type = 'button';
         noneBtn.textContent = '없음';
         noneBtn.className = selectedList.includes('없음')
-          ? 'px-3 py-1.5 rounded-full text-[11px] font-bold border border-emerald-400 bg-emerald-500/20 text-emerald-300 transition'
-          : 'px-3 py-1.5 rounded-full text-[11px] font-semibold border border-cardborder bg-subbg text-slate-400 hover:border-slate-500 transition';
+          ? 'min-h-[36px] px-3 py-1.5 rounded-full text-[11px] font-bold border border-emerald-400 bg-emerald-500/20 text-emerald-300 transition'
+          : 'min-h-[36px] px-3 py-1.5 rounded-full text-[11px] font-semibold border border-cardborder bg-subbg text-slate-400 hover:border-slate-500 transition';
         noneBtn.addEventListener('click', () => onToggle('없음'));
         noneWrap.appendChild(noneBtn);
         container.appendChild(noneWrap);
@@ -839,8 +893,8 @@
             btn.textContent = item;
             const active = selectedList.includes(item);
             btn.className = active
-              ? `px-2.5 py-1.5 rounded-full text-[11px] font-bold border shadow-sm transition ${activeClass}`
-              : `px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-cardborder bg-subbg text-slate-300 transition ${hoverClass}`;
+              ? `min-h-[36px] px-2.5 py-1.5 rounded-full text-[11px] font-bold border shadow-sm transition ${activeClass}`
+              : `min-h-[36px] px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-cardborder bg-subbg text-slate-300 transition ${hoverClass}`;
             btn.addEventListener('click', () => onToggle(item));
             pills.appendChild(btn);
           });
@@ -852,15 +906,18 @@
 
       function renderSupplements() {
         const container = document.getElementById('supplement-groups');
-        document.getElementById('supp-pos-label').textContent = state.position;
+        const roleObj = getCurrentRoleObj();
+        const styleObj = getCurrentStyleObj();
+        document.getElementById('supp-profile-label').textContent = `${roleObj.badge} · ${styleObj.badge}`;
         container.innerHTML = '';
 
+        const specialItems = getRecommendedSupplements(state.position, state.role, state.style);
         const groups = [
           { title: '공통 기본 수분 & 영양', icon: 'droplets', color: 'text-sky-400', items: COMMON_SUPPLEMENTS, isCustom: false },
-          { title: `${state.position} 포지션 특화 보충제`, icon: 'sparkles', color: 'text-amber-400', badge: `${state.position} 전용`, items: POSITION_SUPPLEMENTS[state.position] || [], isCustom: false }
+          { title: '역할 · 피지컬 유형 특화 추천', icon: 'sparkles', color: 'text-amber-400', items: specialItems, isCustom: false }
         ];
         if (customSupplements.length > 0) {
-          groups.push({ title: '내 커스텀 루틴', icon: 'star', color: 'text-emerald-400', badge: '직접 추가', items: customSupplements, isCustom: true });
+          groups.push({ title: '내 커스텀 루틴', icon: 'star', color: 'text-emerald-400', items: customSupplements, isCustom: true });
         }
 
         groups.forEach(group => {
@@ -869,13 +926,7 @@
 
           const header = document.createElement('div');
           header.className = `flex items-center justify-between text-[11px] font-bold ${group.color}`;
-          header.innerHTML = `
-            <span class="flex items-center gap-1.5">
-              <i data-lucide="${group.icon}" class="w-3.5 h-3.5"></i>
-              <span>${group.title}</span>
-            </span>
-            ${group.badge ? `<span class="px-1.5 py-0.5 rounded ${group.isCustom ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-300' : 'bg-amber-500/20 border-amber-400/30 text-amber-300'} border text-[10px] font-extrabold">${group.badge}</span>` : ''}
-          `;
+          header.innerHTML = `<span class="flex items-center gap-1.5"><i data-lucide="${group.icon}" class="w-3.5 h-3.5"></i><span>${group.title}</span></span>`;
           wrap.appendChild(header);
 
           const pills = document.createElement('div');
@@ -889,10 +940,13 @@
 
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1';
+            btn.className = 'min-h-[36px] px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1.5';
+            const badgeHtml = item.badge
+              ? `<span class="px-1 py-0.5 rounded text-[9px] font-extrabold ${checked ? 'bg-emerald-500/30 text-emerald-200' : 'bg-slate-800 text-amber-300'}">${item.badge}</span>`
+              : '';
             btn.innerHTML = checked
-              ? `<i data-lucide="check" class="w-3 h-3"></i><span>${item.label}</span>`
-              : `<span class="w-2 h-2 rounded-full border border-slate-500"></span><span>${item.label}</span>`;
+              ? `<i data-lucide="check" class="w-3 h-3"></i><span>${item.label}</span>${badgeHtml}`
+              : `<span class="w-2 h-2 rounded-full border border-slate-500"></span><span>${item.label}</span>${badgeHtml}`;
             btn.addEventListener('click', () => {
               if (state.checkedSupplements.includes(item.id)) {
                 state.checkedSupplements = state.checkedSupplements.filter(id => id !== item.id);
@@ -909,8 +963,8 @@
             if (group.isCustom) {
               const del = document.createElement('button');
               del.type = 'button';
-              del.className = 'pr-2 pl-0.5 py-1.5 text-slate-400 hover:text-rose-400 transition';
-              del.innerHTML = '×';
+              del.className = 'pr-2.5 pl-0.5 py-1.5 text-slate-400 hover:text-rose-400 text-sm leading-none transition';
+              del.textContent = 'x';
               del.title = '삭제';
               del.addEventListener('click', () => {
                 customSupplements = customSupplements.filter(c => c.id !== item.id);
@@ -932,7 +986,7 @@
           container.appendChild(wrap);
         });
 
-        const activeItems = getActiveSupplements(state.position);
+        const activeItems = getActiveSupplements();
         const doneCount = activeItems.filter(i => state.checkedSupplements.includes(i.id)).length;
         const total = activeItems.length;
         document.getElementById('checklist-progress').textContent = `${doneCount} / ${total}`;
@@ -942,39 +996,48 @@
       function renderReadiness(score) {
         const scoreEl = document.getElementById('readiness-score');
         const badgeEl = document.getElementById('readiness-badge');
+        const ringEl = document.getElementById('score-ring');
         const barEl = document.getElementById('score-bar');
         const iconEl = document.getElementById('score-icon');
         const pillEl = document.getElementById('guide-context-pill');
 
+        const roleObj = getCurrentRoleObj();
+        const styleObj = getCurrentStyleObj();
+
         scoreEl.textContent = String(score);
         barEl.style.width = `${score}%`;
-        pillEl.textContent = `${state.position} · ${state.phase}`;
+        ringEl.setAttribute('stroke-dasharray', `${score}, 100`);
+        pillEl.textContent = `${state.phase} · ${roleObj.badge} · ${styleObj.badge}`;
 
-        let tier = 'amber';
+        let tier = 'sky';
         if (score >= 85) {
           tier = 'emerald';
           badgeEl.className = 'inline-flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
           badgeEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span>최상';
           barEl.className = 'h-full rounded-full bg-emerald-400 score-transition';
-          iconEl.setAttribute('class', 'w-7 h-7 text-emerald-400 score-transition');
+          ringEl.setAttribute('class', 'text-emerald-400 score-transition');
+          iconEl.setAttribute('class', 'w-5 h-5 text-emerald-400 score-transition');
         } else if (score >= 70) {
           tier = 'sky';
           badgeEl.className = 'inline-flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-full text-xs font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30';
           badgeEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-sky-400"></span>양호';
           barEl.className = 'h-full rounded-full bg-sky-400 score-transition';
-          iconEl.setAttribute('class', 'w-7 h-7 text-sky-400 score-transition');
+          ringEl.setAttribute('class', 'text-sky-400 score-transition');
+          iconEl.setAttribute('class', 'w-5 h-5 text-sky-400 score-transition');
         } else if (score >= 55) {
           tier = 'amber';
           badgeEl.className = 'inline-flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30';
           badgeEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span>주의';
           barEl.className = 'h-full rounded-full bg-amber-400 score-transition';
-          iconEl.setAttribute('class', 'w-7 h-7 text-amber-400 score-transition');
+          ringEl.setAttribute('class', 'text-amber-400 score-transition');
+          iconEl.setAttribute('class', 'w-5 h-5 text-amber-400 score-transition');
         } else {
           tier = 'rose';
           badgeEl.className = 'inline-flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30';
           badgeEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-400"></span>회복 우선';
           barEl.className = 'h-full rounded-full bg-rose-400 score-transition';
-          iconEl.setAttribute('class', 'w-7 h-7 text-rose-400 score-transition');
+          ringEl.setAttribute('class', 'text-rose-400 score-transition');
+          iconEl.setAttribute('class', 'w-5 h-5 text-rose-400 score-transition');
         }
 
         const summaryEl = document.getElementById('guide-summary');
@@ -982,65 +1045,34 @@
         const bullets = [];
 
         if (state.mode === 'offseason') {
-          if (state.phase === '휴식기') {
-            summaryEl.textContent = '비시즌 휴식기입니다. 과부하를 피하고 수면·가동성·영양으로 관절과 신경계를 리셋하세요.';
-            bullets.push('권장 루틴: 가벼운 산책/Zone 2 유산소 20분 + 고관절/흉추 가동성 스트레칭');
-          } else if (state.phase === '기초 근력/체력') {
-            summaryEl.textContent = tier === 'rose'
-              ? '피로 누적이 감지됩니다. 고중량 대신 템포를 낮춘 테크닉 훈련과 회복에 집중하세요.'
-              : '기초 근력과 파워를 쌓는 핵심 구간입니다. 계획된 스트렝스 볼륨과 코어 보강을 진행하세요.';
-            bullets.push(tier === 'amber' || tier === 'rose'
-              ? '권장 강도: 메인 세트 70~80% 조절 및 충분한 세트 간 휴식'
-              : '권장 강도: 메인 스트렝스 4세트 + 코어/유산소 베이스 구축');
-          } else if (state.phase === '전지훈련 대비') {
-            summaryEl.textContent = '전지훈련 직전 부상 방지와 폭발력 점검 단계입니다. 볼륨보다 동작의 질을 최우선으로 두세요.';
-            bullets.push('권장 루틴: 짧은 고품질 플라이오메트릭·민첩성 드릴 + 쿨다운');
-          } else {
-            summaryEl.textContent = '비시즌 연습경기 단계입니다. 실전 감각을 끌어올리면서 수분·전해질·경기 후 회복을 챙기세요.';
-            bullets.push('권장 루틴: 동적 웜업 20분 + 경기 후 빠른 탄수화물/단백질 보충');
-          }
+          if (state.phase === '휴식기') summaryEl.textContent = '비시즌 휴식기입니다. 과부하를 피하고 수면·가동성·영양으로 관절과 신경계를 리셋하세요.';
+          else if (state.phase === '기초 근력/체력') summaryEl.textContent = tier === 'rose' ? '피로 누적이 감지됩니다. 고중량 대신 템포를 낮춘 테크닉 훈련과 회복에 집중하세요.' : '기초 근력과 파워를 쌓는 핵심 구간입니다. 계획된 스트렝스 볼륨과 코어 보강을 진행하세요.';
+          else if (state.phase === '전지훈련 대비') summaryEl.textContent = '전지훈련 직전 부상 방지와 폭발력 점검 단계입니다. 볼륨보다 동작의 질을 최우선으로 두세요.';
+          else summaryEl.textContent = '비시즌 연습경기 단계입니다. 실전 감각을 끌어올리면서 수분·전해질·경기 후 회복을 챙기세요.';
         } else {
-          if (state.phase === 'MD-2') {
-            summaryEl.textContent = '경기 이틀 전(MD-2)입니다. 전술 훈련과 스피드 자극을 짧고 강하게 가져간 뒤 피로를 남기지 마세요.';
-            bullets.push('권장 강도: 전술/스피드 퀄리티 중심, 개인 추가 웨이트 최소화');
-          } else if (state.phase === 'MD-1') {
-            summaryEl.textContent = '경기 전날(MD-1)입니다. 가벼운 세트피스와 반응 활성화 위주로 신경계를 깨우세요.';
-            bullets.push('권장 강도: 동적 스트레칭 + 15~20분 반응 활성화(Activation)');
-          } else if (state.phase === 'MD(경기당일)') {
-            summaryEl.textContent = '경기 당일입니다! 새로운 자극 없이 집중력, 수분·전해질, 에너지 보충에 집중하세요.';
-            bullets.push('권장 루틴: 식사/수분 타이밍 엄수 및 경기 직전 가벼운 모빌리티');
-          } else if (state.phase === 'MD+1(회복)') {
-            summaryEl.textContent = '경기 다음 날(MD+1) 회복 최우선 구간입니다. 혈류 순환과 염증 완화에 집중하세요.';
-            bullets.push('권장 루틴: 저강도 사이클/조깅 15~20분 + 냉온욕/폼롤러');
-          } else {
-            summaryEl.textContent = 'MD+2 회복·전환 구간입니다. 잔여 피로를 확인하고 다음 경기 주기에 맞춰 강도를 끌어올리세요.';
-            bullets.push('권장 루틴: 뭉친 부위 이완 후 가벼운 볼 터치 및 안정성 운동');
-          }
+          if (state.phase === 'MD-2') summaryEl.textContent = '경기 이틀 전(MD-2)입니다. 전술 훈련과 스피드 자극을 짧고 강하게 가져간 뒤 피로를 남기지 마세요.';
+          else if (state.phase === 'MD-1') summaryEl.textContent = '경기 전날(MD-1)입니다. 가벼운 세트피스와 반응 활성화 위주로 신경계를 깨우세요.';
+          else if (state.phase === 'MD(경기당일)') summaryEl.textContent = '경기 당일입니다! 새로운 자극 없이 집중력, 수분·전해질, 에너지 보충에 집중하세요.';
+          else if (state.phase === 'MD+1(회복)') summaryEl.textContent = '경기 다음 날(MD+1) 회복 최우선 구간입니다. 혈류 순환과 염증 완화에 집중하세요.';
+          else summaryEl.textContent = 'MD+2 회복·전환 구간입니다. 잔여 피로를 확인하고 다음 경기 주기에 맞춰 강도를 끌어올리세요.';
         }
 
-        const posTips = {
-          GK: 'GK 특화: 착지 충격 누적 방지를 위해 어깨(회전근개)·손목·고관절 웜업을 충분히 진행하세요.',
-          DF: 'DF 특화: 공중볼 착지 및 방향 전환 대비 햄스트링·발목 안정성을 점검하세요.',
-          MF: 'MF 특화: 활동량 누적에 따른 수분·전해질 보충과 종아리/내전근 이완을 챙기세요.',
-          FW: 'FW 특화: 폭발적 스프린트 전 햄스트링·둔근 활성화 및 대퇴사두근 피로를 체크하세요.'
-        };
-        bullets.push(`<strong class="text-sky-300">${posTips[state.position]}</strong>`);
+        bullets.push(`<strong class="text-indigo-300">[${roleObj.id}]</strong> ${roleObj.tip}`);
+        bullets.push(`<strong class="text-amber-300">[${styleObj.id}]</strong> ${styleObj.tip}`);
 
         const injuries = state.injuryPains.filter(p => p !== '없음');
         const doms = state.domsPains.filter(p => p !== '없음');
-        if (injuries.length > 0) {
-          bullets.push(`<strong class="text-rose-400">[통증 경고] ${injuries.join(', ')}:</strong> 관절·인대 부하 제한, 통증 유발 동작 중단 및 아이싱/AT 점검 권장`);
-        }
-        if (doms.length > 0) {
-          bullets.push(`<strong class="text-amber-300">[근육통 관리] ${doms.join(', ')}:</strong> 폼롤러 이완, 스트레칭, 가벼운 순환 운동으로 회복 촉진`);
-        }
+        if (injuries.length > 0) bullets.push(`<strong class="text-rose-400">[통증 경고] ${injuries.join(', ')}:</strong> 관절·인대 부하 제한, 통증 유발 동작 중단 및 아이싱/AT 점검 권장`);
+        if (doms.length > 0) bullets.push(`<strong class="text-amber-300">[근육통 관리] ${doms.join(', ')}:</strong> 폼롤러 이완, 스트레칭, 가벼운 순환 운동으로 회복 촉진`);
 
         bulletsEl.innerHTML = bullets.map(b => `<li class="flex items-start gap-1.5"><span class="text-sky-400 mt-0.5">•</span><span>${b}</span></li>`).join('');
       }
 
+      // ---------- AI Prompt Builder ----------
       function buildAIPrompt(score) {
         const modeText = `${state.mode === 'offseason' ? '비시즌' : '시즌 중'} · ${state.phase}`;
-        const cfg = POSITION_AI_CONFIG[state.position] || POSITION_AI_CONFIG.GK;
+        const roleObj = getCurrentRoleObj();
+        const styleObj = getCurrentStyleObj();
 
         const wearableLines = [];
         if (state.recovery) wearableLines.push(`- 회복도(Recovery): ${state.recovery}%`);
@@ -1050,7 +1082,7 @@
           ? `\n[웨어러블 데이터]\n${wearableLines.join('\n')}`
           : '\n[웨어러블 데이터]\n- 미입력 (주관적 지표 기반)';
 
-        const activeItems = getActiveSupplements(state.position);
+        const activeItems = getActiveSupplements();
         const done = activeItems.filter(i => state.checkedSupplements.includes(i.id)).map(i => i.label);
         const todo = activeItems.filter(i => !state.checkedSupplements.includes(i.id)).map(i => i.label);
 
@@ -1058,23 +1090,20 @@
         const warnLines = [];
         if (warn.injury.length > 0) warnLines.push(`- 반복 통증(부상 주의): ${warn.injury.join(', ')}`);
         if (warn.doms.length > 0) warnLines.push(`- 반복 근육통(DOMS): ${warn.doms.join(', ')}`);
-        const warnSection = warnLines.length > 0
-          ? `\n[최근 누적 경고]\n${warnLines.join('\n')}`
-          : '';
+        const warnSection = warnLines.length > 0 ? `\n[최근 누적 경고]\n${warnLines.join('\n')}` : '';
+        const memoSection = state.memo.trim() ? `\n[오늘의 한 줄 메모]\n- ${state.memo.trim()}` : '';
 
-        const memoSection = state.memo.trim()
-          ? `\n[오늘의 한 줄 메모]\n- ${state.memo.trim()}`
-          : '';
+        return `당신은 프로 축구 구단의 **${state.role} (${state.style}) 전담 스포츠 과학자 및 피지컬/AT 코치**입니다.
+아래 저의 오늘 컨디션 체크인 데이터를 바탕으로, 전술 역할과 피지컬 유형에 정확히 맞춘 오늘의 훈련/회복 루틴을 구체적으로 제안해 주세요.
 
-        return `당신은 프로 축구 구단의 **${cfg.persona}**입니다.
-아래 저의 오늘 컨디션 체크인 데이터를 바탕으로, ${state.position} 포지션 특성에 맞춘 최적의 훈련/회복 루틴을 구체적으로 제안해 주세요.
+[선수 프로필 및 핵심 분석 포커스]
+- 포지션 / 전술 역할: ${state.position} · ${state.role}
+- 피지컬 유형 (플레이 스타일): ${state.style}
+- 역할 핵심 포인트: ${roleObj.focus}
+- 유형 핵심 포인트: ${styleObj.focus}
 
-[핵심 분석 포커스 (${state.position} 전용)]
-- ${cfg.focus}
-
-[기본 정보]
-- 포지션: ${state.position}
-- 현재 시기: ${modeText}
+[현재 시기 및 준비도]
+- 시기: ${modeText}
 - 실시간 준비도 점수: ${score} / 100
 
 [주관적 컨디션 지표 (1~5점)]
@@ -1089,19 +1118,68 @@
 [근육통 부위 (피로·DOMS)]
 - ${state.domsPains.join(', ')}${warnSection}${wearableSection}${memoSection}
 
-[${state.position} 맞춤 영양/보충제 체크 (${done.length}/${activeItems.length})]
+[영양/보충제 체크 (${done.length}/${activeItems.length})]
 - 완료: ${done.length > 0 ? done.join(', ') : '없음'}
 - 미완료: ${todo.length > 0 ? todo.join(', ') : '없음'}
 
-[요청 사항]
-1. 오늘의 훈련 강도 판단 (GO / 조절 / 회복 집중)과 이유
-2. ${state.position} 특성을 반영한 오늘의 워밍업·본운동(또는 회복 루틴) 3~4가지
+[맞춤형 요청 사항]
+1. 오늘의 훈련 강도 판단 (GO / 강도 조절 / 회복 집중)과 이유
+2. **${state.role} · ${state.style}** 특성에 맞춘 오늘의 워밍업·본운동(또는 회복 루틴) 3~4가지 (세트/시간 포함)
 3. 통증 부위(부상 주의)와 근육통 부위(DOMS)별 차별화된 관리 및 주의사항
 4. 미완료 영양/보충제 섭취 타이밍 조언 및 취침 전 회복 팁`;
       }
 
       function renderPromptPreview() {
         document.getElementById('prompt-preview-box').textContent = buildAIPrompt(calculateReadiness());
+      }
+
+      // ---------- SVG Trend Chart ----------
+      function renderTrendChart() {
+        const container = document.getElementById('trend-chart-container');
+        const data = historyRecords.slice(0, 14).reverse();
+        if (data.length < 2) {
+          container.innerHTML = `<div class="py-10 text-center text-[11px] text-slate-400">추이 그래프는 최소 <strong class="text-slate-200">2개 이상</strong>의 기록이 저장되면 표시됩니다.</div>`;
+          return;
+        }
+
+        const W = 360, H = 150, padL = 26, padR = 12, padT = 14, padB = 26;
+        const plotW = W - padL - padR, plotH = H - padT - padB;
+        const xFor = i => padL + (plotW * i) / (data.length - 1);
+        const yForScore = v => padT + plotH - (Math.max(0, Math.min(100, v)) / 100) * plotH;
+        const yFor5 = v => padT + plotH - ((Math.max(1, Math.min(5, v)) - 1) / 4) * plotH;
+
+        const makePath = (getter, yFn) => data.map((d, i) => `${i === 0 ? 'M' : 'L'}${xFor(i).toFixed(1)},${yFn(getter(d)).toFixed(1)}`).join(' ');
+        const scorePath = makePath(d => Number(d.score) || 0, yForScore);
+        const sleepPath = makePath(d => Number(d.sleep) || 3, yFor5);
+        const fatiguePath = makePath(d => Number(d.soreness) || 3, yFor5);
+
+        const gridLines = [0, 50, 100].map(val => {
+          const y = yForScore(val).toFixed(1);
+          return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1f2d47" stroke-dasharray="3,3" stroke-width="1" />
+                  <text x="${padL - 5}" y="${Number(y) + 3}" fill="#64748b" font-size="9" text-anchor="end">${val}</text>`;
+        }).join('');
+
+        const scoreDots = data.map((d, i) => `<circle cx="${xFor(i).toFixed(1)}" cy="${yForScore(Number(d.score) || 0).toFixed(1)}" r="3" fill="#38bdf8" />`).join('');
+        const xLabels = data.map((d, i) => {
+          if (data.length > 7 && i % 2 !== 0 && i !== data.length - 1) return '';
+          const shortDate = (d.date || '').split(' ')[0];
+          return `<text x="${xFor(i).toFixed(1)}" y="${H - 7}" fill="#64748b" font-size="9" text-anchor="middle">${shortDate}</text>`;
+        }).join('');
+
+        container.innerHTML = `
+          <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto block">
+            ${gridLines}
+            <path d="${sleepPath}" fill="none" stroke="#34d399" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" stroke-linecap="round" />
+            <path d="${fatiguePath}" fill="none" stroke="#fbbf24" stroke-width="2" stroke-opacity="0.85" stroke-linejoin="round" stroke-linecap="round" />
+            <path d="${scorePath}" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+            ${scoreDots}
+            ${xLabels}
+          </svg>
+        `;
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       }
 
       function renderHistory() {
@@ -1122,18 +1200,18 @@
               : item.score >= 55
                 ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
                 : 'bg-rose-500/20 text-rose-300 border-rose-500/30';
-
-          const memoHtml = item.memo
-            ? `<p class="text-slate-200 pt-1"><strong class="font-semibold text-sky-300">메모:</strong> ${escapeHtml(item.memo)}</p>`
-            : '';
+          const roleTag = item.role || item.pos || 'GK';
+          const styleTag = item.style ? `<span class="text-[10px] font-bold text-amber-300 bg-amber-500/15 border border-amber-400/25 px-1.5 py-0.5 rounded">${escapeHtml(item.style)}</span>` : '';
+          const memoHtml = item.memo ? `<p class="text-slate-200 pt-1"><strong class="font-semibold text-sky-300">메모:</strong> ${escapeHtml(item.memo)}</p>` : '';
 
           return `
             <div class="p-3.5 rounded-xl bg-subbg border border-cardborder space-y-2">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="text-xs font-extrabold text-white">${escapeHtml(item.date)}</span>
-                  <span class="text-[10px] font-bold text-sky-300 bg-sky-500/15 border border-sky-400/25 px-1.5 py-0.5 rounded">${escapeHtml(item.pos)}</span>
                   <span class="text-[10px] font-semibold text-slate-300 bg-cardbg border border-cardborder px-1.5 py-0.5 rounded">${escapeHtml(item.mode)}</span>
+                  <span class="text-[10px] font-bold text-indigo-300 bg-indigo-500/15 border border-indigo-400/25 px-1.5 py-0.5 rounded">${escapeHtml(roleTag)}</span>
+                  ${styleTag}
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                   <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold border ${scoreClass}">${item.score}점</span>
@@ -1166,62 +1244,38 @@
         if (window.lucide) lucide.createIcons();
       }
 
-      function escapeHtml(str) {
-        return String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
-      }
-
       function renderAll() {
         renderModeAndSubphases();
-        renderPositions();
+        renderPositionRoleStyle();
         renderSubjectiveControls();
         renderChecklistGroups(
-          'injury-container',
-          INJURY_GROUPS,
-          state.injuryPains,
-          'count-injury',
-          'border-rose-400 bg-rose-500 text-white',
-          'hover:border-rose-400/50',
+          'injury-container', INJURY_GROUPS, state.injuryPains, 'count-injury',
+          'border-rose-400 bg-rose-500 text-white', 'hover:border-rose-400/50',
           (item) => {
-            if (item === '없음') {
-              state.injuryPains = ['없음'];
-            } else {
+            if (item === '없음') state.injuryPains = ['없음'];
+            else {
               state.injuryPains = state.injuryPains.filter(p => p !== '없음');
-              if (state.injuryPains.includes(item)) {
-                state.injuryPains = state.injuryPains.filter(p => p !== item);
-              } else {
-                state.injuryPains.push(item);
-              }
+              state.injuryPains = state.injuryPains.includes(item)
+                ? state.injuryPains.filter(p => p !== item)
+                : [...state.injuryPains, item];
               if (state.injuryPains.length === 0) state.injuryPains = ['없음'];
             }
-            saveState();
-            renderAll();
+            saveState(); renderAll();
           }
         );
         renderChecklistGroups(
-          'doms-container',
-          DOMS_GROUPS,
-          state.domsPains,
-          'count-doms',
-          'border-amber-400 bg-amber-500 text-slate-950',
-          'hover:border-amber-400/50',
+          'doms-container', DOMS_GROUPS, state.domsPains, 'count-doms',
+          'border-amber-400 bg-amber-500 text-slate-950', 'hover:border-amber-400/50',
           (item) => {
-            if (item === '없음') {
-              state.domsPains = ['없음'];
-            } else {
+            if (item === '없음') state.domsPains = ['없음'];
+            else {
               state.domsPains = state.domsPains.filter(p => p !== '없음');
-              if (state.domsPains.includes(item)) {
-                state.domsPains = state.domsPains.filter(p => p !== item);
-              } else {
-                state.domsPains.push(item);
-              }
+              state.domsPains = state.domsPains.includes(item)
+                ? state.domsPains.filter(p => p !== item)
+                : [...state.domsPains, item];
               if (state.domsPains.length === 0) state.domsPains = ['없음'];
             }
-            saveState();
-            renderAll();
+            saveState(); renderAll();
           }
         );
 
@@ -1244,56 +1298,53 @@
         document.getElementById('toast-msg').textContent = msg;
         toast.classList.remove('opacity-0', 'pointer-events-none');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-          toast.classList.add('opacity-0', 'pointer-events-none');
-        }, 2400);
+        toastTimer = setTimeout(() => { toast.classList.add('opacity-0', 'pointer-events-none'); }, 2400);
       }
 
       // ---------- Event Listeners ----------
       document.getElementById('tab-check-btn').addEventListener('click', () => {
         document.getElementById('view-check').classList.remove('hidden');
         document.getElementById('view-history').classList.add('hidden');
-        document.getElementById('tab-check-btn').className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-white shadow-sm transition';
-        document.getElementById('tab-history-btn').className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition';
+        document.getElementById('tab-check-btn').className = 'px-3 py-1.5 min-h-[32px] rounded-lg text-xs font-bold bg-sky-500 text-white shadow-sm transition';
+        document.getElementById('tab-history-btn').className = 'px-3 py-1.5 min-h-[32px] rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition';
       });
 
       document.getElementById('tab-history-btn').addEventListener('click', () => {
         document.getElementById('view-check').classList.add('hidden');
         document.getElementById('view-history').classList.remove('hidden');
-        document.getElementById('tab-history-btn').className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-white shadow-sm transition';
-        document.getElementById('tab-check-btn').className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition';
+        document.getElementById('tab-history-btn').className = 'px-3 py-1.5 min-h-[32px] rounded-lg text-xs font-bold bg-sky-500 text-white shadow-sm transition';
+        document.getElementById('tab-check-btn').className = 'px-3 py-1.5 min-h-[32px] rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition';
         renderHistory();
       });
 
       document.getElementById('mode-offseason').addEventListener('click', () => {
-        if (state.mode !== 'offseason') {
-          state.mode = 'offseason';
-          state.phase = SUBPHASES.offseason[1];
-          saveState();
-          renderAll();
-        }
+        if (state.mode !== 'offseason') { state.mode = 'offseason'; state.phase = SUBPHASES.offseason[1]; saveState(); renderAll(); }
       });
 
       document.getElementById('mode-inseason').addEventListener('click', () => {
-        if (state.mode !== 'inseason') {
-          state.mode = 'inseason';
-          state.phase = SUBPHASES.inseason[1];
-          saveState();
-          renderAll();
-        }
+        if (state.mode !== 'inseason') { state.mode = 'inseason'; state.phase = SUBPHASES.inseason[1]; saveState(); renderAll(); }
       });
 
       document.querySelectorAll('.pos-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-          state.position = btn.dataset.pos;
-          saveState();
-          renderAll();
+          const newPos = btn.dataset.pos;
+          if (state.position !== newPos) {
+            state.position = newPos;
+            state.role = ROLES_BY_POS[newPos][0].id;
+            saveState();
+            renderAll();
+          }
         });
       });
 
       document.getElementById('btn-toggle-wearable').addEventListener('click', () => {
         document.getElementById('wearable-panel').classList.toggle('hidden');
         document.getElementById('wearable-chevron').classList.toggle('rotate-180');
+      });
+
+      document.getElementById('btn-toggle-supp').addEventListener('click', () => {
+        document.getElementById('supp-panel').classList.toggle('hidden');
+        document.getElementById('supp-chevron').classList.toggle('rotate-180');
       });
 
       ['input-recovery', 'input-hrv', 'input-sleep-hours'].forEach(id => {
@@ -1313,16 +1364,11 @@
         renderPromptPreview();
       });
 
-      // Custom Supplement Add
       function addCustomSupplement() {
         const input = document.getElementById('input-custom-supp');
         const label = input.value.trim();
-        if (!label) {
-          showToast('추가할 항목 이름을 입력해 주세요.');
-          return;
-        }
-        const id = 'custom_' + Date.now();
-        customSupplements.push({ id, label });
+        if (!label) { showToast('추가할 항목 이름을 입력해 주세요.'); return; }
+        customSupplements.push({ id: 'custom_' + Date.now(), label, badge: '커스텀' });
         saveCustomSupplements();
         input.value = '';
         renderSupplements();
@@ -1333,13 +1379,9 @@
 
       document.getElementById('btn-add-custom-supp').addEventListener('click', addCustomSupplement);
       document.getElementById('input-custom-supp').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          addCustomSupplement();
-        }
+        if (e.key === 'Enter') { e.preventDefault(); addCustomSupplement(); }
       });
 
-      // Prompt Preview & Copy
       document.getElementById('btn-toggle-prompt').addEventListener('click', () => {
         document.getElementById('prompt-preview-box').classList.toggle('hidden');
         document.getElementById('prompt-chevron').classList.toggle('rotate-180');
@@ -1362,19 +1404,20 @@
         document.body.removeChild(ta);
       });
 
-      // Save Today's Record
       document.getElementById('btn-save-record').addEventListener('click', () => {
         const score = calculateReadiness();
         const now = new Date();
         const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-        const activeItems = getActiveSupplements(state.position);
+        const activeItems = getActiveSupplements();
         const suppCount = activeItems.filter(i => state.checkedSupplements.includes(i.id)).length;
 
-        const record = {
+        historyRecords.unshift({
           id: Date.now(),
           date: dateStr,
           mode: `${state.mode === 'offseason' ? '비시즌' : '시즌 중'}·${state.phase}`,
           pos: state.position,
+          role: state.role,
+          style: state.style,
           score,
           sleep: state.sleep,
           soreness: state.soreness,
@@ -1384,10 +1427,11 @@
           doms: state.domsPains.join(', '),
           suppCount,
           suppTotal: activeItems.length,
+          recovery: state.recovery,
+          hrv: state.hrv,
+          sleepHours: state.sleepHours,
           memo: (state.memo || '').trim()
-        };
-
-        historyRecords.unshift(record);
+        });
         saveHistory();
         renderHistory();
         renderWarningBanners();
@@ -1395,7 +1439,6 @@
         showToast('오늘 기록이 저장되었습니다.');
       });
 
-      // Reset
       document.getElementById('btn-reset').addEventListener('click', () => {
         state = createDefaultState();
         saveState();
@@ -1403,7 +1446,6 @@
         showToast('모든 항목이 초기화되었습니다.');
       });
 
-      // Clear History
       document.getElementById('btn-clear-history').addEventListener('click', () => {
         historyRecords = [];
         saveHistory();
@@ -1413,14 +1455,8 @@
         showToast('모든 기록이 삭제되었습니다.');
       });
 
-      // Export JSON Backup
       document.getElementById('btn-export-json').addEventListener('click', () => {
-        const payload = {
-          exportedAt: new Date().toISOString(),
-          version: 4,
-          customSupplements,
-          historyRecords
-        };
+        const payload = { exportedAt: new Date().toISOString(), version: 6, customSupplements, historyRecords };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1434,25 +1470,15 @@
         showToast('JSON 백업 파일이 다운로드되었습니다.');
       });
 
-      // Import JSON Backup
       document.getElementById('input-import-json').addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         const reader = new FileReader();
         reader.onload = (ev) => {
           const data = safeParse(ev.target.result, null);
-          if (!data || typeof data !== 'object') {
-            showToast('올바른 JSON 백업 파일이 아닙니다.');
-            return;
-          }
-          if (Array.isArray(data.customSupplements)) {
-            customSupplements = data.customSupplements;
-            saveCustomSupplements();
-          }
-          if (Array.isArray(data.historyRecords)) {
-            historyRecords = data.historyRecords;
-            saveHistory();
-          }
+          if (!data || typeof data !== 'object') { showToast('올바른 JSON 백업 파일이 아닙니다.'); return; }
+          if (Array.isArray(data.customSupplements)) { customSupplements = data.customSupplements; saveCustomSupplements(); }
+          if (Array.isArray(data.historyRecords)) { historyRecords = data.historyRecords; saveHistory(); }
           renderAll();
           renderHistory();
           showToast('백업 데이터를 성공적으로 불러왔습니다.');
@@ -1462,15 +1488,9 @@
       });
 
       // PWA Modal
-      document.getElementById('btn-pwa-tip').addEventListener('click', () => {
-        document.getElementById('pwa-modal').classList.remove('hidden');
-      });
-      document.getElementById('btn-close-pwa').addEventListener('click', () => {
-        document.getElementById('pwa-modal').classList.add('hidden');
-      });
-      document.getElementById('btn-pwa-ok').addEventListener('click', () => {
-        document.getElementById('pwa-modal').classList.add('hidden');
-      });
+      document.getElementById('btn-pwa-tip').addEventListener('click', () => document.getElementById('pwa-modal').classList.remove('hidden'));
+      document.getElementById('btn-close-pwa').addEventListener('click', () => document.getElementById('pwa-modal').classList.add('hidden'));
+      document.getElementById('btn-pwa-ok').addEventListener('click', () => document.getElementById('pwa-modal').classList.add('hidden'));
 
       // ---------- Boot ----------
       loadAllData();
