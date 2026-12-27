@@ -18,6 +18,13 @@
     .chip-doms-active { background: rgba(245,158,11,0.2); border-color: #f59e0b; color: #fcd34d; }
     .chip-inactive { background: #0f172a; border-color: #273654; color: #94a3b8; }
     input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(1); }
+    .ai-md h3 { font-size: 13px; font-weight: 700; color: #7dd3fc; margin-top: 10px; margin-bottom: 4px; }
+    .ai-md h3:first-child { margin-top: 0; }
+    .ai-md strong { color: #f8fafc; font-weight: 700; }
+    .ai-md p { margin-bottom: 6px; line-height: 1.55; }
+    .ai-md p:last-child { margin-bottom: 0; }
+    .ai-md .md-li { display: flex; gap: 6px; margin-bottom: 4px; line-height: 1.5; }
+    .ai-md .md-dot { color: #38bdf8; flex-shrink: 0; }
   </style>
 </head>
 <body class="pb-16">
@@ -77,6 +84,46 @@
       if (Array.isArray(v)) return v;
       if (typeof v === 'string' && v.trim() && v !== '없음') return v.split(',').map(function(s){ return s.trim(); }).filter(Boolean);
       return [];
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatMarkdown(text) {
+      if (!text) return '';
+      var lines = String(text).split(/\r?\n/);
+      var out = [];
+      for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].trim();
+        if (!line) {
+          out.push('<div class="h-1.5"></div>');
+          continue;
+        }
+        var safe = escapeHtml(line)
+          .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+          .replace(/`([^`]+)`/g, '<span class="px-1 py-0.5 rounded bg-slate-800 text-sky-300 text-[11px]">$1</span>');
+
+        if (/^#{1,4}\s+/.test(line)) {
+          out.push('<h3>' + safe.replace(/^#{1,4}\s+/, '') + '</h3>');
+        } else if (/^[-*•]\s+/.test(line)) {
+          out.push('<div class="md-li"><span class="md-dot">•</span><span>' + safe.replace(/^[-*•]\s+/, '') + '</span></div>');
+        } else if (/^\d+\.\s+/.test(line)) {
+          var m = safe.match(/^(\d+\.)\s+(.*)$/);
+          if (m) {
+            out.push('<div class="md-li"><span class="md-dot font-bold">' + m[1] + '</span><span>' + m[2] + '</span></div>');
+          } else {
+            out.push('<p>' + safe + '</p>');
+          }
+        } else {
+          out.push('<p>' + safe + '</p>');
+        }
+      }
+      return '<div class="ai-md">' + out.join('') + '</div>';
     }
 
     function normalizeRecord(r) {
@@ -258,6 +305,77 @@
       return Object.keys(counts).filter(function(k) { return counts[k] >= 3; }).map(function(k) { return k + '(' + counts[k] + '회)'; });
     }
 
+    function getDateDaysAgo(days) {
+      var d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() - days);
+      return d.getTime();
+    }
+
+    function parseRecordTime(dateStr) {
+      if (!dateStr) return 0;
+      var t = Date.parse(dateStr + 'T00:00:00');
+      return isNaN(t) ? 0 : t;
+    }
+
+    function getWeeklyStats() {
+      var t7 = getDateDaysAgo(6);
+      var t28 = getDateDaysAgo(27);
+      var r7 = db.records.filter(function(r) { return parseRecordTime(r.date) >= t7; });
+      var r28 = db.records.filter(function(r) { return parseRecordTime(r.date) >= t28; });
+
+      var morning7 = r7.filter(function(r) { return r.checkType === 'morning' && typeof r.score === 'number' && !isNaN(r.score); });
+      var avgReadiness = morning7.length ? Math.round(morning7.reduce(function(a, b) { return a + b.score; }, 0) / morning7.length) : null;
+
+      var post7 = r7.filter(function(r) { return r.checkType === 'post' && typeof r.sRPE === 'number' && !isNaN(r.sRPE); });
+      var acuteLoad = post7.reduce(function(a, b) { return a + b.sRPE; }, 0);
+
+      var post28 = r28.filter(function(r) { return r.checkType === 'post' && typeof r.sRPE === 'number' && !isNaN(r.sRPE); });
+      var total28Load = post28.reduce(function(a, b) { return a + b.sRPE; }, 0);
+      var chronicWeeklyLoad = total28Load / 4;
+
+      var acwr = null;
+      if (chronicWeeklyLoad > 0 && acuteLoad > 0 && post28.length >= 2) {
+        acwr = Math.round((acuteLoad / chronicWeeklyLoad) * 100) / 100;
+      }
+
+      var bodyCounts = {};
+      r7.forEach(function(r) {
+        toArr(r.pain).forEach(function(p) { bodyCounts[p] = (bodyCounts[p] || 0) + 1; });
+        toArr(r.doms).forEach(function(d) { bodyCounts[d] = (bodyCounts[d] || 0) + 1; });
+      });
+      var topBody = Object.keys(bodyCounts).sort(function(a, b) { return bodyCounts[b] - bodyCounts[a]; }).slice(0, 2);
+
+      var lastPost = db.records.slice().reverse().find(function(r) { return r.checkType === 'post' && r.sRPE != null; });
+
+      return {
+        count7: r7.length,
+        avgReadiness: avgReadiness,
+        acuteLoad: acuteLoad,
+        chronicWeeklyLoad: Math.round(chronicWeeklyLoad),
+        acwr: acwr,
+        topBody: topBody,
+        bodyCounts: bodyCounts,
+        lastPost: lastPost
+      };
+    }
+
+    function getRecentSummaryText() {
+      var ws = getWeeklyStats();
+      if (!db.records.length) return '- 이전 기록 없음 (첫 체크)';
+      var lines = [];
+      lines.push('- 최근 7일 기록 수: ' + ws.count7 + '건');
+      if (ws.avgReadiness !== null) lines.push('- 최근 7일 평균 아침 준비도: ' + ws.avgReadiness + '점');
+      if (ws.acuteLoad > 0) lines.push('- 최근 7일 누적 운동 부하(sRPE): ' + ws.acuteLoad);
+      if (ws.acwr !== null) lines.push('- ACWR(급성:만성 부하 비율): ' + ws.acwr);
+      if (ws.lastPost) lines.push('- 직전 운동 후 기록(' + ws.lastPost.date + '): ' + (ws.lastPost.sessionType || '운동') + ', sRPE ' + ws.lastPost.sRPE + ' (RPE ' + ws.lastPost.rpe + ' / ' + ws.lastPost.duration + '분)');
+      if (ws.topBody.length) {
+        var topDesc = ws.topBody.map(function(k) { return k + '(' + ws.bodyCounts[k] + '회)'; }).join(', ');
+        lines.push('- 최근 7일 자주 체크된 통증/근육통 부위: ' + topDesc);
+      }
+      return lines.join('\n');
+    }
+
     function buildPrompt() {
       var modeLabel = '';
       if (state.seasonMode === 'inseason') {
@@ -275,7 +393,10 @@
         : '미입력';
 
       var toneGuide = '너는 프로 축구 ' + state.position + '(' + state.role + ' / ' + state.style + ') 선수를 진심으로 아끼고 챙겨주는 다정하고 상냥한 전담 피지컬 & 리커버리 코치야.\n'
-        + '딱딱하거나 차가운 말투 대신, "오늘도 고생 많았어요!", "몸이 조금 지쳤네요, 무리하지 마세요"처럼 따뜻하고 친근한 존댓말로 격려하면서 명확하고 실천하기 쉽게 알려줘.\n\n';
+        + '딱딱하거나 차가운 말투 대신, "오늘도 고생 많았어요!", "몸이 조금 지쳤네요, 무리하지 마세요"처럼 따뜻하고 친근한 존댓말로 격려하면서 명확하고 실천하기 쉽게 알려줘.\n'
+        + '답변은 가독성 좋게 `### 소제목`, `**굵은 강조**`, `- 목록` 마크다운 형식으로 깔끔하게 정리해 줘.\n'
+        + '아래 [최근 7일 흐름] 데이터도 자연스럽게 참고해서 연속성 있는 코칭을 해줘.\n\n'
+        + '[최근 7일 흐름]\n' + getRecentSummaryText() + '\n\n';
 
       if (state.checkType === 'morning') {
         var score = calcReadiness();
@@ -286,7 +407,7 @@
         if (state.seasonMode === 'offseason') {
           timeLine = '- 본 훈련: 없음 (비시즌 개인 자율 훈련일)\n';
           requestLine = '[요청 사항]\n'
-            + '1. 오늘 준비도(' + score + '점)와 몸 상태에 맞춰 **오늘 하면 딱 좋은 운동과 강도**를 추천해 줘 (근력/코어/유산소/모빌리티 중 선택 + 구체적인 루틴 3~4가지, 세트·횟수 포함)\n'
+            + '1. 오늘 준비도(' + score + '점)와 최근 흐름에 맞춰 **오늘 하면 딱 좋은 운동과 강도**를 추천해 줘 (근력/코어/유산소/모빌리티 중 선택 + 구체적인 루틴 3~4가지, 세트·횟수 포함)\n'
             + '2. 통증/근육통 부위를 지키기 위해 피하거나 주의할 동작\n'
             + '3. 오늘 하루 기분 좋게 컨디션을 끌어올릴 수 있는 수분·식사·휴식 팁';
         } else if (state.seasonMode === 'camp') {
@@ -339,7 +460,7 @@
           + '- 운동 후 영양/케어 체크: ' + suppsPostText + '\n'
           + '- 메모: ' + (state.memo || '없음') + '\n\n'
           + '[요청 사항]\n'
-          + '1. 오늘 부하(sRPE ' + sRPE + ')를 보고 **"추가 보강 운동을 더 해도 될지"** 아니면 **"바로 회복에 집중할지"** 따뜻하게 판단해 줘\n'
+          + '1. 오늘 부하(sRPE ' + sRPE + ')와 최근 누적 부하를 보고 **"추가 보강 운동을 더 해도 될지"** 아니면 **"바로 회복에 집중할지"** 따뜻하게 판단해 줘\n'
           + '2. 판단에 맞춰 지금 바로 하기 좋은 추가 보강 운동 2~3가지 또는 회복 프로그램(쿨다운·아이싱·폼롤러 순서와 시간)을 알려줘'
           + (state.seasonMode === 'camp' ? ' (전지훈련 중이면 다음 탕을 위한 빠른 회복 팁도 포함해 줘!)' : '\n3. 운동 직후 챙기면 좋은 수분·탄수화물·단백질 보충 팁');
       } else {
@@ -420,6 +541,35 @@
         + '<line x1="' + pad + '" y1="' + (h - pad) + '" x2="' + (w - pad) + '" y2="' + (h - pad) + '" stroke="#1e293b" stroke-width="1"/>'
         + '<polyline fill="none" stroke="#38bdf8" stroke-width="2" points="' + pts + '" />'
         + circles + '</svg>';
+    }
+
+    function renderWeeklyCard() {
+      var ws = getWeeklyStats();
+      var acwrBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-400">데이터 쌓는 중</span>';
+      if (ws.acwr !== null) {
+        if (ws.acwr >= 1.5) acwrBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 border border-rose-500/40 text-rose-300">ACWR ' + ws.acwr + ' · 과부하 위험</span>';
+        else if (ws.acwr >= 1.3 || ws.acwr < 0.8) acwrBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 border border-amber-500/40 text-amber-300">ACWR ' + ws.acwr + ' · 주의</span>';
+        else acwrBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 border border-emerald-500/40 text-emerald-300">ACWR ' + ws.acwr + ' · 안전 구간</span>';
+      }
+
+      return '<div class="card p-3.5 mb-3 border-sky-500/20">'
+        + '<div class="flex items-center justify-between mb-2.5">'
+        + '<span class="text-xs font-bold text-white">최근 7일 주간 리포트</span>'
+        + acwrBadge + '</div>'
+        + '<div class="grid grid-cols-3 gap-2 mb-2">'
+        + '<div class="bg-slate-950/70 rounded-xl p-2 text-center border border-slate-800/80">'
+        + '<div class="text-[10px] text-slate-400">평균 준비도</div>'
+        + '<div class="text-base font-extrabold text-sky-400">' + (ws.avgReadiness !== null ? ws.avgReadiness + '점' : '-') + '</div></div>'
+        + '<div class="bg-slate-950/70 rounded-xl p-2 text-center border border-slate-800/80">'
+        + '<div class="text-[10px] text-slate-400">누적 sRPE</div>'
+        + '<div class="text-base font-extrabold text-emerald-400">' + (ws.acuteLoad > 0 ? ws.acuteLoad : '-') + '</div></div>'
+        + '<div class="bg-slate-950/70 rounded-xl p-2 text-center border border-slate-800/80">'
+        + '<div class="text-[10px] text-slate-400">기록 수</div>'
+        + '<div class="text-base font-extrabold text-indigo-300">' + ws.count7 + '건</div></div>'
+        + '</div>'
+        + '<div class="text-[11px] text-slate-300 bg-slate-950/50 rounded-lg px-2.5 py-1.5">'
+        + '자주 체크된 부위: <span class="text-amber-300 font-semibold">' + (ws.topBody.length ? ws.topBody.map(function(k){ return k + '(' + ws.bodyCounts[k] + '회)'; }).join(', ') : '아직 없음') + '</span>'
+        + '</div></div>';
     }
 
     function renderRatingRow(label, field, value, hint) {
@@ -609,16 +759,18 @@
           html += '<div class="card p-4 border-sky-500/30">'
             + '<div class="text-[10px] font-bold text-sky-400 mb-1">AI TRAINER AGENT</div>'
             + '<div class="text-sm font-bold text-white mb-1">' + aiTitle + '</div>'
-            + '<p class="text-[11px] text-slate-400 mb-3">버튼을 누르면 다정한 전담 코치가 현재 상태에 딱 맞춰 바로 답변해 드릴게요.</p>'
+            + '<p class="text-[11px] text-slate-400 mb-3">최근 7일 기록까지 참고해서 다정한 전담 코치가 바로 답변해 드릴게요.</p>'
             + '<button type="button" data-action="askAI" ' + (state.aiLoading ? 'disabled' : '') + ' class="w-full py-2.5 rounded-xl bg-sky-600 text-xs font-bold text-white mb-2 disabled:opacity-60">' + (state.aiLoading ? '⏳ 코치가 꼼꼼히 분석하고 있어요...' : '✨ AI 코치에게 바로 분석받기') + '</button>'
-            + (state.aiReply ? '<div class="mt-2 mb-2 p-3 rounded-xl bg-slate-950 border border-sky-500/40 text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">' + state.aiReply + '</div>' : '')
+            + (state.aiReply ? '<div class="mt-2 mb-2 p-3.5 rounded-xl bg-slate-950 border border-sky-500/40 text-xs text-slate-200 leading-relaxed">' + formatMarkdown(state.aiReply) + '</div>' : '')
             + '<div class="flex gap-2 mt-1">'
             + '<button type="button" data-action="copyPrompt" class="flex-1 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] text-slate-300">질문만 복사</button>'
             + '<button type="button" data-action="togglePromptPreview" class="flex-1 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] text-slate-400">' + (state.promptOpen ? '미리보기 닫기' : '질문 미리보기') + '</button>'
             + '</div>'
-            + (state.promptOpen ? '<pre class="mt-2 p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-[10px] text-slate-300 whitespace-pre-wrap leading-relaxed">' + buildPrompt() + '</pre>' : '')
+            + (state.promptOpen ? '<pre class="mt-2 p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-[10px] text-slate-300 whitespace-pre-wrap leading-relaxed">' + escapeHtml(buildPrompt()) + '</pre>' : '')
             + '</div>';
         } else {
+          html += renderWeeklyCard();
+
           html += '<div class="card p-3.5 mb-3"><div class="flex justify-between items-center mb-1">'
             + '<span class="text-xs font-bold text-white">아침 준비도 추이 그래프</span>'
             + '<span class="text-[10px] text-emerald-400">자동 영구 저장 중 (' + db.records.length + '건)</span></div>'
@@ -647,9 +799,9 @@
               + '<span class="text-xs font-bold ' + badgeColor + '">' + badgeText + '</span></div>'
               + '<div class="text-[11px] text-slate-300">' + (r.position || '') + (r.role ? ' (' + r.role + ')' : '') + ' · ' + (r.phase || '') + extraTag + '</div>'
               + ((pArr.length || dArr.length) ? '<div class="text-[10px] mt-1">' + (pArr.length ? '<span class="text-rose-400 mr-2">통증: ' + pArr.join(', ') + '</span>' : '') + (dArr.length ? '<span class="text-amber-400">근육통: ' + dArr.join(', ') + '</span>' : '') + '</div>' : '')
-              + (r.memo ? '<div class="text-[11px] text-slate-400 mt-1">"' + r.memo + '"</div>' : '')
+              + (r.memo ? '<div class="text-[11px] text-slate-400 mt-1">"' + escapeHtml(r.memo) + '"</div>' : '')
               + (hasAI ? '<div class="mt-2 flex items-center justify-between text-[11px] text-sky-400 font-semibold border-t border-slate-800/80 pt-2"><span>✨ 저장된 AI 코칭 답변 보기</span><span>' + (isExpanded ? '접기 ▲' : '펼치기 ▼') + '</span></div>' : '<div class="mt-1.5 text-[10px] text-slate-500">저장된 AI 코칭 답변 없음</div>')
-              + (isExpanded && hasAI ? '<div class="mt-2 p-3 rounded-xl bg-slate-950 border border-sky-500/40 text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">' + r.aiReply + '</div>' : '')
+              + (isExpanded && hasAI ? '<div class="mt-2 p-3.5 rounded-xl bg-slate-950 border border-sky-500/40 text-xs text-slate-200 leading-relaxed">' + formatMarkdown(r.aiReply) + '</div>' : '')
               + '</div>';
           }).join('');
           html += '<div class="space-y-2">' + (listHtml || '<div class="text-center text-xs text-slate-400 py-8">아직 저장된 기록이 없습니다.</div>') + '</div>';
