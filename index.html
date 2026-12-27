@@ -9,6 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="컨디션코치" />
   <title>30초 컨디션 체크 & AI 리커버리 코치</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body { background: #0b1120; color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif; -webkit-tap-highlight-color: transparent; }
     .card { background: #131d33; border: 1px solid #1e2d4a; border-radius: 16px; }
@@ -35,6 +36,16 @@
 
   <script>
     var STORAGE_KEY = 'condition_coach_db_v1';
+    var SUPABASE_URL = 'https://uiwxxallwhcgdiboiwve.supabase.co';
+    var SUPABASE_KEY = 'sb_publishable_EQq2iyxxwbpyRlslAs_O6A_XWYMngSH';
+    var sb = null;
+    try {
+      if (window.supabase && typeof window.supabase.createClient === 'function') {
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      }
+    } catch (e) {
+      console.warn('Supabase init error:', e);
+    }
 
     var ROLES = {
       GK: ['스위퍼형 GK', '샷스토퍼 GK', '빌드업 GK'],
@@ -312,13 +323,105 @@
       reportPreviewOpen: false,
       aiReply: db.lastMorningReply || '',
       aiLoading: false,
-      expandedRecordId: null
+      expandedRecordId: null,
+      user: null,
+      authOpen: false,
+      authEmail: '',
+      authPassword: '',
+      authLoading: false,
+      syncStatus: ''
     };
 
     function showToast(msg) {
       state.toast = msg;
       render();
-      setTimeout(function() { state.toast = ''; render(); }, 2200);
+      setTimeout(function() { state.toast = ''; render(); }, 2600);
+    }
+
+    async function pushRecordToCloud(rec) {
+      if (!sb || !state.user) return false;
+      try {
+        var res = await sb.from('condition_records').insert([{
+          user_id: state.user.id,
+          date: rec.date,
+          check_type: rec.checkType,
+          payload: rec
+        }]);
+        if (res.error) {
+          console.warn('Cloud insert error:', res.error.message);
+          return false;
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function syncWithCloud() {
+      if (!sb || !state.user) return;
+      state.syncStatus = '동기화 중...';
+      render();
+      try {
+        var res = await sb
+          .from('condition_records')
+          .select('payload')
+          .eq('user_id', state.user.id)
+          .order('created_at', { ascending: true });
+
+        if (res.error) {
+          state.syncStatus = '동기화 실패';
+          showToast('클라우드 동기화 오류: ' + res.error.message);
+          return;
+        }
+
+        var cloudRecords = (res.data || []).map(function(row) {
+          return normalizeRecord(row.payload);
+        }).filter(Boolean);
+
+        var cloudIds = {};
+        cloudRecords.forEach(function(r) { cloudIds[String(r.id)] = true; });
+
+        var localOnly = db.records.filter(function(r) { return !cloudIds[String(r.id)]; });
+        if (localOnly.length > 0) {
+          var toInsert = localOnly.map(function(r) {
+            return { user_id: state.user.id, date: r.date, check_type: r.checkType, payload: r };
+          });
+          await sb.from('condition_records').insert(toInsert);
+        }
+
+        var mergedMap = {};
+        db.records.forEach(function(r) { mergedMap[String(r.id)] = r; });
+        cloudRecords.forEach(function(r) { mergedMap[String(r.id)] = r; });
+
+        db.records = Object.keys(mergedMap).map(function(k) { return mergedMap[k]; }).sort(function(a, b) {
+          return Number(a.id) - Number(b.id);
+        });
+        saveDB();
+        state.syncStatus = '동기화 완료';
+        render();
+      } catch (err) {
+        state.syncStatus = '동기화 실패';
+        render();
+      }
+    }
+
+    async function initAuth() {
+      if (!sb) return;
+      try {
+        var sessionRes = await sb.auth.getSession();
+        if (sessionRes && sessionRes.data && sessionRes.data.session) {
+          state.user = sessionRes.data.session.user;
+          await syncWithCloud();
+        }
+        sb.auth.onAuthStateChange(function(_event, session) {
+          var prevUser = state.user ? state.user.id : null;
+          state.user = session ? session.user : null;
+          if (state.user && state.user.id !== prevUser) {
+            syncWithCloud();
+          }
+          render();
+        });
+      } catch (e) {}
     }
 
     function getActiveSupps() {
@@ -619,7 +722,7 @@
       }
     }
 
-    function saveRecord() {
+    async function saveRecord() {
       var today = new Date().toISOString().slice(0, 10);
       var pMapCopy = {};
       Object.keys(state.painLevels).forEach(function(k) { pMapCopy[k] = state.painLevels[k]; });
@@ -655,7 +758,12 @@
       };
       db.records.push(rec);
       syncPrefsToDB();
-      showToast(getCheckTypeLabel(state.checkType) + ' 기록과 AI 답변이 저장되었어요!');
+      if (state.user) {
+        var ok = await pushRecordToCloud(rec);
+        showToast(ok ? (getCheckTypeLabel(state.checkType) + ' 기록이 클라우드에 저장되었어요! ☁️') : (getCheckTypeLabel(state.checkType) + ' 기록을 기기에 저장했어요. (클라우드 확인 필요)'));
+      } else {
+        showToast(getCheckTypeLabel(state.checkType) + ' 기록과 AI 답변이 저장되었어요!');
+      }
     }
 
     function renderSVGChart() {
@@ -730,6 +838,40 @@
         + '<div class="grid grid-cols-5 gap-1.5">' + btns + '</div></div>';
     }
 
+    function renderAuthBar() {
+      var statusBtn = state.user
+        ? '<button type="button" data-action="toggleAuth" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-600/20 border border-emerald-500/40 text-emerald-300">☁️ 동기화 중</button>'
+        : '<button type="button" data-action="toggleAuth" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800 border border-slate-700 text-slate-300">☁️ 로그인</button>';
+
+      if (!state.authOpen) return statusBtn;
+
+      var panel = '';
+      if (state.user) {
+        panel = '<div class="card p-3.5 mb-3 border-emerald-500/30">'
+          + '<div class="flex items-center justify-between mb-2">'
+          + '<div><div class="text-xs font-bold text-emerald-300">☁️ 클라우드 동기화 연결됨</div>'
+          + '<div class="text-[11px] text-slate-400">' + escapeHtml(state.user.email) + (state.syncStatus ? ' · ' + state.syncStatus : '') + '</div></div>'
+          + '<button type="button" data-action="toggleAuth" class="text-xs text-slate-400 px-2 py-1">닫기</button></div>'
+          + '<div class="grid grid-cols-2 gap-2">'
+          + '<button type="button" data-action="manualSync" class="py-2 rounded-lg bg-sky-600 text-xs font-bold text-white">지금 동기화</button>'
+          + '<button type="button" data-action="signOut" class="py-2 rounded-lg bg-slate-800 border border-slate-700 text-xs text-slate-300">로그아웃</button>'
+          + '</div></div>';
+      } else {
+        panel = '<div class="card p-3.5 mb-3 border-sky-500/30">'
+          + '<div class="flex items-center justify-between mb-2">'
+          + '<span class="text-xs font-bold text-white">☁️ 클라우드 로그인 / 회원가입</span>'
+          + '<button type="button" data-action="toggleAuth" class="text-xs text-slate-400 px-2 py-1">닫기</button></div>'
+          + '<p class="text-[11px] text-slate-400 mb-2.5">로그인하면 폰·PC 어디서나 내 컨디션 기록이 자동으로 이어집니다.</p>'
+          + '<input id="authEmail" type="email" placeholder="이메일 주소" value="' + escapeHtml(state.authEmail) + '" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mb-2" />'
+          + '<input id="authPassword" type="password" placeholder="비밀번호 (6자 이상)" value="' + escapeHtml(state.authPassword) + '" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mb-2.5" />'
+          + '<div class="grid grid-cols-2 gap-2">'
+          + '<button type="button" data-action="signIn" ' + (state.authLoading ? 'disabled' : '') + ' class="py-2 rounded-lg bg-blue-600 text-xs font-bold text-white disabled:opacity-60">로그인</button>'
+          + '<button type="button" data-action="signUp" ' + (state.authLoading ? 'disabled' : '') + ' class="py-2 rounded-lg bg-slate-800 border border-slate-600 text-xs font-semibold text-slate-200 disabled:opacity-60">회원가입</button>'
+          + '</div></div>';
+      }
+      return { btn: statusBtn, panel: panel };
+    }
+
     function render() {
       try {
         var app = document.getElementById('app');
@@ -741,14 +883,21 @@
         var checkedSupps = getCheckedSupps();
         var customList = getCustomSuppsList();
         var painCount = Object.keys(state.painLevels).length;
+        var authUI = renderAuthBar();
+        var authBtn = typeof authUI === 'string' ? authUI : authUI.btn;
+        var authPanel = typeof authUI === 'string' ? '' : authUI.panel;
 
-        var html = '<div class="flex items-center justify-between mb-4">'
+        var html = '<div class="flex items-center justify-between mb-3">'
           + '<div><h1 class="text-lg font-bold text-white leading-tight">30초 컨디션 체크</h1>'
           + '<p class="text-[11px] text-slate-400">아침 · 운동 후 · 자기 전 3단계 AI 코치</p></div>'
-          + '<div class="flex gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">'
-          + '<button type="button" data-action="tab" data-val="check" class="px-3 py-1.5 rounded-lg text-xs font-semibold ' + (state.tab === 'check' ? 'bg-blue-600 text-white' : 'text-slate-400') + '">체크</button>'
-          + '<button type="button" data-action="tab" data-val="history" class="px-3 py-1.5 rounded-lg text-xs font-semibold ' + (state.tab === 'history' ? 'bg-blue-600 text-white' : 'text-slate-400') + '">기록(' + db.records.length + ')</button>'
-          + '</div></div>';
+          + '<div class="flex items-center gap-1.5">'
+          + authBtn
+          + '<div class="flex gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">'
+          + '<button type="button" data-action="tab" data-val="check" class="px-2.5 py-1 rounded-lg text-xs font-semibold ' + (state.tab === 'check' ? 'bg-blue-600 text-white' : 'text-slate-400') + '">체크</button>'
+          + '<button type="button" data-action="tab" data-val="history" class="px-2.5 py-1 rounded-lg text-xs font-semibold ' + (state.tab === 'history' ? 'bg-blue-600 text-white' : 'text-slate-400') + '">기록(' + db.records.length + ')</button>'
+          + '</div></div></div>';
+
+        html += authPanel;
 
         if (warnings.length) {
           html += '<div class="mb-3 p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200">⚠️ <strong>누적 통증 경고:</strong> 최근 기록에서 <strong>' + warnings.join(', ') + '</strong> 부위가 반복 체크되었어요. 의무팀/트레이너와 꼭 상의해 보세요.</div>';
@@ -935,7 +1084,7 @@
 
           html += '<div class="card p-3.5 mb-3"><div class="flex justify-between items-center mb-1">'
             + '<span class="text-xs font-bold text-white">아침 준비도 추이 그래프</span>'
-            + '<span class="text-[10px] text-emerald-400">자동 영구 저장 중 (' + db.records.length + '건)</span></div>'
+            + '<span class="text-[10px] text-emerald-400">' + (state.user ? '☁️ 클라우드 동기화 중' : '기기 영구 저장 중') + ' (' + db.records.length + '건)</span></div>'
             + renderSVGChart() + '</div>';
 
           html += '<div class="card p-3.5 mb-3"><div class="text-xs font-bold text-white mb-2">데이터 백업 / 복구</div>'
@@ -977,6 +1126,10 @@
 
         app.innerHTML = html;
 
+        var ae = document.getElementById('authEmail');
+        if (ae) ae.oninput = function(e) { state.authEmail = e.target.value; };
+        var ap = document.getElementById('authPassword');
+        if (ap) ap.oninput = function(e) { state.authPassword = e.target.value; };
         var tt = document.getElementById('trainingTimeInput');
         if (tt) tt.onchange = function(e) { state.trainingTime = e.target.value; syncPrefsToDB(); };
         var rs = document.getElementById('roleSelect');
@@ -1010,6 +1163,7 @@
                   if (!db.records.some(function(x) { return x.id === r.id; })) db.records.push(r);
                 });
                 saveDB();
+                if (state.user) syncWithCloud();
                 showToast('백업 데이터를 성공적으로 불러왔습니다.');
               }
             } catch (err) { showToast('올바른 JSON 파일이 아닙니다.'); }
@@ -1021,13 +1175,46 @@
       }
     }
 
-    document.addEventListener('click', function(e) {
+    document.addEventListener('click', async function(e) {
       var btn = e.target.closest('[data-action]');
       if (!btn) return;
       var action = btn.dataset.action;
       var val = btn.dataset.val;
       var field = btn.dataset.field;
       if (action === 'tab') { state.tab = val; render(); }
+      else if (action === 'toggleAuth') { state.authOpen = !state.authOpen; render(); }
+      else if (action === 'signIn') {
+        if (!sb) { showToast('Supabase SDK를 불러오지 못했습니다.'); return; }
+        if (!state.authEmail || !state.authPassword) { showToast('이메일과 비밀번호를 입력해 주세요.'); return; }
+        state.authLoading = true; render();
+        var si = await sb.auth.signInWithPassword({ email: state.authEmail.trim(), password: state.authPassword });
+        state.authLoading = false;
+        if (si.error) { showToast('로그인 실패: ' + si.error.message); }
+        else { state.authOpen = false; state.authPassword = ''; showToast('로그인 완료! 기록을 동기화합니다.'); }
+        render();
+      }
+      else if (action === 'signUp') {
+        if (!sb) { showToast('Supabase SDK를 불러오지 못했습니다.'); return; }
+        if (!state.authEmail || state.authPassword.length < 6) { showToast('이메일과 6자 이상의 비밀번호를 입력해 주세요.'); return; }
+        state.authLoading = true; render();
+        var su = await sb.auth.signUp({ email: state.authEmail.trim(), password: state.authPassword });
+        state.authLoading = false;
+        if (su.error) { showToast('회원가입 실패: ' + su.error.message); }
+        else if (su.data && su.data.session) { state.authOpen = false; state.authPassword = ''; showToast('회원가입 및 로그인 완료!'); }
+        else { showToast('가입 메일을 보냈어요! 이메일 인증 후 로그인해 주세요.'); }
+        render();
+      }
+      else if (action === 'signOut') {
+        if (sb) await sb.auth.signOut();
+        state.user = null;
+        state.authOpen = false;
+        state.syncStatus = '';
+        showToast('로그아웃되었습니다.');
+      }
+      else if (action === 'manualSync') {
+        await syncWithCloud();
+        showToast('클라우드 동기화가 완료되었습니다.');
+      }
       else if (action === 'toggleRecord') {
         state.expandedRecordId = (String(state.expandedRecordId) === String(val)) ? null : val;
         render();
@@ -1165,6 +1352,7 @@
     });
 
     render();
+    initAuth();
   </script>
 </body>
 </html>
