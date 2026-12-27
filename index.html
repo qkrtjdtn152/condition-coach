@@ -18,7 +18,9 @@
     .chip-pain-1 { background: rgba(234,179,8,0.18); border-color: #eab308; color: #fde047; }
     .chip-pain-2 { background: rgba(249,115,22,0.22); border-color: #f97316; color: #fdba74; }
     .chip-pain-3 { background: rgba(239,68,68,0.26); border-color: #ef4444; color: #fca5a5; }
-    .chip-doms-active { background: rgba(245,158,11,0.2); border-color: #f59e0b; color: #fcd34d; }
+    .chip-doms-1 { background: rgba(250,204,21,0.16); border-color: #facc15; color: #fef08a; }
+    .chip-doms-2 { background: rgba(245,158,11,0.22); border-color: #f59e0b; color: #fcd34d; }
+    .chip-doms-3 { background: rgba(234,88,12,0.28); border-color: #ea580c; color: #fdba74; }
     .chip-treat-active { background: rgba(168,85,247,0.22); border-color: #a855f7; color: #d8b4fe; }
     .chip-rest-active { background: rgba(14,165,233,0.22); border-color: #38bdf8; color: #7dd3fc; }
     .chip-inactive { background: #0f172a; border-color: #273654; color: #94a3b8; }
@@ -103,15 +105,15 @@
       return [];
     }
 
-    function normalizePainMap(painArr, painLevels) {
+    function normalizeLevelMap(arr, levelsObj) {
       var map = {};
-      if (painLevels && typeof painLevels === 'object' && !Array.isArray(painLevels)) {
-        Object.keys(painLevels).forEach(function(k) {
-          var lv = Number(painLevels[k]);
+      if (levelsObj && typeof levelsObj === 'object' && !Array.isArray(levelsObj)) {
+        Object.keys(levelsObj).forEach(function(k) {
+          var lv = Number(levelsObj[k]);
           if (lv >= 1 && lv <= 3) map[k] = lv;
         });
       }
-      toArr(painArr).forEach(function(item) {
+      toArr(arr).forEach(function(item) {
         if (!map[item]) map[item] = 1;
       });
       return map;
@@ -123,10 +125,22 @@
       return '1단계(주의)';
     }
 
+    function domsLabel(lv) {
+      if (lv === 3) return '3단계(심함)';
+      if (lv === 2) return '2단계(묵직함)';
+      return '1단계(살짝 뻐근)';
+    }
+
     function formatPainMapText(map) {
       var keys = Object.keys(map || {});
       if (!keys.length) return '없음';
       return keys.map(function(k) { return k + ' [' + painLabel(map[k]) + ']'; }).join(', ');
+    }
+
+    function formatDomsMapText(map) {
+      var keys = Object.keys(map || {});
+      if (!keys.length) return '없음';
+      return keys.map(function(k) { return k + ' [' + domsLabel(map[k]) + ']'; }).join(', ');
     }
 
     function restTypeLabel(type) {
@@ -177,7 +191,8 @@
       if (!r || typeof r !== 'object') return null;
       var ct = r.checkType;
       if (ct !== 'morning' && ct !== 'post' && ct !== 'night') ct = 'morning';
-      var pMap = normalizePainMap(r.pain, r.painLevels);
+      var pMap = normalizeLevelMap(r.pain, r.painLevels);
+      var dMap = normalizeLevelMap(r.doms, r.domsLevels);
       var isRestDay = Boolean(r.isRestDay);
       return {
         id: r.id || (Date.now() + Math.random()),
@@ -205,7 +220,8 @@
         sessionType: r.sessionType || (isRestDay && ct === 'post' ? '휴식일' : null),
         pain: Object.keys(pMap),
         painLevels: pMap,
-        doms: toArr(r.doms),
+        doms: Object.keys(dMap),
+        domsLevels: dMap,
         treatments: toArr(r.treatments),
         supps: toArr(r.supps),
         memo: typeof r.memo === 'string' ? r.memo : '',
@@ -215,7 +231,7 @@
 
     function defaultDB() {
       return {
-        schemaVersion: 7,
+        schemaVersion: 8,
         records: [],
         customMorningSupps: [],
         customPostSupps: [],
@@ -317,7 +333,7 @@
       duration: 90,
       sessionType: '팀 훈련',
       painLevels: {},
-      doms: [],
+      domsLevels: {},
       treatments: [],
       wearableOpen: false,
       whoopRecovery: '',
@@ -458,8 +474,11 @@
       return '☀️ 아침';
     }
 
-    function calcReadiness() {
-      var base = ((state.sleep + state.fatigue + state.energy + state.stress) / 20) * 100;
+    function calcReadinessDetail() {
+      // 가중치: 수면 30%, 피로도 30%, 에너지 25%, 스트레스 15%
+      var weighted = ((state.sleep * 0.30 + state.fatigue * 0.30 + state.energy * 0.25 + state.stress * 0.15) / 5) * 100;
+      var baseScore = Math.round(weighted);
+
       var painPenalty = 0;
       Object.keys(state.painLevels).forEach(function(k) {
         var lv = state.painLevels[k];
@@ -468,12 +487,35 @@
         else if (lv === 3) painPenalty += 16;
       });
       painPenalty = Math.min(35, painPenalty);
-      var domsPenalty = Math.min(10, state.doms.length * 2.5);
-      var score = base - painPenalty - domsPenalty;
+
+      var domsPenalty = 0;
+      Object.keys(state.domsLevels).forEach(function(k) {
+        var lv = state.domsLevels[k];
+        if (lv === 1) domsPenalty += 2;
+        else if (lv === 2) domsPenalty += 4;
+        else if (lv === 3) domsPenalty += 6;
+      });
+      domsPenalty = Math.min(15, domsPenalty);
+
+      var rawScore = weighted - painPenalty - domsPenalty;
+      var wearableUsed = false;
       if (state.whoopRecovery !== '' && !isNaN(Number(state.whoopRecovery))) {
-        score = score * 0.65 + Number(state.whoopRecovery) * 0.35;
+        rawScore = rawScore * 0.65 + Number(state.whoopRecovery) * 0.35;
+        wearableUsed = true;
       }
-      return Math.max(0, Math.min(100, Math.round(score)));
+
+      var finalScore = Math.max(0, Math.min(100, Math.round(rawScore)));
+      return {
+        finalScore: finalScore,
+        baseScore: baseScore,
+        painPenalty: painPenalty,
+        domsPenalty: domsPenalty,
+        wearableUsed: wearableUsed
+      };
+    }
+
+    function calcReadiness() {
+      return calcReadinessDetail().finalScore;
     }
 
     function getReadinessInfo(score) {
@@ -542,6 +584,7 @@
 
       var bodyCounts = {};
       var painMaxLevel = {};
+      var domsMaxLevel = {};
       var treatCounts = {};
       r7.forEach(function(r) {
         var pm = r.painLevels || {};
@@ -550,7 +593,12 @@
           var lv = pm[p] || 1;
           if (!painMaxLevel[p] || lv > painMaxLevel[p]) painMaxLevel[p] = lv;
         });
-        toArr(r.doms).forEach(function(d) { bodyCounts[d] = (bodyCounts[d] || 0) + 1; });
+        var dm = r.domsLevels || {};
+        toArr(r.doms).forEach(function(d) {
+          bodyCounts[d] = (bodyCounts[d] || 0) + 1;
+          var dlv = dm[d] || 1;
+          if (!domsMaxLevel[d] || dlv > domsMaxLevel[d]) domsMaxLevel[d] = dlv;
+        });
         toArr(r.treatments).forEach(function(tr) { treatCounts[tr] = (treatCounts[tr] || 0) + 1; });
       });
       var topBody = Object.keys(bodyCounts).sort(function(a, b) { return bodyCounts[b] - bodyCounts[a]; }).slice(0, 3);
@@ -568,6 +616,7 @@
         topBody: topBody,
         bodyCounts: bodyCounts,
         painMaxLevel: painMaxLevel,
+        domsMaxLevel: domsMaxLevel,
         topTreats: topTreats,
         treatCounts: treatCounts,
         lastPost: lastPost
@@ -580,7 +629,7 @@
       var acwrText = ws.acwr === null ? '데이터 수집 중' : (ws.acwr >= 1.5 ? ws.acwr + ' (과부하 위험)' : (ws.acwr >= 1.3 || ws.acwr < 0.8 ? ws.acwr + ' (주의)' : ws.acwr + ' (안전)'));
       var bodyText = ws.topBody.length
         ? ws.topBody.map(function(k) {
-            var lvStr = ws.painMaxLevel[k] ? ' · 최대 ' + painLabel(ws.painMaxLevel[k]) : '';
+            var lvStr = ws.painMaxLevel[k] ? ' · 통증 최대 ' + painLabel(ws.painMaxLevel[k]) : (ws.domsMaxLevel[k] ? ' · 근육통 최대 ' + domsLabel(ws.domsMaxLevel[k]) : '');
             return k + ' ' + ws.bodyCounts[k] + '회' + lvStr;
           }).join(', ')
         : '특이사항 없음';
@@ -637,7 +686,7 @@
       }
 
       var painText = formatPainMapText(state.painLevels);
-      var domsText = state.doms.length ? state.doms.join(', ') : '없음';
+      var domsText = formatDomsMapText(state.domsLevels);
       var treatText = state.treatments.length ? state.treatments.join(', ') : '없음';
       var wearable = (state.whoopRecovery || state.whoopHrv || state.sleepHours)
         ? '회복도 ' + (state.whoopRecovery || '-') + '%, HRV ' + (state.whoopHrv || '-') + 'ms, 수면 ' + (state.sleepHours || '-') + '시간'
@@ -646,13 +695,15 @@
       var toneGuide = '너는 프로 축구 ' + state.position + '(' + state.role + ' / ' + state.style + ') 선수를 진심으로 아끼고 챙겨주는 다정하고 상냥한 전담 피지컬 & 리커버리 코치야.\n'
         + '딱딱하거나 차가운 말투 대신, "오늘도 고생 많았어요!", "몸이 조금 지쳤네요, 무리하지 마세요"처럼 따뜻하고 친근한 존댓말로 격려하면서 명확하고 실천하기 쉽게 알려줘.\n'
         + '통증 부위에 2단계(불편)나 3단계(심각)가 있으면 반드시 부상 악화 방지를 최우선으로 안내하고, 3단계는 의무팀/병원 진료를 권유해 줘.\n'
+        + '근육통(DOMS) 2~3단계 부위는 고강도 부하를 줄이고 워밍업·회복 루틴을 꼭 반영해 줘.\n'
         + '영양제나 약물·회복 성분을 언급할 때는 KADA/WADA 금지약물 확인 권장 문구도 짧게 챙겨 줘.\n'
         + '답변은 가독성 좋게 `### 소제목`, `**굵은 강조**`, `- 목록` 마크다운 형식으로 깔끔하게 정리해 줘.\n'
         + '아래 [최근 7일 흐름] 데이터도 자연스럽게 참고해서 연속성 있는 코칭을 해줘.\n\n'
         + '[최근 7일 흐름]\n' + getRecentSummaryText() + '\n\n';
 
       if (state.checkType === 'morning') {
-        var score = calcReadiness();
+        var detail = calcReadinessDetail();
+        var score = detail.finalScore;
         var suppsText = state.suppsMorning.length ? state.suppsMorning.join(', ') : '없음';
         var timeLine = '';
         var requestLine = '';
@@ -669,7 +720,7 @@
           timeLine = '- 훈련 일정/시작 시간: ' + state.campSession + ' / ' + (state.trainingTime || '미입력') + ' (' + remainC + ')\n';
           requestLine = '[요청 사항]\n'
             + '1. 전지훈련(' + state.campSession + ') 특성에 맞춰 훈련 전까지 남은 시간 동안의 에너지·수분·간식·휴식 관리법\n'
-            + '2. 통증/근육통 부위와 포지션(' + state.role + ')에 맞춘 짧은 활성화·예방 운동 3~4가지 (세트·횟수 포함)\n'
+            + '2. 통증/근육통 부위(단계 포함)와 포지션(' + state.role + ')에 맞춘 짧은 활성화·예방 운동 3~4가지 (세트·횟수 포함)\n'
             + '3. 2탕 스케줄에서도 지치지 않도록 부하를 조절하는 핵심 포인트';
         } else {
           var diffS = getRemainingMinutes();
@@ -677,7 +728,7 @@
           timeLine = '- 본 훈련 시작 시간: ' + (state.trainingTime || '미입력') + ' (' + remainS + ')\n';
           requestLine = '[요청 사항]\n'
             + '1. 본 훈련 전까지 남은 시간 동안의 컨디션 관리법 (수분, 식사/간식, 카페인, 휴식 타이밍)\n'
-            + '2. 통증/근육통 부위와 포지션(' + state.role + ')에 맞춘 훈련 전 보강·활성화 운동 3~4가지 (세트·횟수 포함)\n'
+            + '2. 통증/근육통 부위(단계 포함)와 포지션(' + state.role + ')에 맞춘 훈련 전 보강·활성화 운동 3~4가지 (세트·횟수 포함)\n'
             + '3. 오늘 일정(' + modeLabel + ')에 맞춰 주의할 동작이나 부하 조절 포인트 (비출전이면 추가 보충 전략 포함)';
         }
 
@@ -688,11 +739,11 @@
           + timeLine
           + '- 포지션/스타일: ' + state.position + ' / ' + state.role + ' / ' + state.style + '\n\n'
           + '[아침 컨디션]\n'
-          + '- 준비도 점수: ' + score + '/100점\n'
+          + '- 준비도 점수: ' + score + '/100점 (가중 기본 ' + detail.baseScore + '점, 통증 -' + detail.painPenalty + ', 근육통 -' + detail.domsPenalty + ')\n'
           + '- 수면의 질: ' + state.sleep + '/5, 피로도(5=가벼움): ' + state.fatigue + '/5, 에너지: ' + state.energy + '/5, 스트레스(5=편안함): ' + state.stress + '/5\n'
           + '- 웨어러블(WHOOP 등): ' + wearable + '\n'
           + '- 통증 부위(강도): ' + painText + '\n'
-          + '- 근육통 부위(피로·DOMS): ' + domsText + '\n'
+          + '- 근육통 부위(강도·DOMS): ' + domsText + '\n'
           + '- 받은 치료/처치: ' + treatText + '\n'
           + '- 아침 영양/보충제: ' + suppsText + '\n'
           + '- 메모: ' + (state.memo || '없음') + '\n\n'
@@ -709,7 +760,7 @@
             + '- 휴식 유형: ' + restTypeLabel(state.restType) + ' (훈련 부하 sRPE: 0)\n'
             + '- 웨어러블(WHOOP 등): ' + wearable + '\n'
             + '- 통증 부위(강도): ' + painText + '\n'
-            + '- 근육통 부위: ' + domsText + '\n'
+            + '- 근육통 부위(강도·DOMS): ' + domsText + '\n'
             + '- 받은 치료/처치: ' + treatText + '\n'
             + '- 영양/케어 체크: ' + suppsPostText + '\n'
             + '- 메모: ' + (state.memo || '없음') + '\n\n'
@@ -729,7 +780,7 @@
           + '- 운동 시간: ' + state.duration + '분 / 주관적 강도(RPE): ' + state.rpe + '/10 (내부 부하 sRPE: ' + sRPE + ')\n'
           + '- 웨어러블(WHOOP 등): ' + wearable + '\n'
           + '- 통증 부위(강도): ' + painText + '\n'
-          + '- 근육통 부위: ' + domsText + '\n'
+          + '- 근육통 부위(강도·DOMS): ' + domsText + '\n'
           + '- 받은 치료/처치: ' + treatText + '\n'
           + '- 운동 후 영양/케어 체크: ' + suppsPostText + '\n'
           + '- 메모: ' + (state.memo || '없음') + '\n\n'
@@ -748,7 +799,7 @@
           + '- 수면 준비/컨디션: 피로도(5=가벼움) ' + state.fatigue + '/5, 스트레스(5=편안함) ' + state.stress + '/5\n'
           + '- 웨어러블(WHOOP 등): ' + wearable + '\n'
           + '- 남아 있는 통증 부위(강도): ' + painText + '\n'
-          + '- 남아 있는 근육통 부위: ' + domsText + '\n'
+          + '- 남아 있는 근육통 부위(강도·DOMS): ' + domsText + '\n'
           + '- 받은 치료/처치: ' + treatText + '\n'
           + '- 자기 전 루틴 체크: ' + suppsNightText + '\n'
           + '- 오늘 하루 메모: ' + (state.memo || '없음') + '\n\n'
@@ -763,6 +814,8 @@
       var today = new Date().toISOString().slice(0, 10);
       var pMapCopy = {};
       Object.keys(state.painLevels).forEach(function(k) { pMapCopy[k] = state.painLevels[k]; });
+      var dMapCopy = {};
+      Object.keys(state.domsLevels).forEach(function(k) { dMapCopy[k] = state.domsLevels[k]; });
       var isPost = state.checkType === 'post';
       var isRest = isPost && state.isRestDay;
       var rec = {
@@ -791,7 +844,8 @@
         sessionType: isPost ? (isRest ? '휴식일' : state.sessionType) : null,
         pain: Object.keys(pMapCopy),
         painLevels: pMapCopy,
-        doms: state.doms.slice(),
+        doms: Object.keys(dMapCopy),
+        domsLevels: dMapCopy,
         treatments: state.treatments.slice(),
         supps: getCheckedSupps().slice(),
         memo: state.memo.trim(),
@@ -917,7 +971,8 @@
     function render() {
       try {
         var app = document.getElementById('app');
-        var score = calcReadiness();
+        var detail = calcReadinessDetail();
+        var score = detail.finalScore;
         var info = getReadinessInfo(score);
         var warnings = getCumulativeWarnings();
         var phases = state.seasonMode === 'inseason' ? SEASON_PHASES : (state.seasonMode === 'camp' ? CAMP_PHASES : OFFSEASON_PHASES);
@@ -925,6 +980,7 @@
         var checkedSupps = getCheckedSupps();
         var customList = getCustomSuppsList();
         var painCount = Object.keys(state.painLevels).length;
+        var domsCount = Object.keys(state.domsLevels).length;
         var authUI = renderAuthBar();
         var authBtn = typeof authUI === 'string' ? authUI : authUI.btn;
         var authPanel = typeof authUI === 'string' ? '' : authUI.panel;
@@ -1009,13 +1065,18 @@
               + '<div class="text-2xl font-extrabold ' + info.color + '">' + score + ' <span class="text-xs font-medium text-slate-400">/ 100 · ' + info.label + '</span></div></div>'
               + '<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-900 border border-slate-700 text-slate-300">' + state.phase + '</span></div>'
               + '<div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden mb-2"><div class="h-full ' + info.bar + '" style="width:' + score + '%"></div></div>'
+              + '<div class="text-[10px] text-slate-400 mb-1.5">기본(가중) ' + detail.baseScore + '점'
+              + (detail.painPenalty > 0 ? ' · <span class="text-rose-400">통증 -' + detail.painPenalty + '</span>' : '')
+              + (detail.domsPenalty > 0 ? ' · <span class="text-amber-400">근육통 -' + detail.domsPenalty + '</span>' : '')
+              + (detail.wearableUsed ? ' · <span class="text-sky-400">웨어러블 반영</span>' : '')
+              + '</div>'
               + '<p class="text-[11px] text-slate-300 leading-relaxed">' + info.tip + '</p></div>';
 
             html += '<div class="card p-3.5 mb-3"><div class="text-xs font-semibold text-slate-200 mb-3">아침 컨디션 점수 (1~5점)</div>'
-              + renderRatingRow('수면의 질', 'sleep', state.sleep, state.sleep >= 4 ? '잘 잤음' : state.sleep <= 2 ? '부족' : '보통')
-              + renderRatingRow('근육 피로도', 'fatigue', state.fatigue, '1=매우 뻐근, 5=가벼움')
-              + renderRatingRow('에너지 / 컨디션', 'energy', state.energy, '')
-              + renderRatingRow('스트레스', 'stress', state.stress, '1=높음, 5=편안함')
+              + renderRatingRow('수면의 질 (가중 30%)', 'sleep', state.sleep, state.sleep >= 4 ? '잘 잤음' : state.sleep <= 2 ? '부족' : '보통')
+              + renderRatingRow('근육 피로도 (가중 30%)', 'fatigue', state.fatigue, '1=매우 뻐근, 5=가벼움')
+              + renderRatingRow('에너지 / 컨디션 (가중 25%)', 'energy', state.energy, '')
+              + renderRatingRow('스트레스 (가중 15%)', 'stress', state.stress, '1=높음, 5=편안함')
               + '</div>';
           } else if (state.checkType === 'post') {
             var sRPE = state.isRestDay ? 0 : (state.rpe * state.duration);
@@ -1067,12 +1128,16 @@
               }).join('') + '</div>';
 
           html += '<div class="card p-3.5 mb-3 border-amber-500/30">'
-            + '<div class="flex justify-between items-center mb-2"><span class="text-xs font-bold text-amber-400">근육통 부위 (피로·DOMS)</span>'
-            + '<span class="text-[11px] text-amber-300">' + (state.doms.length ? state.doms.length + '개' : '없음') + '</span></div>'
+            + '<div class="flex justify-between items-center mb-1"><span class="text-xs font-bold text-amber-400">근육통 부위 (눌러서 1~3단계 조절)</span>'
+            + '<span class="text-[11px] text-amber-300">' + (domsCount ? domsCount + '개' : '없음') + '</span></div>'
+            + '<div class="text-[10px] text-slate-400 mb-2">1번: <span class="text-yellow-200">살짝 뻐근</span> · 2번: <span class="text-amber-300">묵직함</span> · 3번: <span class="text-orange-300">심함</span> · 4번: 해제</div>'
             + Object.keys(DOMS_SITES).map(function(grp) {
                 return '<div class="text-[10px] text-slate-400 mt-2 mb-1">' + grp + '</div><div class="flex flex-wrap gap-1.5">'
                   + DOMS_SITES[grp].map(function(it) {
-                      return '<button type="button" data-action="toggleDoms" data-val="' + it + '" class="px-2.5 py-1 rounded-full text-[11px] border chip ' + (state.doms.indexOf(it) >= 0 ? 'chip-doms-active' : 'chip-inactive') + '">' + it + '</button>';
+                      var lv = state.domsLevels[it] || 0;
+                      var cls = lv === 1 ? 'chip-doms-1' : (lv === 2 ? 'chip-doms-2' : (lv === 3 ? 'chip-doms-3' : 'chip-inactive'));
+                      var badge = lv > 0 ? ' · ' + lv : '';
+                      return '<button type="button" data-action="cycleDoms" data-val="' + it + '" class="px-2.5 py-1 rounded-full text-[11px] border chip ' + cls + '">' + it + badge + '</button>';
                     }).join('') + '</div>';
               }).join('') + '</div>';
 
@@ -1131,7 +1196,7 @@
           html += '<div class="card p-4 border-sky-500/30">'
             + '<div class="text-[10px] font-bold text-sky-400 mb-1">AI TRAINER AGENT</div>'
             + '<div class="text-sm font-bold text-white mb-1">' + aiTitle + '</div>'
-            + '<p class="text-[11px] text-slate-400 mb-3">최근 7일 기록과 통증 강도·치료 내역까지 참고해 다정하게 답변해 드릴게요.</p>'
+            + '<p class="text-[11px] text-slate-400 mb-3">최근 7일 기록과 통증·근육통 강도, 치료 내역까지 참고해 다정하게 답변해 드릴게요.</p>'
             + '<button type="button" data-action="askAI" ' + (state.aiLoading ? 'disabled' : '') + ' class="w-full py-2.5 rounded-xl bg-sky-600 text-xs font-bold text-white mb-2 disabled:opacity-60">' + (state.aiLoading ? '⏳ 코치가 꼼꼼히 분석하고 있어요...' : '✨ AI 코치에게 바로 분석받기') + '</button>'
             + (state.aiReply ? '<div class="mt-2 mb-2 p-3.5 rounded-xl bg-slate-950 border border-sky-500/40 text-xs text-slate-200 leading-relaxed">' + formatMarkdown(state.aiReply) + '</div>' : '')
             + '<div class="flex gap-2 mt-1">'
@@ -1155,8 +1220,8 @@
             + '</div></div>';
 
           var listHtml = db.records.slice().reverse().map(function(r) {
-            var pText = formatPainMapText(r.painLevels || normalizePainMap(r.pain, null));
-            var dArr = toArr(r.doms);
+            var pText = formatPainMapText(r.painLevels || normalizeLevelMap(r.pain, null));
+            var dText = formatDomsMapText(r.domsLevels || normalizeLevelMap(r.doms, null));
             var trArr = toArr(r.treatments);
             var extraTag = '';
             if (r.seasonMode === 'inseason') extraTag = r.matchStatus === 'bench' ? ' · 비출전' : ' · 출전';
@@ -1175,7 +1240,7 @@
               + '<span class="text-xs font-bold text-white">' + (r.date || '') + ' <span class="text-slate-400 font-normal">' + (r.time || '') + '</span> · ' + getCheckTypeLabel(r.checkType) + '</span>'
               + '<span class="text-xs font-bold ' + badgeColor + '">' + badgeText + '</span></div>'
               + '<div class="text-[11px] text-slate-300">' + (r.position || '') + (r.role ? ' (' + r.role + ')' : '') + ' · ' + (r.phase || '') + extraTag + '</div>'
-              + ((pText !== '없음' || dArr.length) ? '<div class="text-[10px] mt-1">' + (pText !== '없음' ? '<span class="text-rose-400 mr-2">통증: ' + pText + '</span>' : '') + (dArr.length ? '<span class="text-amber-400">근육통: ' + dArr.join(', ') + '</span>' : '') + '</div>' : '')
+              + ((pText !== '없음' || dText !== '없음') ? '<div class="text-[10px] mt-1">' + (pText !== '없음' ? '<div class="text-rose-400">통증: ' + pText + '</div>' : '') + (dText !== '없음' ? '<div class="text-amber-400">근육통: ' + dText + '</div>' : '') + '</div>' : '')
               + (trArr.length ? '<div class="text-[10px] text-purple-300 mt-0.5">치료/처치: ' + trArr.join(', ') + '</div>' : '')
               + (r.memo ? '<div class="text-[11px] text-slate-400 mt-1">"' + escapeHtml(r.memo) + '"</div>' : '')
               + (hasAI ? '<div class="mt-2 flex items-center justify-between text-[11px] text-sky-400 font-semibold border-t border-slate-800/80 pt-2"><span>✨ 저장된 AI 코칭 답변 보기</span><span>' + (isExpanded ? '접기 ▲' : '펼치기 ▼') + '</span></div>' : '<div class="mt-1.5 text-[10px] text-slate-500">저장된 AI 코칭 답변 없음</div>')
@@ -1309,8 +1374,10 @@
         else state.painLevels[val] = cur + 1;
         render();
       }
-      else if (action === 'toggleDoms') {
-        state.doms = state.doms.indexOf(val) >= 0 ? state.doms.filter(function(x){ return x !== val; }) : state.doms.concat(val);
+      else if (action === 'cycleDoms') {
+        var dcur = state.domsLevels[val] || 0;
+        if (dcur >= 3) delete state.domsLevels[val];
+        else state.domsLevels[val] = dcur + 1;
         render();
       }
       else if (action === 'toggleTreat') {
@@ -1340,7 +1407,7 @@
       }
       else if (action === 'save') { saveRecord(); }
       else if (action === 'reset') {
-        state.painLevels = {}; state.doms = []; state.treatments = []; state.memo = ''; state.aiReply = '';
+        state.painLevels = {}; state.domsLevels = {}; state.treatments = []; state.memo = ''; state.aiReply = '';
         if (state.checkType === 'morning') {
           state.sleep = 4; state.fatigue = 3; state.energy = 4; state.stress = 4;
           db.lastMorningReply = '';
