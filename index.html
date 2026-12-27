@@ -96,12 +96,20 @@
         pain: toArr(r.pain),
         doms: toArr(r.doms),
         supps: toArr(r.supps),
-        memo: typeof r.memo === 'string' ? r.memo : ''
+        memo: typeof r.memo === 'string' ? r.memo : '',
+        aiReply: typeof r.aiReply === 'string' ? r.aiReply : ''
       };
     }
 
     function defaultDB() {
-      return { schemaVersion: 3, records: [], customMorningSupps: [], customPostSupps: [] };
+      return {
+        schemaVersion: 4,
+        records: [],
+        customMorningSupps: [],
+        customPostSupps: [],
+        lastMorningReply: '',
+        lastPostReply: ''
+      };
     }
 
     function loadDB() {
@@ -113,6 +121,8 @@
           db.records = Array.isArray(parsed.records) ? parsed.records.map(normalizeRecord).filter(Boolean) : [];
           db.customMorningSupps = toArr(parsed.customMorningSupps);
           db.customPostSupps = toArr(parsed.customPostSupps);
+          db.lastMorningReply = typeof parsed.lastMorningReply === 'string' ? parsed.lastMorningReply : '';
+          db.lastPostReply = typeof parsed.lastPostReply === 'string' ? parsed.lastPostReply : '';
         }
       } catch (e) {
         console.warn('DB load error:', e);
@@ -155,8 +165,9 @@
       memo: '',
       toast: '',
       promptOpen: false,
-      aiReply: '',
-      aiLoading: false
+      aiReply: db.lastMorningReply || '',
+      aiLoading: false,
+      expandedRecordId: null
     };
 
     function showToast(msg) {
@@ -296,11 +307,12 @@
         pain: state.pain.slice(),
         doms: state.doms.slice(),
         supps: (state.checkType === 'morning' ? state.suppsMorning : state.suppsPost).slice(),
-        memo: state.memo.trim()
+        memo: state.memo.trim(),
+        aiReply: (state.aiReply && state.aiReply.indexOf('오류:') !== 0 && state.aiReply.indexOf('네트워크 오류') !== 0) ? state.aiReply : ''
       };
       db.records.push(rec);
       saveDB();
-      showToast(state.checkType === 'morning' ? '아침 체크 기록이 저장되었습니다.' : '훈련 후·취침 전 기록이 저장되었습니다.');
+      showToast(state.checkType === 'morning' ? '아침 체크 기록과 AI 답변이 저장되었습니다.' : '훈련 후 기록과 AI 답변이 저장되었습니다.');
     }
 
     function renderSVGChart() {
@@ -518,13 +530,17 @@
             var pArr = toArr(r.pain);
             var dArr = toArr(r.doms);
             var statusTag = r.seasonMode === 'inseason' ? (r.matchStatus === 'bench' ? ' · 비출전' : ' · 출전') : '';
-            return '<div class="card p-3">'
+            var isExpanded = String(state.expandedRecordId) === String(r.id);
+            var hasAI = Boolean(r.aiReply && r.aiReply.trim());
+            return '<div class="card p-3 cursor-pointer" data-action="toggleRecord" data-val="' + r.id + '">'
               + '<div class="flex justify-between items-center mb-1">'
               + '<span class="text-xs font-bold text-white">' + (r.date || '') + ' <span class="text-slate-400 font-normal">' + (r.time || '') + '</span> · ' + (r.checkType === 'post' ? '🌙 훈련 후' : '☀️ 아침') + '</span>'
               + '<span class="text-xs font-bold ' + (r.checkType === 'post' ? 'text-indigo-400' : 'text-sky-400') + '">' + (r.checkType === 'post' ? 'sRPE ' + (r.sRPE != null ? r.sRPE : '-') : (r.score != null ? r.score : '-') + '점') + '</span></div>'
               + '<div class="text-[11px] text-slate-300">' + (r.position || '') + (r.role ? ' (' + r.role + ')' : '') + ' · ' + (r.phase || '') + statusTag + '</div>'
               + ((pArr.length || dArr.length) ? '<div class="text-[10px] mt-1">' + (pArr.length ? '<span class="text-rose-400 mr-2">통증: ' + pArr.join(', ') + '</span>' : '') + (dArr.length ? '<span class="text-amber-400">근육통: ' + dArr.join(', ') + '</span>' : '') + '</div>' : '')
               + (r.memo ? '<div class="text-[11px] text-slate-400 mt-1">"' + r.memo + '"</div>' : '')
+              + (hasAI ? '<div class="mt-2 flex items-center justify-between text-[11px] text-sky-400 font-semibold border-t border-slate-800/80 pt-2"><span>✨ 저장된 AI 코칭 답변 보기</span><span>' + (isExpanded ? '접기 ▲' : '펼치기 ▼') + '</span></div>' : '<div class="mt-1.5 text-[10px] text-slate-500">저장된 AI 코칭 답변 없음</div>')
+              + (isExpanded && hasAI ? '<div class="mt-2 p-3 rounded-xl bg-slate-950 border border-sky-500/40 text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">' + r.aiReply + '</div>' : '')
               + '</div>';
           }).join('');
           html += '<div class="space-y-2">' + (listHtml || '<div class="text-center text-xs text-slate-400 py-8">아직 저장된 기록이 없습니다.</div>') + '</div>';
@@ -587,7 +603,15 @@
       var val = btn.dataset.val;
       var field = btn.dataset.field;
       if (action === 'tab') { state.tab = val; render(); }
-      else if (action === 'checkType') { state.checkType = val; state.aiReply = ''; render(); }
+      else if (action === 'toggleRecord') {
+        state.expandedRecordId = (String(state.expandedRecordId) === String(val)) ? null : val;
+        render();
+      }
+      else if (action === 'checkType') {
+        state.checkType = val;
+        state.aiReply = val === 'morning' ? (db.lastMorningReply || '') : (db.lastPostReply || '');
+        render();
+      }
       else if (action === 'seasonMode') {
         state.seasonMode = val;
         state.phase = val === 'inseason' ? SEASON_PHASES[0] : OFFSEASON_PHASES[1];
@@ -629,8 +653,14 @@
       else if (action === 'save') { saveRecord(); }
       else if (action === 'reset') {
         state.pain = []; state.doms = []; state.memo = ''; state.aiReply = '';
-        if (state.checkType === 'morning') { state.sleep = 4; state.fatigue = 3; state.energy = 4; state.stress = 4; state.suppsMorning = []; }
-        else { state.rpe = 6; state.duration = 90; state.suppsPost = []; }
+        if (state.checkType === 'morning') {
+          state.sleep = 4; state.fatigue = 3; state.energy = 4; state.stress = 4; state.suppsMorning = [];
+          db.lastMorningReply = '';
+        } else {
+          state.rpe = 6; state.duration = 90; state.suppsPost = [];
+          db.lastPostReply = '';
+        }
+        saveDB();
         showToast('현재 입력값이 초기화되었습니다.');
       }
       else if (action === 'askAI') {
@@ -648,7 +678,10 @@
             state.aiLoading = false;
             if (data.reply) {
               state.aiReply = data.reply;
-              showToast('AI 코치 분석이 완료되었습니다!');
+              if (state.checkType === 'morning') db.lastMorningReply = data.reply;
+              else db.lastPostReply = data.reply;
+              saveDB();
+              showToast('AI 코치 분석 완료! 아래 저장 버튼을 누르면 기록에도 보관됩니다.');
             } else {
               state.aiReply = '오류: ' + (data.error || '응답을 받지 못했습니다.');
             }
