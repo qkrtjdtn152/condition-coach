@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="컨디션코치" />
-    <link rel="manifest" href="/manifest.json" />
-    <link rel="icon" type="image/png" href="/icon-512.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/icon-512.png" />
   <link rel="apple-touch-icon" href="/icon-512.png" />
   <title>30초 컨디션 체크 & AI 리커버리 코치</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -461,6 +461,19 @@
       }
     }
 
+    async function updateRecordInCloud(rec) {
+      if (!sb || !state.user) return false;
+      try {
+        await sb.from('condition_records')
+          .delete()
+          .eq('user_id', state.user.id)
+          .filter('payload->>id', 'eq', String(rec.id));
+        return await pushRecordToCloud(rec);
+      } catch (e) {
+        return false;
+      }
+    }
+
     async function syncWithCloud() {
       if (!sb || !state.user) return;
       state.syncStatus = '동기화 중...';
@@ -501,6 +514,7 @@
           return Number(a.id) - Number(b.id);
         });
         saveDB();
+        hydrateTodayState(state.checkType);
         state.syncStatus = '동기화 완료';
         render();
       } catch (err) {
@@ -526,6 +540,42 @@
           render();
         });
       } catch (e) {}
+    }
+
+    function findTodayRecord(checkType) {
+      var today = new Date().toISOString().slice(0, 10);
+      for (var i = db.records.length - 1; i >= 0; i--) {
+        var r = db.records[i];
+        if (r && r.date === today && r.checkType === checkType) return r;
+      }
+      return null;
+    }
+
+    function hydrateTodayState(checkType) {
+      var rec = findTodayRecord(checkType);
+      if (!rec) return false;
+      state.sleep = rec.sleep != null ? rec.sleep : 4;
+      state.fatigue = rec.fatigue != null ? rec.fatigue : 3;
+      state.energy = rec.energy != null ? rec.energy : 4;
+      state.stress = rec.stress != null ? rec.stress : 4;
+      state.painLevels = Object.assign({}, rec.painLevels || {});
+      state.domsLevels = Object.assign({}, rec.domsLevels || {});
+      state.treatments = toArr(rec.treatments).slice();
+      state.memo = rec.memo || '';
+      if (rec.aiReply) state.aiReply = rec.aiReply;
+      if (checkType === 'morning') {
+        state.suppsMorning = toArr(rec.supps).slice();
+      } else if (checkType === 'post') {
+        state.suppsPost = toArr(rec.supps).slice();
+        state.isRestDay = Boolean(rec.isRestDay);
+        state.restType = rec.restType || 'full';
+        if (rec.rpe != null) state.rpe = rec.rpe;
+        if (rec.duration != null) state.duration = rec.duration;
+        if (rec.sessionType) state.sessionType = rec.sessionType;
+      } else {
+        state.suppsNight = toArr(rec.supps).slice();
+      }
+      return true;
     }
 
     function getActiveSupps() {
@@ -893,8 +943,9 @@
       }
     }
 
-    async function saveRecord() {
+    async function saveRecord(silentMsg) {
       var today = new Date().toISOString().slice(0, 10);
+      var existing = findTodayRecord(state.checkType);
       var pMapCopy = {};
       Object.keys(state.painLevels).forEach(function(k) { pMapCopy[k] = state.painLevels[k]; });
       var dMapCopy = {};
@@ -902,7 +953,7 @@
       var isPost = state.checkType === 'post';
       var isRest = isPost && state.isRestDay;
       var rec = {
-        id: Date.now(),
+        id: existing ? existing.id : Date.now(),
         date: today,
         time: new Date().toTimeString().slice(0, 5),
         checkType: state.checkType,
@@ -933,16 +984,25 @@
         treatments: state.treatments.slice(),
         supps: getCheckedSupps().slice(),
         memo: state.memo.trim(),
-        aiReply: (state.aiReply && state.aiReply.indexOf('오류:') !== 0 && state.aiReply.indexOf('네트워크 오류') !== 0) ? state.aiReply : ''
+        aiReply: (state.aiReply && state.aiReply.indexOf('오류:') !== 0 && state.aiReply.indexOf('네트워크 오류') !== 0)
+          ? state.aiReply
+          : (existing ? existing.aiReply : '')
       };
-      db.records.push(rec);
+
+      if (existing) {
+        var idx = db.records.indexOf(existing);
+        if (idx >= 0) db.records[idx] = rec;
+      } else {
+        db.records.push(rec);
+      }
+
       syncPrefsToDB();
       var labelMsg = isRest ? ('🛌 휴식일(' + restTypeLabel(state.restType) + ')') : getCheckTypeLabel(state.checkType);
       if (state.user) {
-        var ok = await pushRecordToCloud(rec);
-        showToast(ok ? (labelMsg + ' 기록이 클라우드에 저장되었어요! ☁️') : (labelMsg + ' 기록을 기기에 저장했어요. (클라우드 확인 필요)'));
+        var ok = existing ? await updateRecordInCloud(rec) : await pushRecordToCloud(rec);
+        showToast(silentMsg || (ok ? (labelMsg + (existing ? ' 기록이 업데이트됐어요! ☁️' : ' 기록이 클라우드에 저장되었어요! ☁️')) : (labelMsg + ' 기록을 기기에 저장했어요. (클라우드 확인 필요)')));
       } else {
-        showToast(labelMsg + ' 기록과 AI 답변이 저장되었어요!');
+        showToast(silentMsg || (labelMsg + (existing ? ' 기록이 업데이트됐어요!' : ' 기록과 AI 답변이 저장되었어요!')));
       }
     }
 
@@ -1147,6 +1207,7 @@
         var customList = getCustomSuppsList();
         var painCount = Object.keys(state.painLevels).length;
         var domsCount = Object.keys(state.domsLevels).length;
+        var hasTodayRec = Boolean(findTodayRecord(state.checkType));
         var authUI = renderAuthBar();
         var authBtn = typeof authUI === 'string' ? authUI : authUI.btn;
         var authPanel = typeof authUI === 'string' ? '' : authUI.panel;
@@ -1353,11 +1414,11 @@
             + '</div><div class="flex gap-1.5">'
             + '<input id="customSuppInput" type="text" placeholder="내 루틴 직접 추가" value="' + state.customInput + '" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />'
             + '<button type="button" data-action="addCustomSupp" class="px-3 py-1.5 rounded-lg bg-slate-700 text-xs font-semibold text-white">추가</button></div>'
-            + '<div class="mt-2 text-[10px] text-slate-400">💡 새로운 보충제나 약을 드실 때는 KADA/WADA 금지약물 여부를 꼭 확인해 주세요.</div></div>';
+            + '<div class="mt-2 text-[10px] text-slate-400">💡 ' + (hasTodayRec ? '오늘 기록이 있어 영양제 체크 시 자동으로 저장돼요.' : '새로운 보충제나 약을 드실 때는 KADA/WADA 금지약물 여부를 꼭 확인해 주세요.') + '</div></div>';
 
           var saveBtnText = (state.checkType === 'post' && state.isRestDay)
-            ? ('🛌 휴식일(' + restTypeLabel(state.restType) + ') 저장')
-            : (getCheckTypeLabel(state.checkType) + ' 기록 저장');
+            ? ('🛌 휴식일(' + restTypeLabel(state.restType) + ') ' + (hasTodayRec ? '업데이트' : '저장'))
+            : (getCheckTypeLabel(state.checkType) + (hasTodayRec ? ' 기록 업데이트' : ' 기록 저장'));
           html += '<div class="card p-3.5 mb-3">'
             + '<input id="memoInput" type="text" placeholder="오늘의 한 줄 메모" value="' + state.memo + '" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mb-2.5" />'
             + '<div class="grid grid-cols-3 gap-2">'
@@ -1475,6 +1536,7 @@
                   if (!db.records.some(function(x) { return x.id === r.id; })) db.records.push(r);
                 });
                 saveDB();
+                hydrateTodayState(state.checkType);
                 if (state.user) syncWithCloud();
                 showToast('백업 데이터를 성공적으로 불러왔습니다.');
               }
@@ -1577,7 +1639,9 @@
       }
       else if (action === 'checkType') {
         state.checkType = val;
-        state.aiReply = val === 'morning' ? (db.lastMorningReply || '') : (val === 'post' ? (db.lastPostReply || '') : (db.lastNightReply || ''));
+        if (!hydrateTodayState(val)) {
+          state.aiReply = val === 'morning' ? (db.lastMorningReply || '') : (val === 'post' ? (db.lastPostReply || '') : (db.lastNightReply || ''));
+        }
         render();
       }
       else if (action === 'seasonMode') {
@@ -1615,7 +1679,11 @@
         var key = state.checkType === 'morning' ? 'suppsMorning' : (state.checkType === 'post' ? 'suppsPost' : 'suppsNight');
         state[key] = state[key].indexOf(val) >= 0 ? state[key].filter(function(x){ return x !== val; }) : state[key].concat(val);
         syncPrefsToDB();
-        render();
+        if (findTodayRecord(state.checkType)) {
+          saveRecord('영양제 체크가 오늘 기록에 자동 저장됐어요! ✓');
+        } else {
+          render();
+        }
       }
       else if (action === 'addCustomSupp') {
         var v = state.customInput.trim();
@@ -1711,13 +1779,14 @@
       }
     });
 
+    hydrateTodayState(state.checkType);
     render();
     initAuth();
   </script>
   <script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js');
-  }
-</script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js');
+    }
+  </script>
 </body>
 </html>
