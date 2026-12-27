@@ -242,7 +242,7 @@
 
     function defaultDB() {
       return {
-        schemaVersion: 10,
+        schemaVersion: 11,
         records: [],
         customMorningSupps: [],
         customPostSupps: [],
@@ -432,6 +432,24 @@
         }]);
         if (res.error) {
           console.warn('Cloud insert error:', res.error.message);
+          return false;
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function deleteRecordFromCloud(id) {
+      if (!sb || !state.user) return true;
+      try {
+        var res = await sb
+          .from('condition_records')
+          .delete()
+          .eq('user_id', state.user.id)
+          .filter('payload->>id', 'eq', String(id));
+        if (res.error) {
+          console.warn('Cloud delete error:', res.error.message);
           return false;
         }
         return true;
@@ -1399,7 +1417,12 @@
               + ((pText !== '없음' || dText !== '없음') ? '<div class="text-[10px] mt-1">' + (pText !== '없음' ? '<div class="text-rose-400">통증: ' + pText + '</div>' : '') + (dText !== '없음' ? '<div class="text-amber-400">근육통: ' + dText + '</div>' : '') + '</div>' : '')
               + (trArr.length ? '<div class="text-[10px] text-purple-300 mt-0.5">치료/처치: ' + trArr.join(', ') + '</div>' : '')
               + (r.memo ? '<div class="text-[11px] text-slate-400 mt-1">"' + escapeHtml(r.memo) + '"</div>' : '')
-              + (hasAI ? '<div class="mt-2 flex items-center justify-between text-[11px] text-sky-400 font-semibold border-t border-slate-800/80 pt-2"><span>✨ 저장된 AI 코칭 답변 보기</span><span>' + (isExpanded ? '접기 ▲' : '펼치기 ▼') + '</span></div>' : '<div class="mt-1.5 text-[10px] text-slate-500">저장된 AI 코칭 답변 없음</div>')
+              + '<div class="mt-2 flex items-center justify-between border-t border-slate-800/80 pt-2">'
+              + (hasAI
+                  ? '<span class="text-[11px] text-sky-400 font-semibold">✨ AI 코칭 ' + (isExpanded ? '접기 ▲' : '보기 ▼') + '</span>'
+                  : '<span class="text-[10px] text-slate-500">저장된 AI 답변 없음</span>')
+              + '<button type="button" data-action="deleteRecord" data-val="' + r.id + '" class="px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 text-[10px] font-semibold text-rose-300">🗑️ 삭제</button>'
+              + '</div>'
               + (isExpanded && hasAI ? '<div class="mt-2 p-3.5 rounded-xl bg-slate-950 border border-sky-500/40 text-xs text-slate-200 leading-relaxed">' + formatMarkdown(r.aiReply) + '</div>' : '')
               + '</div>';
           }).join('');
@@ -1468,6 +1491,15 @@
       var val = btn.dataset.val;
       var field = btn.dataset.field;
       if (action === 'tab') { state.tab = val; render(); }
+      else if (action === 'deleteRecord') {
+        e.stopPropagation();
+        if (!window.confirm('이 기록을 삭제할까요? 삭제 후에는 되돌릴 수 없어요.')) return;
+        db.records = db.records.filter(function(r) { return String(r.id) !== String(val); });
+        if (String(state.expandedRecordId) === String(val)) state.expandedRecordId = null;
+        saveDB();
+        var ok = await deleteRecordFromCloud(val);
+        showToast(ok ? '기록이 삭제되었어요. 🗑️' : '기기에서는 삭제했어요. (클라우드 삭제 실패)');
+      }
       else if (action === 'calPrev') {
         state.calMonth -= 1;
         if (state.calMonth < 0) { state.calMonth = 11; state.calYear -= 1; }
