@@ -277,7 +277,17 @@
 
     function buildWeeklyPrompt() {
       var subs = getAllSubstitutions();
-      return '축구 ' + state.position + ' 7일 컨디션·보강 계획을 짜줘. 제외규칙:' + (subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(','):'없음') + '\n### 날짜/요일 - 세션 목표\n> 요약: ...\n- **종목명** | 세트×횟수 | 강도 | 포인트';
+      var modeKo = state.seasonMode === 'inseason' ? '시즌 중' : (state.seasonMode === 'camp' ? '전지훈련' : '비시즌');
+      var ruleLine = state.seasonMode === 'offseason'
+        ? '비시즌 계획이므로 경기/MD/주말리그/경기 회복 언급을 절대 하지 말고, 월~일 7일을 기초 체력·근력·파워·보강·디로딩/회복으로만 구성해줘.'
+        : (state.seasonMode === 'camp'
+          ? '전지훈련 계획이므로 2탕/고강도·적응·회복일 기준으로 구성해줘.'
+          : '시즌 중 계획이므로 경기일(MD) 기준 주기화로 구성해줘.');
+      return '축구 ' + state.position + '(' + state.role + '/' + state.style + ') 7일 계획을 짜줘.\n'
+        + '- 모드: ' + modeKo + ' (' + state.phase + ')\n'
+        + '- 규칙: ' + ruleLine + '\n'
+        + '- 제외/대체 규칙: ' + (subs.length ? subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', ') : '없음') + '\n'
+        + '### 요일 - 세션 목표\n> 요약: 목적 · 휴식 · 진행팁\n- **종목명** | 세트×횟수 | 강도 | 포인트';
     }
 
     function renderBlockCards(lines, blockKey) {
