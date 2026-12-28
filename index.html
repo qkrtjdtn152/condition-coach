@@ -401,11 +401,14 @@
       if (n.indexOf('핵 스쿼트') >= 0 || n.indexOf('hack squat') >= 0) return '등받이 고정으로 허리 부담을 줄이면서 대퇴사두근 근력을 안전하게 채우는 종목이야.';
       if (n.indexOf('바벨 스쿼트') >= 0 || n.indexOf('백 스쿼트') >= 0 || n.indexOf('스쿼트') >= 0) return '비시즌 하체 최대 근력과 지면 반력의 뼈대를 만드는 핵심 복합 종목이야.';
       if (n.indexOf('데드리프트') >= 0 || n.indexOf('rdl') >= 0 || n.indexOf('루마니안') >= 0) return '후면 사슬(둔근·햄스트링·기립근)의 인장력과 스프린트 브레이킹 내성을 키워.';
+      if (n.indexOf('힙쓰러스트') >= 0 || n.indexOf('힙 쓰러스트') >= 0) return '고관절 신전 출력을 키워 첫 스텝 가속과 공중 경합 추진력을 올려줘.';
       if (n.indexOf('벤치프레스') >= 0 || n.indexOf('프레스') >= 0) return '상체 미는 출력과 어깨 안정성을 함께 끌어올리는 기본 프레스야.';
       if (n.indexOf('풀업') >= 0 || n.indexOf('친업') >= 0 || n.indexOf('로우') >= 0) return '견갑 안정과 등·전완근 당기는 힘을 키워 몸싸움과 공중볼 경합을 받쳐줘.';
       if (n.indexOf('노르딕') >= 0) return '고속 스프린트와 감속 구간에서 햄스트링 손상 위험을 낮추는 예방 종목이야.';
+      if (n.indexOf('코펜하겐') >= 0) return '내전근 근력을 채워 방향전환과 사타구니 부하를 버텨내는 예방 종목이야.';
+      if (n.indexOf('클린') >= 0 || n.indexOf('메디신볼') >= 0) return '하체에서 만든 힘을 상체와 전신 폭발력으로 빠르게 전달하는 파워 종목이야.';
       if (n.indexOf('점프') >= 0 || n.indexOf('바운딩') >= 0 || n.indexOf('플라이오') >= 0) return '복합 근력으로 만든 힘을 짧은 접촉 시간 내 탄성 출력으로 전환하는 보조 종목이야.';
-      if (n.indexOf('플랭크') >= 0 || n.indexOf('코어') >= 0 || n.indexOf('버드 독') >= 0 || n.indexOf('데드 버그') >= 0) return '고부하 바벨 운동 중 척추 중립과 골반 흔들림을 잡아주는 코어 세팅이야.';
+      if (n.indexOf('팔로프') >= 0 || n.indexOf('플랭크') >= 0 || n.indexOf('코어') >= 0 || n.indexOf('버드 독') >= 0 || n.indexOf('데드 버그') >= 0) return '고부하 바벨 운동 중 척추 중립과 골반 흔들림을 잡아주는 코어 세팅이야.';
       if (n.indexOf('모빌리티') >= 0 || n.indexOf('스트레칭') >= 0 || n.indexOf('폼롤러') >= 0) return '관절 가동 범위를 확보해 다음 복합 세트 자세가 무너지지 않게 해줘.';
       return '비시즌 전체 근력 균형과 회복 리듬을 맞추기 위해 넣은 종목이야.';
     }
@@ -489,7 +492,18 @@
     function cleanExerciseMetaForWeight(meta) {
       var raw = String(meta || '');
       if (hasAnyBaseWeight()) return raw.replace(/\|/g, ' · ');
-      var stripped = raw.split('|').map(function(seg){ return seg.trim(); }).filter(function(seg){ return !/\d+(?:\.\d+)?\s*kg/i.test(seg) && !/기준\s*중량/.test(seg); }).join(' · ');
+      var stripped = raw
+        .split('|')
+        .map(function(seg){
+          return seg
+            .replace(/\d+(?:\.\d+)?\s*(?:~|-)\s*\d+(?:\.\d+)?\s*kg/gi, '')
+            .replace(/\d+(?:\.\d+)?\s*kg/gi, '')
+            .replace(/기준\s*중량[^·,]*/g, '')
+            .replace(/\(\s*\)/g, '')
+            .trim();
+        })
+        .filter(Boolean)
+        .join(' · ');
       return stripped || 'RPE 기준 진행';
     }
 
@@ -572,6 +586,7 @@
     applyThemeMode();
 
     var nowObj = new Date();
+    var lastActiveDate = getLocalDateStr(0);
     var state = {
       tab: 'check', activeSheet: null, selectedRecordId: null, checkType: 'morning', coachSub: 'physical',
       quickModalOpen: false, quickDismissed: false, quickStep: 0, quickDir: 'next', quickPicked: {},
@@ -637,6 +652,24 @@
       else if(r.aiReply){state.aiReply=r.aiReply;}
       return true;
     }
+    function handleDateRollover() {
+      var today = getLocalDateStr(0);
+      if (today !== lastActiveDate) {
+        lastActiveDate = today;
+        state.checkType = 'morning';
+        state.morningEditMode = false;
+        state.postEditMode = false;
+        state.nightEditMode = false;
+        state.quickDismissed = false;
+        var hadToday = hydrateToday('morning');
+        state.quickModalOpen = !hadToday;
+        state.quickPicked = {};
+        render();
+      }
+    }
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden) handleDateRollover(); });
+    window.addEventListener('focus', handleDateRollover);
+
     function isMorningComplete(src) { var s = src || state; return s.sleep!==null && s.sleep!==undefined && s.fatigue!==null && s.fatigue!==undefined && s.energy!==null && s.energy!==undefined && s.stress!==null && s.stress!==undefined; }
     function getAllSubstitutions() {
       var hits = [];
@@ -832,10 +865,23 @@
 
     function extractExerciseCard(line) {
       var raw = sanitizeCoachText(line).replace(/^\s*(?:[-*•·]\s*|\d+[.)]\s+)/, '').trim();
-      if (!raw || /^목적\s*:/.test(raw) || /^진행팁\s*:/.test(raw) || /^휴식\s*:/.test(raw) || /^요약\s*:/.test(raw) || /^오늘의 판단/.test(raw)) return null;
+      if (!raw || /^(?:목적|진행팁|휴식|요약|근거|이유|왜|팁|포인트)\s*:/.test(raw) || /^오늘의 판단/.test(raw)) return null;
       var m = raw.match(/^\*\*([^*|]+)\*\*\s*(?:\|\s*(.*))?$/);
       if (m && m[1]) { var n1 = m[1].trim(); return { name: n1, meta: (m[2] || '').trim(), hasVideo: !isNonExerciseItem(n1) }; }
-      if (raw.indexOf('|') > 0) { var parts = raw.split('|').map(function(x){ return x.trim(); }); if (parts[0] && parts[0].length <= 48) return { name: parts[0], meta: parts.slice(1).join(' · '), hasVideo: !isNonExerciseItem(parts[0]) }; }
+      if (raw.indexOf('|') > 0) {
+        var parts = raw.split('|').map(function(x){ return x.trim(); });
+        if (parts[0] && parts[0].length <= 48) return { name: parts[0], meta: parts.slice(1).join(' · '), hasVideo: !isNonExerciseItem(parts[0]) };
+      }
+      var colonIdx = raw.indexOf(':');
+      if (colonIdx > 1 && colonIdx <= 36 && /(\d+\s*세트|\d+\s*[x×*]\s*\d+|RPE)/i.test(raw.slice(colonIdx + 1))) {
+        var n2 = raw.slice(0, colonIdx).trim();
+        return { name: n2, meta: raw.slice(colonIdx + 1).trim(), hasVideo: !isNonExerciseItem(n2) };
+      }
+      var setMatch = raw.match(/^(.+?)\s+(\d+\s*세트.*|\d+\s*[x×*]\s*\d+.*)$/i);
+      if (setMatch && setMatch[1].trim().length <= 36) {
+        var n3 = setMatch[1].trim();
+        return { name: n3, meta: setMatch[2].trim(), hasVideo: !isNonExerciseItem(n3) };
+      }
       var known = DEFAULT_VIDEO_EXERCISES.find(function(k){ return raw.indexOf(k) >= 0; });
       if (known) return { name: known, meta: raw === known ? '' : raw, hasVideo: !isNonExerciseItem(known) };
       return null;
@@ -848,24 +894,48 @@
       var det = getUnifiedReadinessDetail(), ctx = getSessionContextSummary(det), headParts = metaLines.slice();
       if (isFirstBlock && !isNutritionModeGuard) headParts.unshift(ctx.overview + ' ' + ctx.tradeOff);
       var headMeta = headParts.length ? '<div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 mb-2.5 leading-relaxed">' + escapeHtml(headParts.join(' · ')) + '</div>' : '';
-      var hasMissingWeightNotice = false;
-      var cards = exLines.map(function(line, exIdx){
+
+      // 종목 카드 + 바로 뒤따르는 근거/설명 줄을 카드 안으로 통합 (카드 밖 중복 불릿 제거)
+      var items = [];
+      var lastCardItem = null;
+      exLines.forEach(function(line){
         var card = extractExerciseCard(line);
         if (card) {
+          var item = { type: 'card', card: card, extraNotes: [] };
+          items.push(item);
+          lastCardItem = item;
+        } else {
+          var cleanedNote = sanitizeCoachText(line.replace(/^\s*[-*•·]\s*/, '').replace(/^(?:근거|이유|왜\s*이\s*운동인지|포인트)\s*:\s*/, ''));
+          if (!cleanedNote) return;
+          if (lastCardItem) {
+            lastCardItem.extraNotes.push(cleanedNote);
+          } else {
+            items.push({ type: 'bullet', text: cleanedNote });
+          }
+        }
+      });
+
+      var hasMissingWeightNotice = false;
+      var bodyHtml = items.map(function(item, exIdx){
+        if (item.type === 'card') {
+          var card = item.card;
           var q = card.name + ' 자세 방법' + prefSuffix, exKey = blockKey + '_ex_' + exIdx, doneSets = db.blockSets[exKey] || 0;
           var setCount = parseSetCountFromMeta(card.meta);
           var metaText = cleanExerciseMetaForWeight(card.meta);
           if (!hasAnyBaseWeight() && card.hasVideo) hasMissingWeightNotice = true;
+          var whyText = item.extraNotes.length ? item.extraNotes.join(' ') : getExerciseWhy(card.name);
           var videoBtn = card.hasVideo ? '<a href="' + escapeHtml(getYoutubeSearchUrl(q)) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl video-btn-neutral text-xs font-bold shrink-0">' + ICONS.film + '<span>영상</span></a>' : '';
           var setBtns = [];
           for (var n = 1; n <= setCount; n++) setBtns.push('<button type="button" data-action="toggleBlockSet" data-key="' + escapeHtml(exKey) + '" data-val="' + n + '" class="px-2.5 py-1 rounded-lg text-xs font-bold border ' + (doneSets>=n?'chip-active':'bg-white border-slate-300 text-slate-600') + '">' + n + '세트</button>');
-          var controlsRow = card.hasVideo ? '<div class="text-[11px] text-slate-500 mt-2">' + escapeHtml(getExerciseWhy(card.name)) + '</div><div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2 border-t border-slate-200/70"><div class="flex flex-wrap gap-1">' + setBtns.join('') + '</div><div class="flex gap-1"><button type="button" data-action="startTimer" data-val="60" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">60초</button><button type="button" data-action="startTimer" data-val="90" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">90초</button></div></div>' : '';
+          var controlsRow = card.hasVideo
+            ? '<div class="text-[11px] text-slate-500 mt-2 leading-relaxed">' + escapeHtml(whyText) + '</div><div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2 border-t border-slate-200/70"><div class="flex flex-wrap gap-1">' + setBtns.join('') + '</div><div class="flex gap-1"><button type="button" data-action="startTimer" data-val="60" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">60초</button><button type="button" data-action="startTimer" data-val="90" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">90초</button></div></div>'
+            : (item.extraNotes.length ? '<div class="text-[11px] text-slate-500 mt-2 leading-relaxed">' + escapeHtml(whyText) + '</div>' : '');
           return '<div class="ex-card"><div class="flex items-start justify-between gap-2.5"><div class="min-w-0"><div class="text-[15px] font-bold text-slate-900">' + escapeHtml(card.name) + '</div>' + (metaText?'<div class="text-xs text-slate-600 mt-1 leading-relaxed">' + escapeHtml(metaText) + '</div>':'') + '</div>' + videoBtn + '</div>' + controlsRow + '</div>';
         }
-        return '<div class="md-li"><span class="md-dot">•</span><span>' + escapeHtml(sanitizeCoachText(line.replace(/^\s*[-*•]\s*/,''))) + '</span></div>';
+        return '<div class="md-li"><span class="md-dot">•</span><span>' + escapeHtml(item.text) + '</span></div>';
       }).join('');
       var weightHint = (!isYouth() && hasMissingWeightNotice) ? '<div class="text-[11px] text-slate-500 mt-2.5">기준 중량 입력하면 kg로 바꿔드려요</div>' : '';
-      return headMeta + cards + weightHint;
+      return headMeta + bodyHtml + weightHint;
     }
 
     function isWeeklyDayHeading(line) { return /^(?:MD(?:[+-]\d+)?(?:\([^)]*\))?\s*(?:[-–—:·]|$)|월요일|화요일|수요일|목요일|금요일|토요일|일요일|[월화수목금토일]\s*[-–—:·(])/.test(line); }
@@ -923,7 +993,7 @@
 
     function getRecommendedVideos() {
       var src = state.aiReply || db.weeklyProgramReply || '', pref = db.videoPrefs.length ? (' ' + db.videoPrefs[0]) : '', found = [], seen = {};
-      src.split(/\r?\n/).forEach(function(line){ var card = extractExerciseCard(line); if (card && card.hasVideo && !seen[card.name] && found.length < 8) { seen[card.name] = true; found.push({ title: card.name, query: card.name + ' 자세 방법' + pref }); } });
+      src.split(/\r?\n/).forEach(function(line){ var card = extractExerciseCard(line); if (card && card.hasVideo && !seen[card.name]) { seen[card.name] = true; found.push({ title: card.name, query: card.name + ' 자세 방법' + pref }); } });
       if (!found.length) DEFAULT_VIDEO_EXERCISES.forEach(function(name){ found.push({ title: name, query: name + ' 자세 방법' + pref }); });
       return found;
     }
