@@ -182,8 +182,25 @@
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
     }
 
-    /* 다크 모드 (토글 또는 시스템 설정) */
-    html.dark-theme,
+    html.dark-theme {
+      --bg: #0b1120;
+      --surface: #131c2e;
+      --surface-sub: #1a253a;
+      --surface-muted: #1e293b;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-main: #f1f5f9;
+      --text-sub: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.18);
+      --mint: #5eead4;
+      --mint-soft: rgba(94, 234, 212, 0.16);
+      --mint-border: rgba(94, 234, 212, 0.34);
+      --card-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+      --nav-bg: rgba(11, 17, 32, 0.9);
+    }
+
     @media (prefers-color-scheme: dark) {
       html:not(.light-theme) {
         --bg: #0b1120;
@@ -203,24 +220,39 @@
         --card-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
         --nav-bg: rgba(11, 17, 32, 0.9);
       }
-    }
-    html.dark-theme {
-      --bg: #0b1120;
-      --surface: #131c2e;
-      --surface-sub: #1a253a;
-      --surface-muted: #1e293b;
-      --border: rgba(255, 255, 255, 0.09);
-      --border-strong: rgba(255, 255, 255, 0.16);
-      --text-main: #f1f5f9;
-      --text-sub: #cbd5e1;
-      --text-muted: #94a3b8;
-      --accent: #60a5fa;
-      --accent-soft: rgba(96, 165, 250, 0.18);
-      --mint: #5eead4;
-      --mint-soft: rgba(94, 234, 212, 0.16);
-      --mint-border: rgba(94, 234, 212, 0.34);
-      --card-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
-      --nav-bg: rgba(11, 17, 32, 0.9);
+      html:not(.light-theme) .bg-white,
+      html:not(.light-theme) .bg-slate-50,
+      html:not(.light-theme) .bg-slate-100,
+      html:not(.light-theme) .bg-slate-200,
+      html:not(.light-theme) .bg-slate-200\/80 { background-color: var(--surface) !important; }
+      html:not(.light-theme) .bg-slate-50 { background-color: var(--surface-sub) !important; }
+      html:not(.light-theme) .bg-slate-200\/80 { background-color: #172033 !important; }
+      html:not(.light-theme) .text-slate-900 { color: #f8fafc !important; }
+      html:not(.light-theme) .text-slate-800 { color: #e2e8f0 !important; }
+      html:not(.light-theme) .text-slate-700 { color: #cbd5e1 !important; }
+      html:not(.light-theme) .text-slate-600, html:not(.light-theme) .text-slate-500 { color: #94a3b8 !important; }
+      html:not(.light-theme) .border, html:not(.light-theme) .border-slate-100, html:not(.light-theme) .border-slate-200, html:not(.light-theme) .border-slate-300, html:not(.light-theme) .border-slate-200\/70 { border-color: var(--border) !important; }
+      html:not(.light-theme) .bg-blue-50, html:not(.light-theme) .bg-blue-50\/70 { background-color: var(--accent-soft) !important; }
+      html:not(.light-theme) .border-blue-100, html:not(.light-theme) .border-blue-200, html:not(.light-theme) .border-blue-300 { border-color: rgba(96, 165, 250, 0.34) !important; }
+      html:not(.light-theme) .text-blue-700, html:not(.light-theme) .text-blue-800, html:not(.light-theme) .text-blue-900, html:not(.light-theme) .text-blue-600 { color: #93c5fd !important; }
+      html:not(.light-theme) .bg-emerald-50, html:not(.light-theme) .bg-emerald-100 { background-color: var(--mint-soft) !important; }
+      html:not(.light-theme) .border-emerald-100, html:not(.light-theme) .border-emerald-200 { border-color: var(--mint-border) !important; }
+      html:not(.light-theme) .text-emerald-700, html:not(.light-theme) .text-emerald-800, html:not(.light-theme) .text-emerald-950, html:not(.light-theme) .text-emerald-600 { color: var(--mint) !important; }
+      html:not(.light-theme) .bg-amber-50, html:not(.light-theme) .border-amber-200, html:not(.light-theme) .border-amber-300, html:not(.light-theme) .text-amber-700, html:not(.light-theme) .text-amber-800, html:not(.light-theme) .text-amber-900 { color: #fcd34d !important; }
+      html:not(.light-theme) .bg-rose-50, html:not(.light-theme) .bg-rose-100 { background-color: rgba(244, 63, 94, 0.16) !important; }
+      html:not(.light-theme) .text-rose-600, html:not(.light-theme) .text-rose-700, html:not(.light-theme) .text-rose-800 { color: #fda4af !important; }
+      html:not(.light-theme) .bg-red-50 { background-color: rgba(239, 68, 68, 0.16) !important; }
+      html:not(.light-theme) .text-red-600 { color: #fca5a5 !important; }
+      html:not(.light-theme) .bg-sky-50\/70 { background-color: rgba(14, 165, 233, 0.14) !important; }
+      html:not(.light-theme) .text-sky-800, html:not(.light-theme) .text-sky-900 { color: #7dd3fc !important; }
+      html:not(.light-theme) .nutrition-box { background: rgba(13, 148, 136, 0.12); border-color: var(--mint-border); }
+      html:not(.light-theme) .nutrition-box h3 { color: var(--mint); }
+      html:not(.light-theme) .coach-changed-banner { background: linear-gradient(90deg, rgba(94, 234, 212, 0.16) 0%, rgba(96, 165, 250, 0.18) 100%) !important; border-color: var(--mint-border) !important; }
+      html:not(.light-theme) .coach-changed-btn { background-color: var(--mint) !important; color: #062825 !important; }
+      html:not(.light-theme) .chip-active { background: var(--mint); border-color: var(--mint); color: #062825; }
+      html:not(.light-theme) .bg-blue-600 { background-color: #3b82f6 !important; color: #ffffff !important; }
+      html:not(.light-theme) input { color: #f8fafc !important; }
+      html:not(.light-theme) input::placeholder { color: #64748b !important; }
     }
 
     html.dark-theme .bg-white,
@@ -256,42 +288,6 @@
     html.dark-theme .bg-blue-600 { background-color: #3b82f6 !important; color: #ffffff !important; }
     html.dark-theme input { color: #f8fafc !important; }
     html.dark-theme input::placeholder { color: #64748b !important; }
-
-    @media (prefers-color-scheme: dark) {
-      html:not(.light-theme) .bg-white,
-      html:not(.light-theme) .bg-slate-50,
-      html:not(.light-theme) .bg-slate-100,
-      html:not(.light-theme) .bg-slate-200,
-      html:not(.light-theme) .bg-slate-200\/80 { background-color: var(--surface) !important; }
-      html:not(.light-theme) .bg-slate-50 { background-color: var(--surface-sub) !important; }
-      html:not(.light-theme) .bg-slate-200\/80 { background-color: #172033 !important; }
-      html:not(.light-theme) .text-slate-900 { color: #f8fafc !important; }
-      html:not(.light-theme) .text-slate-800 { color: #e2e8f0 !important; }
-      html:not(.light-theme) .text-slate-700 { color: #cbd5e1 !important; }
-      html:not(.light-theme) .text-slate-600, html:not(.light-theme) .text-slate-500 { color: #94a3b8 !important; }
-      html:not(.light-theme) .border, html:not(.light-theme) .border-slate-100, html:not(.light-theme) .border-slate-200, html:not(.light-theme) .border-slate-300, html:not(.light-theme) .border-slate-200\/70 { border-color: var(--border) !important; }
-      html:not(.light-theme) .bg-blue-50, html:not(.light-theme) .bg-blue-50\/70 { background-color: var(--accent-soft) !important; }
-      html:not(.light-theme) .border-blue-100, html:not(.light-theme) .border-blue-200, html:not(.light-theme) .border-blue-300 { border-color: rgba(96, 165, 250, 0.34) !important; }
-      html:not(.light-theme) .text-blue-700, html:not(.light-theme) .text-blue-800, html:not(.light-theme) .text-blue-900, html:not(.light-theme) .text-blue-600 { color: #93c5fd !important; }
-      html:not(.light-theme) .bg-emerald-50, html:not(.light-theme) .bg-emerald-100 { background-color: var(--mint-soft) !important; }
-      html:not(.light-theme) .border-emerald-100, html:not(.light-theme) .border-emerald-200 { border-color: var(--mint-border) !important; }
-      html:not(.light-theme) .text-emerald-700, html:not(.light-theme) .text-emerald-800, html:not(.light-theme) .text-emerald-950, html:not(.light-theme) .text-emerald-600 { color: var(--mint) !important; }
-      html:not(.light-theme) .bg-amber-50, html:not(.light-theme) .border-amber-200, html:not(.light-theme) .border-amber-300, html:not(.light-theme) .text-amber-700, html:not(.light-theme) .text-amber-800, html:not(.light-theme) .text-amber-900 { color: #fcd34d !important; }
-      html:not(.light-theme) .bg-rose-50, html:not(.light-theme) .bg-rose-100 { background-color: rgba(244, 63, 94, 0.16) !important; }
-      html:not(.light-theme) .text-rose-600, html:not(.light-theme) .text-rose-700, html:not(.light-theme) .text-rose-800 { color: #fda4af !important; }
-      html:not(.light-theme) .bg-red-50 { background-color: rgba(239, 68, 68, 0.16) !important; }
-      html:not(.light-theme) .text-red-600 { color: #fca5a5 !important; }
-      html:not(.light-theme) .bg-sky-50\/70 { background-color: rgba(14, 165, 233, 0.14) !important; }
-      html:not(.light-theme) .text-sky-800, html:not(.light-theme) .text-sky-900 { color: #7dd3fc !important; }
-      html:not(.light-theme) .nutrition-box { background: rgba(13, 148, 136, 0.12); border-color: var(--mint-border); }
-      html:not(.light-theme) .nutrition-box h3 { color: var(--mint); }
-      html:not(.light-theme) .coach-changed-banner { background: linear-gradient(90deg, rgba(94, 234, 212, 0.16) 0%, rgba(96, 165, 250, 0.18) 100%) !important; border-color: var(--mint-border) !important; }
-      html:not(.light-theme) .coach-changed-btn { background-color: var(--mint) !important; color: #062825 !important; }
-      html:not(.light-theme) .chip-active { background: var(--mint); border-color: var(--mint); color: #062825; }
-      html:not(.light-theme) .bg-blue-600 { background-color: #3b82f6 !important; color: #ffffff !important; }
-      html:not(.light-theme) input { color: #f8fafc !important; }
-      html:not(.light-theme) input::placeholder { color: #64748b !important; }
-    }
   </style>
 </head>
 <body class="pb-24">
@@ -303,6 +299,15 @@
     var SUPABASE_KEY = 'sb_publishable_EQq2iyxxwbpyRlslAs_O6A_XWYMngSH';
     var sb = null;
     try { if (window.supabase && typeof window.supabase.createClient === 'function') sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) {}
+
+    function getLocalDateStr(offsetDays) {
+      var d = new Date();
+      if (offsetDays) d.setDate(d.getDate() + offsetDays);
+      var y = d.getFullYear();
+      var m = String(d.getMonth() + 1).padStart(2, '0');
+      var day = String(d.getDate()).padStart(2, '0');
+      return y + '-' + m + '-' + day;
+    }
 
     // 고정 컨디션 점수 공식 (AI 미사용, 동일 입력 = 동일 점수)
     var SCORE_FORMULA = {
@@ -422,8 +427,7 @@
 
     function normalizePositionPrefs(prefs) {
       var pos = ROLES[prefs.position] ? prefs.position : 'GK';
-      var role = prefs.role || '';
-      var style = prefs.style || '';
+      var role = prefs.role || '', style = prefs.style || '';
       if (role === '스위퍼형 GK') { pos = 'GK'; role = 'GK'; style = '스위퍼형'; }
       else if (role === '샷스토퍼 GK') { pos = 'GK'; role = 'GK'; style = '민첩·잔스텝형'; }
       else if (role === '빌드업 GK') { pos = 'GK'; role = 'GK'; style = '스위퍼형'; }
@@ -491,8 +495,7 @@
       var verdictLine = lines.find(function(l){ return l.indexOf('판정:') === 0 || l.indexOf('부하 판정') >= 0; }) || lines[0] || '';
       var nextLine = lines.find(function(l){ return l.indexOf('다음 세션:') === 0 || l.indexOf('다음 기준') >= 0; }) || lines[1] || '';
       var actionLine = lines.find(function(l){ return l.indexOf('오늘 밤 액션:') === 0 || l.indexOf('회복 액션') >= 0; }) || lines[2] || '';
-      var vm = verdictLine.match(/(적정|주의|과부하|디로딩)/);
-      var nm = nextLine.match(/(증량|유지|감량)/);
+      var vm = verdictLine.match(/(적정|주의|과부하|디로딩)/), nm = nextLine.match(/(증량|유지|감량)/);
       return {
         verdictBadge: vm ? ('부하 ' + vm[1]) : '부하 체크',
         nextBadge: nm ? ('다음 ' + nm[1]) : '기준 확인',
@@ -504,17 +507,7 @@
 
     function renderPostReviewCard(rawText) {
       var rv = parseReviewBlocks(rawText);
-      return '<div class="surface p-4 border-sky-200 bg-sky-50/70">'
-        + '<div class="flex flex-wrap items-center gap-1.5 mb-3">'
-        + '<span class="px-2.5 py-1 rounded-full bg-sky-900 text-white text-xs font-bold">' + escapeHtml(rv.verdictBadge) + '</span>'
-        + '<span class="px-2.5 py-1 rounded-full bg-white text-sky-900 text-xs font-bold border border-sky-200">' + escapeHtml(rv.nextBadge) + '</span>'
-        + '<span class="px-2.5 py-1 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200">수면 7~8h</span>'
-        + '</div>'
-        + '<div class="space-y-2 text-[13.5px] leading-relaxed">'
-        + '<div class="rounded-xl bg-white px-3.5 py-2.5 border border-sky-100"><div class="text-[11px] font-extrabold text-sky-800 mb-0.5">오늘 판정</div><div class="text-slate-900 font-medium">' + escapeHtml(rv.verdictLine) + '</div></div>'
-        + '<div class="rounded-xl bg-white px-3.5 py-2.5 border border-slate-100"><div class="text-[11px] font-extrabold text-slate-500 mb-0.5">다음 세션 기준</div><div class="text-slate-900">' + escapeHtml(rv.nextLine) + '</div></div>'
-        + '<div class="rounded-xl bg-white px-3.5 py-2.5 border border-emerald-100"><div class="text-[11px] font-extrabold text-emerald-700 mb-0.5">오늘 밤 회복 액션</div><div class="text-slate-900">' + escapeHtml(rv.actionLine) + '</div></div>'
-        + '</div></div>';
+      return '<div class="surface p-4 border-sky-200 bg-sky-50/70"><div class="flex flex-wrap items-center gap-1.5 mb-3"><span class="px-2.5 py-1 rounded-full bg-sky-900 text-white text-xs font-bold">' + escapeHtml(rv.verdictBadge) + '</span><span class="px-2.5 py-1 rounded-full bg-white text-sky-900 text-xs font-bold border border-sky-200">' + escapeHtml(rv.nextBadge) + '</span><span class="px-2.5 py-1 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200">수면 7~8h</span></div><div class="space-y-2 text-[13.5px] leading-relaxed"><div class="rounded-xl bg-white px-3.5 py-2.5 border border-sky-100"><div class="text-[11px] font-extrabold text-sky-800 mb-0.5">오늘 판정</div><div class="text-slate-900 font-medium">' + escapeHtml(rv.verdictLine) + '</div></div><div class="rounded-xl bg-white px-3.5 py-2.5 border border-slate-100"><div class="text-[11px] font-extrabold text-slate-500 mb-0.5">다음 세션 기준</div><div class="text-slate-900">' + escapeHtml(rv.nextLine) + '</div></div><div class="rounded-xl bg-white px-3.5 py-2.5 border border-emerald-100"><div class="text-[11px] font-extrabold text-emerald-700 mb-0.5">오늘 밤 회복 액션</div><div class="text-slate-900">' + escapeHtml(rv.actionLine) + '</div></div></div></div>';
     }
 
     function parseNutritionSections(text) {
@@ -537,14 +530,7 @@
         return '<div class="rounded-xl bg-white px-3 py-2 border border-emerald-100 text-[13px] text-slate-800">' + escapeHtml(item) + '</div>';
       }).join('');
       var suppHtml = parsed.supplements.map(function(item){ return '<div class="md-li"><span class="md-dot">•</span><span>' + escapeHtml(item) + '</span></div>'; }).join('');
-      return '<div class="nutrition-box">'
-        + '<div class="flex justify-between items-center mb-2.5"><h3 class="flex items-center gap-1.5">' + ICONS.utensils + '<span>식단 타이밍</span></h3><span class="text-xs font-bold mint-chip px-2.5 py-0.5 rounded-full">저유당·식물성</span></div>'
-        + '<div class="space-y-2">' + (timingHtml || '<div class="text-xs text-slate-600">식단 항목 없음</div>') + '</div>'
-        + '</div>'
-        + '<details class="surface p-4" open>'
-        + '<summary class="cursor-pointer text-sm font-extrabold text-slate-900">보충제 · 도핑 체크 (' + parsed.supplements.length + ')</summary>'
-        + '<div class="mt-2.5 ai-md">' + (suppHtml || '<div class="text-xs text-slate-500">보충제 항목 없음</div>') + '</div>'
-        + '</details>';
+      return '<div class="nutrition-box"><div class="flex justify-between items-center mb-2.5"><h3 class="flex items-center gap-1.5">' + ICONS.utensils + '<span>식단 타이밍</span></h3><span class="text-xs font-bold mint-chip px-2.5 py-0.5 rounded-full">저유당·식물성</span></div><div class="space-y-2">' + (timingHtml || '<div class="text-xs text-slate-600">식단 항목 없음</div>') + '</div></div><details class="surface p-4" open><summary class="cursor-pointer text-sm font-extrabold text-slate-900">보충제 · 도핑 체크 (' + parsed.supplements.length + ')</summary><div class="mt-2.5 ai-md">' + (suppHtml || '<div class="text-xs text-slate-500">보충제 항목 없음</div>') + '</div></details>';
     }
 
     function defaultDB() {
@@ -637,15 +623,20 @@
 
     function showToast(msg) { state.toast = msg; render(); setTimeout(function(){ state.toast = ''; render(); }, 2200); }
     function syncPrefs() { db.lastPrefs = { playerLevel: state.playerLevel, seasonMode: state.seasonMode, phase: state.phase, nextMatchDate: state.nextMatchDate, position: state.position, role: state.role, style: state.style, squatKg: state.squatKg, deadliftKg: state.deadliftKg, benchKg: state.benchKg, stackNote: state.stackNote, dietNote: state.dietNote, suppsMorning: state.suppsMorning.slice() }; saveDB(); }
-    function findTodayRecord(ct) { var t = new Date().toISOString().slice(0,10); for (var i=db.records.length-1;i>=0;i--) if (db.records[i] && db.records[i].date===t && db.records[i].checkType===ct) return db.records[i]; return null; }
+    function findTodayRecord(ct) { var t = getLocalDateStr(0); for (var i=db.records.length-1;i>=0;i--) if (db.records[i] && db.records[i].date===t && db.records[i].checkType===ct) return db.records[i]; return null; }
     function getYesterdayMorningScore() {
-      var d = new Date(); d.setDate(d.getDate() - 1);
-      var yest = d.toISOString().slice(0,10);
+      var yest = getLocalDateStr(-1);
       for (var i=db.records.length-1;i>=0;i--) { var r = db.records[i]; if (r && r.date===yest && r.checkType==='morning' && typeof r.score==='number') return r.score; }
       return null;
     }
+    function resetCheckInputs() {
+      state.sleep=null; state.fatigue=null; state.energy=null; state.stress=null;
+      state.painLevels={}; state.domsLevels={}; state.memo='';
+      state.feel=''; state.rpe=null; state.duration=null; state.workoutParts=[]; state.isRestDay=false;
+    }
     function hydrateToday(ct) {
-      var r = findTodayRecord(ct); if (!r) return false;
+      var r = findTodayRecord(ct);
+      if (!r) { resetCheckInputs(); return false; }
       state.sleep=r.sleep; state.fatigue=r.fatigue; state.energy=r.energy; state.stress=r.stress;
       state.painLevels=Object.assign({},r.painLevels||{}); state.domsLevels=Object.assign({},r.domsLevels||{}); state.memo=r.memo||'';
       if(r.checkType==='post'){state.feel=r.feel||'';state.rpe=r.rpe||null;state.duration=r.duration||null;state.workoutParts=toArr(r.workoutParts).slice();state.isRestDay=Boolean(r.isRestDay);if(r.postReviewReply)state.postReviewReply=r.postReviewReply;}
@@ -729,14 +720,7 @@
       var w = 320, h = 64, padX = 18, step = (w - padX * 2) / (list.length - 1);
       var pts = list.map(function(r, i){ return { x: Math.round((padX + i * step) * 10) / 10, y: Math.round((12 + (1 - r.score / 100) * (h - 26)) * 10) / 10, score: r.score, label: r.date.slice(5) }; });
       var labelsHtml = pts.map(function(p){ return '<div class="text-center"><div class="text-[10px] font-extrabold text-slate-700">' + p.score + '</div><div class="text-[9px] text-slate-400">' + p.label + '</div></div>'; }).join('');
-      return '<div class="surface p-3.5">'
-        + '<div class="flex items-center justify-between mb-1.5"><span class="text-xs font-bold text-slate-700">최근 7일 점수 추이</span><span class="text-[11px] font-bold mint-chip px-2 py-0.5 rounded-full">최근 ' + list.length + '일</span></div>'
-        + '<svg viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-14 overflow-visible">'
-        + '<polyline fill="none" stroke="var(--mint)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' + pts.map(function(p){ return p.x + ',' + p.y; }).join(' ') + '" />'
-        + pts.map(function(p){ return '<circle cx="' + p.x + '" cy="' + p.y + '" r="3.5" fill="var(--mint)" stroke="#fff" stroke-width="1.5" />'; }).join('')
-        + '</svg>'
-        + '<div class="grid gap-1 mt-1" style="grid-template-columns:repeat(' + pts.length + ',minmax(0,1fr));">' + labelsHtml + '</div>'
-        + '</div>';
+      return '<div class="surface p-3.5"><div class="flex items-center justify-between mb-1.5"><span class="text-xs font-bold text-slate-700">최근 7일 점수 추이</span><span class="text-[11px] font-bold mint-chip px-2 py-0.5 rounded-full">최근 ' + list.length + '일</span></div><svg viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-14 overflow-visible"><polyline fill="none" stroke="var(--mint)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' + pts.map(function(p){ return p.x + ',' + p.y; }).join(' ') + '" />' + pts.map(function(p){ return '<circle cx="' + p.x + '" cy="' + p.y + '" r="3.5" fill="var(--mint)" stroke="#fff" stroke-width="1.5" />'; }).join('') + '</svg><div class="grid gap-1 mt-1" style="grid-template-columns:repeat(' + pts.length + ',minmax(0,1fr));">' + labelsHtml + '</div></div>';
     }
 
     function getReadinessInfo(s) {
@@ -791,7 +775,7 @@
     }
 
     function buildBriefingText() {
-      var today = new Date().toISOString().slice(0,10), sc = calcReadiness(), subs = getAllSubstitutions(), r7 = db.records.slice(-7);
+      var today = getLocalDateStr(0), sc = calcReadiness(), subs = getAllSubstitutions(), r7 = db.records.slice(-7);
       var sRpe = r7.reduce(function(a,b){return a+(Number(b.sRPE)||0);},0);
       if (isYouth()) return '[유소년·학부모/지도자 브리핑 | '+today+']\n- 선수: '+state.position+' ('+state.role+') · '+state.phase+'\n- 오늘 체크: '+(sc!==null?sc+'점':'미입력')+' · 최근 7일 기록 '+r7.length+'건\n- 성장기 주의 부위: '+formatPainMap(state.painLevels)+' / 근육통: '+formatDomsMap(state.domsLevels)+(state.includeMemoInReport&&state.memo?'\n- 메모: '+state.memo:'');
       return '[트레이너·피지오 브리핑 | '+today+']\n- 포지션: '+state.position+' ('+state.role+'/'+state.style+') · '+state.phase+'\n- 준비도: '+(sc!==null?sc+'점':'미입력')+' · 7일 누적 sRPE: '+sRpe+'\n- 통증: '+formatPainMap(state.painLevels)+' / 근육통: '+formatDomsMap(state.domsLevels)+'\n- 제외/대체: '+(subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'없음')+(state.includeMemoInReport&&state.memo?'\n- 메모: '+state.memo:'');
@@ -844,8 +828,7 @@
     }
 
     function renderBlockCards(lines, blockKey) {
-      var prefSuffix = db.videoPrefs.length ? (' ' + db.videoPrefs[0]) : '';
-      var metaLines = [], exLines = [];
+      var prefSuffix = db.videoPrefs.length ? (' ' + db.videoPrefs[0]) : '', metaLines = [], exLines = [];
       lines.forEach(function(raw){ var l = raw.trim(); if (/^>\s*/.test(l)) metaLines.push(l.replace(/^>\s*/,'')); else exLines.push(l); });
       var headMeta = metaLines.length ? '<div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 mb-2.5 leading-relaxed">' + escapeHtml(metaLines.join(' · ')) + '</div>' : '';
       var cards = exLines.map(function(line, exIdx){
@@ -943,7 +926,7 @@
     }
 
     async function saveRecord(msg, keepTime) {
-      var t = new Date().toISOString().slice(0,10), ex = findTodayRecord(state.checkType), isPost = state.checkType==='post', isRest = isPost && state.isRestDay;
+      var t = getLocalDateStr(0), ex = findTodayRecord(state.checkType), isPost = state.checkType==='post', isRest = isPost && state.isRestDay;
       var sRpe = (!isRest && state.rpe && state.duration) ? state.rpe * state.duration : null;
       var computedScore = state.checkType==='morning' ? calcReadinessDetail(state).score : null;
       var savedTime = (ex && ex.time) ? ex.time : new Date().toTimeString().slice(0,5);
@@ -985,8 +968,12 @@
           if (rHasData && !prevHasData) map[key] = r; else if (rHasData === prevHasData && Number(r.id || 0) >= Number(prev.id || 0)) map[key] = r;
         });
         db.records = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){ return String(a.date).localeCompare(String(b.date)) || Number(a.id) - Number(b.id); });
-        saveDB(); hydrateToday(state.checkType);
-        if (findTodayRecord('morning')) state.quickModalOpen = false;
+        saveDB();
+        var hadToday = hydrateToday(state.checkType);
+        if (state.checkType === 'morning') {
+          if (hadToday) state.quickModalOpen = false;
+          else if (!state.quickDismissed) state.quickModalOpen = true;
+        }
         render();
       } catch (e) {}
     }
@@ -1045,18 +1032,12 @@
 
     function renderStyleRegenPrompt() {
       if (!state.styleNeedsRegen) return '';
-      return '<div class="surface p-3.5 coach-changed-banner flex items-center justify-between gap-2">'
-        + '<div class="text-xs font-bold text-slate-900">스타일이 변경되었어요. 프로그램을 다시 만들까요?</div>'
-        + '<div class="flex gap-1.5 shrink-0"><button type="button" data-action="regenAfterStyle" class="px-3 py-1.5 rounded-lg bg-blue-600 text-xs font-bold text-white">다시 만들기</button><button type="button" data-action="dismissStyleRegen" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-600">닫기</button></div>'
-        + '</div>';
+      return '<div class="surface p-3.5 coach-changed-banner flex items-center justify-between gap-2"><div class="text-xs font-bold text-slate-900">스타일이 변경되었어요. 프로그램을 다시 만들까요?</div><div class="flex gap-1.5 shrink-0"><button type="button" data-action="regenAfterStyle" class="px-3 py-1.5 rounded-lg bg-blue-600 text-xs font-bold text-white">다시 만들기</button><button type="button" data-action="dismissStyleRegen" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-600">닫기</button></div></div>';
     }
 
     function renderRecordChangedBanner() {
       if (!state.recordChangedForCoach) return '';
-      return '<div class="surface p-3.5 coach-changed-banner flex items-center justify-between gap-2">'
-        + '<div class="text-xs font-bold text-slate-900">기록이 바뀌었어요 · 다시 받기</div>'
-        + '<button type="button" data-action="regenAfterRecord" class="px-3 py-1.5 rounded-lg coach-changed-btn text-xs font-bold shrink-0">다시 받기</button>'
-        + '</div>';
+      return '<div class="surface p-3.5 coach-changed-banner flex items-center justify-between gap-2"><div class="text-xs font-bold text-slate-900">기록이 바뀌었어요 · 다시 받기</div><button type="button" data-action="regenAfterRecord" class="px-3 py-1.5 rounded-lg coach-changed-btn text-xs font-bold shrink-0">다시 받기</button></div>';
     }
 
     function render() {
@@ -1077,7 +1058,7 @@
         var isNightDoneView = (state.checkType === 'night' && Boolean(todayNight) && !state.nightEditMode);
         if (isMorningDoneView) {
           var yestScore = getYesterdayMorningScore();
-          var diffHtml = '<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">어제 기록 없음</span>';
+          var diffHtml = '';
           if (yestScore !== null && sc !== null) {
             var diff = sc - yestScore;
             if (diff > 0) diffHtml = '<span class="px-2.5 py-1 rounded-full mint-chip text-xs font-bold">어제(' + yestScore + '점) 대비 +' + diff + '점</span>';
@@ -1085,15 +1066,7 @@
             else diffHtml = '<span class="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold">어제(' + yestScore + '점)와 동일</span>';
           }
           if (checkOverloadWarning()) html += '<div class="surface p-3.5 border-amber-300 bg-amber-50 text-xs font-bold text-amber-800 flex items-center gap-2">' + ICONS.alert + '<span>최근 고강도·sRPE 누적 — 디로딩 권장</span></div>';
-          html += '<div class="surface p-5 cursor-pointer" data-action="toggleReason">'
-            + '<div class="flex items-center justify-between mb-3"><span class="text-xs font-extrabold mint-chip px-2.5 py-1 rounded-full">첫 완료 · ' + escapeHtml(todayMorning.time || '') + '</span>' + diffHtml + '</div>'
-            + '<div class="flex items-baseline justify-between mb-2"><div class="flex items-baseline gap-2"><span class="text-5xl font-extrabold ' + info.color + '" data-countup-score="' + (sc !== null ? sc : 0) + '">' + (sc !== null ? sc : '--') + '</span><span class="text-base font-bold ' + info.color + '">' + info.label + '</span></div><span class="text-[11px] font-bold text-slate-400">' + (state.scoreReasonOpen ? '접기 ▲' : '항목별 점수 ▼') + '</span></div>'
-            + '<div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-3"><div class="h-full ' + info.bar + '" style="width:' + (sc !== null ? sc : 0) + '%"></div></div>'
-            + '<div class="text-xs font-semibold text-slate-700 mb-1.5">' + escapeHtml(det.reasonLine) + '</div>'
-            + '<div class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 mb-3">' + escapeHtml(getTodayActionLine(sc)) + '</div>'
-            + renderScoreBreakdownHtml(det)
-            + '<div class="grid grid-cols-2 gap-2 mt-3"><button type="button" data-action="editMorning" class="py-3 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">수정하기</button><button type="button" data-action="goMorningCoach" class="py-3 rounded-xl bg-blue-600 text-xs font-bold text-white">코칭 받기</button></div>'
-            + '</div>' + renderMini7DayChart();
+          html += '<div class="surface p-5 cursor-pointer" data-action="toggleReason"><div class="flex items-center justify-between mb-3"><span class="text-xs font-extrabold mint-chip px-2.5 py-1 rounded-full">첫 완료 · ' + escapeHtml(todayMorning.time || '') + '</span>' + diffHtml + '</div><div class="flex items-baseline justify-between mb-2"><div class="flex items-baseline gap-2"><span class="text-5xl font-extrabold ' + info.color + '" data-countup-score="' + (sc !== null ? sc : 0) + '">' + (sc !== null ? sc : '--') + '</span><span class="text-base font-bold ' + info.color + '">' + info.label + '</span></div><span class="text-[11px] font-bold text-slate-400">' + (state.scoreReasonOpen ? '접기 ▲' : '항목별 점수 ▼') + '</span></div><div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-3"><div class="h-full ' + info.bar + '" style="width:' + (sc !== null ? sc : 0) + '%"></div></div><div class="text-xs font-semibold text-slate-700 mb-1.5">' + escapeHtml(det.reasonLine) + '</div><div class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 mb-3">' + escapeHtml(getTodayActionLine(sc)) + '</div>' + renderScoreBreakdownHtml(det) + '<div class="grid grid-cols-2 gap-2 mt-3"><button type="button" data-action="editMorning" class="py-3 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">수정하기</button><button type="button" data-action="goMorningCoach" class="py-3 rounded-xl bg-blue-600 text-xs font-bold text-white">코칭 받기</button></div></div>' + renderMini7DayChart();
         } else if (isPostDoneView) {
           var postPartsText = (todayPost.workoutParts && todayPost.workoutParts.length) ? todayPost.workoutParts.join(', ') : '미선택';
           var postSummary = todayPost.isRestDay ? '휴식일' : (todayPost.feel || '기록됨');
@@ -1103,11 +1076,11 @@
         } else {
           if (state.checkType === 'morning') {
             if (checkOverloadWarning()) html += '<div class="surface p-3.5 border-amber-300 bg-amber-50 text-xs font-bold text-amber-800 flex items-center gap-2">' + ICONS.alert + '<span>최근 고강도·sRPE 누적 — 디로딩 권장</span></div>';
-            html += '<div class="surface p-4 cursor-pointer" data-action="toggleReason"><div class="flex justify-between items-center mb-2"><div class="flex items-baseline gap-2 flex-wrap"><span class="text-4xl font-extrabold '+info.color+'" data-countup-score="'+(sc!==null?sc:0)+'">'+(sc!==null?sc:'--')+'</span><span class="text-sm font-bold '+info.color+'">'+info.label+'</span>'+(todayMorning?'<span class="px-2 py-0.5 rounded-full mint-chip text-[11px] font-bold">첫 완료 · '+todayMorning.time+'</span>':'')+'</div><div class="flex gap-1.5"><span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">'+(state.scoreReasonOpen?'접기':'상세')+'</span><button type="button" data-action="openQuick" class="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs font-bold text-blue-700">퀵 체크</button></div></div><div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-2.5"><div class="h-full '+info.bar+'" style="width:'+(sc!==null?sc:0)+'%"></div></div><div class="text-xs font-semibold text-slate-700 mb-1.5">'+escapeHtml(det.reasonLine)+'</div><div class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2">'+escapeHtml(getTodayActionLine(sc))+'</div>'+renderScoreBreakdownHtml(det)+'</div>' + renderMini7DayChart();
+            html += '<div class="surface p-4 cursor-pointer" data-action="toggleReason"><div class="flex justify-between items-center mb-2"><div class="flex items-baseline gap-2 flex-wrap"><span class="text-4xl font-extrabold '+info.color+'" data-countup-score="'+(sc!==null?sc:0)+'">'+(sc!==null?sc:'--')+'</span><span class="text-sm font-bold '+info.color+'">'+info.label+'</span></div><div class="flex gap-1.5"><span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">'+(state.scoreReasonOpen?'접기':'상세')+'</span><button type="button" data-action="openQuick" class="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs font-bold text-blue-700">퀵 체크</button></div></div><div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-2.5"><div class="h-full '+info.bar+'" style="width:'+(sc!==null?sc:0)+'%"></div></div><div class="text-xs font-semibold text-slate-700 mb-1.5">'+escapeHtml(det.reasonLine)+'</div><div class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2">'+escapeHtml(getTodayActionLine(sc))+'</div>'+renderScoreBreakdownHtml(det)+'</div>' + renderMini7DayChart();
             if (subs.length) html += '<div class="surface p-3.5 border-rose-200 bg-rose-50 text-xs text-rose-800">'+subs.map(function(s){return '<div><strong>제외:</strong> '+s.exclude+' / <strong>대체:</strong> '+s.alt+'</div>';}).join('')+'</div>';
             html += '<div class="surface p-4">'+renderCompactRateRow('수면의 질 · 5=푹 잠','sleep',state.sleep)+renderCompactRateRow('전신 피로도 · 5=가벼움','fatigue',state.fatigue)+renderCompactRateRow('근육통(전체) · 5=괜찮음','energy',state.energy)+renderCompactRateRow('스트레스/기분 · 5=편안함','stress',state.stress)+'</div>';
           } else if (state.checkType === 'post') {
-            html += '<div class="surface p-4"><div class="flex justify-between items-center mb-3"><span class="text-sm font-bold">운동 완료</span>'+(todayPost?'<span class="px-2 py-0.5 rounded-full mint-chip text-[11px] font-bold">첫 완료 · '+todayPost.time+'</span>':'')+'</div><button type="button" data-action="toggleRestDay" class="w-full py-2.5 px-3 rounded-xl border text-xs font-bold flex justify-between mb-3 '+(state.isRestDay?'chip-rest-active':'chip-inactive')+'"><span>휴식일</span><span>'+(state.isRestDay?'ON':'OFF')+'</span></button>'+(!state.isRestDay?('<div class="grid grid-cols-3 gap-1.5 mb-3">'+['쉬웠음:'+(isYouth()?'유지':'+2.5kg'),'적당했음:유지','힘들었음:'+(isYouth()?'감량':'-2.5kg')].map(function(p){var x=p.split(':');return '<button type="button" data-action="setFeel" data-val="'+x[0]+'" class="py-3 rounded-xl border text-xs font-bold '+(state.feel===x[0]?'chip-active':'chip-inactive')+'">'+x[0]+'<div class="text-[10px]">'+x[1]+'</div></button>';}).join('')+'</div><div class="flex flex-wrap gap-1.5 mb-3">'+WORKOUT_PARTS.map(function(wp){return '<button type="button" data-action="toggleWorkoutPart" data-val="'+wp+'" class="px-3 py-1.5 rounded-full text-xs font-semibold border '+(state.workoutParts.indexOf(wp)>=0?'chip-active':'chip-inactive')+'">'+wp+'</button>';}).join('')+'</div><button type="button" data-action="togglePostDetail" class="w-full py-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">'+(state.postDetailOpen?'RPE·시간 접기':'RPE·시간 입력 (선택)')+'</button>'+(state.postDetailOpen?'<div class="grid grid-cols-2 gap-2 mt-2"><input id="rpeInput" type="number" min="1" max="10" placeholder="RPE (1~10)" value="'+(state.rpe||'')+'" class="bg-slate-50 border rounded-xl px-3 py-2 text-xs" /><input id="durInput" type="number" placeholder="시간 (분)" value="'+(state.duration||'')+'" class="bg-slate-50 border rounded-xl px-3 py-2 text-xs" /></div>':'')):'' )+'</div>';
+            html += '<div class="surface p-4"><div class="flex justify-between items-center mb-3"><span class="text-sm font-bold">운동 완료</span></div><button type="button" data-action="toggleRestDay" class="w-full py-2.5 px-3 rounded-xl border text-xs font-bold flex justify-between mb-3 '+(state.isRestDay?'chip-rest-active':'chip-inactive')+'"><span>휴식일</span><span>'+(state.isRestDay?'ON':'OFF')+'</span></button>'+(!state.isRestDay?('<div class="grid grid-cols-3 gap-1.5 mb-3">'+['쉬웠음:'+(isYouth()?'유지':'+2.5kg'),'적당했음:유지','힘들었음:'+(isYouth()?'감량':'-2.5kg')].map(function(p){var x=p.split(':');return '<button type="button" data-action="setFeel" data-val="'+x[0]+'" class="py-3 rounded-xl border text-xs font-bold '+(state.feel===x[0]?'chip-active':'chip-inactive')+'">'+x[0]+'<div class="text-[10px]">'+x[1]+'</div></button>';}).join('')+'</div><div class="flex flex-wrap gap-1.5 mb-3">'+WORKOUT_PARTS.map(function(wp){return '<button type="button" data-action="toggleWorkoutPart" data-val="'+wp+'" class="px-3 py-1.5 rounded-full text-xs font-semibold border '+(state.workoutParts.indexOf(wp)>=0?'chip-active':'chip-inactive')+'">'+wp+'</button>';}).join('')+'</div><button type="button" data-action="togglePostDetail" class="w-full py-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">'+(state.postDetailOpen?'RPE·시간 접기':'RPE·시간 입력 (선택)')+'</button>'+(state.postDetailOpen?'<div class="grid grid-cols-2 gap-2 mt-2"><input id="rpeInput" type="number" min="1" max="10" placeholder="RPE (1~10)" value="'+(state.rpe||'')+'" class="bg-slate-50 border rounded-xl px-3 py-2 text-xs" /><input id="durInput" type="number" placeholder="시간 (분)" value="'+(state.duration||'')+'" class="bg-slate-50 border rounded-xl px-3 py-2 text-xs" /></div>':'')):'' )+'</div>';
           } else {
             html += '<div class="surface p-4">'+renderCompactRateRow('남은 피로도','fatigue',state.fatigue)+renderCompactRateRow('스트레스','stress',state.stress)+'</div>';
           }
