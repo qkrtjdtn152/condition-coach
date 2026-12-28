@@ -29,7 +29,7 @@ export default async function handler(req, res) {
 5. 프로·세미프로는 %1RM/RPE/도핑 안전(배치·제3자 인증 확인) 기준, 유소년·대학은 성장기 관절 보호 및 일반 식단·수면 중심으로 답한다.
 `.trim();
 
-    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+    const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
     const response = await fetch(endpoint, {
