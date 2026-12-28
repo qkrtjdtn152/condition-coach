@@ -231,10 +231,12 @@
 
     function defaultDB() {
       return {
-        schemaVersion: 17, records: [],
+        schemaVersion: 18, records: [],
         customMorningSupps: [], customPostSupps: [], customNightSupps: [],
         lastMorningReply: '', lastPostReply: '', lastNightReply: '',
         weeklyProgramReply: '', weeklyProgramDate: '',
+        videoPrefs: [], // 선호 유튜버/키워드
+        videoClicks: {}, // 클릭 횟수 기록 (가벼운 알고리즘)
         lastPrefs: {
           playerLevel: 'pro', seasonMode: 'offseason', phase: '기초 근력/체력',
           campSession: '1탕(오전)', matchStatus: 'played', trainingTime: '15:00', nextMatchDate: '',
@@ -260,6 +262,8 @@
           d.lastNightReply = parsed.lastNightReply || '';
           d.weeklyProgramReply = parsed.weeklyProgramReply || '';
           d.weeklyProgramDate = parsed.weeklyProgramDate || '';
+          d.videoPrefs = toArr(parsed.videoPrefs);
+          d.videoClicks = (parsed.videoClicks && typeof parsed.videoClicks === 'object') ? parsed.videoClicks : {};
           if (parsed.lastPrefs) {
             var lp = parsed.lastPrefs;
             d.lastPrefs.playerLevel = lp.playerLevel === 'youth' ? 'youth' : 'pro';
@@ -301,7 +305,7 @@
     var nowDateObj = new Date();
     var state = {
       tab: 'check', activeSheet: null, selectedRecordId: null, checkType: 'morning', coachMode: 'daily',
-      scoreDetailOpen: false, includeMemoInReport: false,
+      scoreDetailOpen: false, includeMemoInReport: false, videoPrefInput: '',
       playerLevel: db.lastPrefs.playerLevel, seasonMode: db.lastPrefs.seasonMode,
       phase: db.lastPrefs.phase, campSession: db.lastPrefs.campSession,
       matchStatus: db.lastPrefs.matchStatus, trainingTime: db.lastPrefs.trainingTime, nextMatchDate: db.lastPrefs.nextMatchDate,
@@ -455,6 +459,35 @@
         return remain > 0 ? { label: t.key, status: 'recover', text: remain + 'h 회복' } : { label: t.key, status: 'ready', text: '가능' };
       });
       return { badges: badges };
+    }
+
+    function getRecommendedVideos() {
+      var day = new Date().getDay(); // 0=일, 1=월 ...
+      var subs = getAllSubstitutions();
+      var baseItems = [
+        { id: 'lower_power', title: '하체 파워 · 근력 루틴', tag: '월/목 추천', query: '축구선수 하체 파워 웨이트 루틴' },
+        { id: 'upper_core', title: '상체 · 코어 안정성', tag: '화/금 추천', query: '축구선수 상체 코어 보강 운동' },
+        { id: 'recovery_mob', title: '회복 · 모빌리티 스트레칭', tag: '수/일 추천', query: '축구선수 회복 스트레칭 모빌리티' },
+        { id: 'ball_skill', title: '볼 터치 · 개인 기술 드릴', tag: '공 차는 날', query: '축구 개인 기술 볼터치 드릴' }
+      ];
+      if (state.position === 'GK') {
+        baseItems.unshift({ id: 'gk_drill', title: 'GK 순발력 · 다이빙/스텝', tag: 'GK 맞춤', query: '골키퍼 순발력 스텝 훈련' });
+      }
+      if (subs.length) {
+        baseItems.unshift({ id: 'rehab_sub', title: subs[0].site + ' 보호 · 대체 운동', tag: '오늘 주의', query: subs[0].site + ' 재활 스트레칭 보강운동' });
+      }
+      // 요일별 오늘 추천 표시
+      var todayKey = day === 1 || day === 4 ? 'lower_power' : (day === 2 || day === 5 ? 'upper_core' : (day === 3 || day === 0 ? 'recovery_mob' : 'ball_skill'));
+      // 선호 키워드 있으면 추가
+      db.videoPrefs.forEach(function(pref) {
+        baseItems.push({ id: 'pref_' + pref, title: pref + ' 추천 영상', tag: '내 선호', query: pref + ' 축구 운동' });
+      });
+      // 클릭 횟수 + 오늘 추천 가중치 정렬
+      return baseItems.sort(function(a, b) {
+        var scoreA = (db.videoClicks[a.id] || 0) + (a.id === todayKey ? 2 : 0) + (a.id === 'rehab_sub' ? 5 : 0);
+        var scoreB = (db.videoClicks[b.id] || 0) + (b.id === todayKey ? 2 : 0) + (b.id === 'rehab_sub' ? 5 : 0);
+        return scoreB - scoreA;
+      });
     }
 
     function getDateDaysAgo(days) { var d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - days); return d.getTime(); }
@@ -687,9 +720,8 @@
           rows.push(['근육통(전체)', rec.energy !== null ? rec.energy + ' / 5' : '-']);
           rows.push(['스트레스/기분', rec.stress !== null ? rec.stress + ' / 5' : '-']);
         } else if (rec.checkType === 'post') {
-          if (rec.isRestDay) {
-            rows.push(['유형', '휴식일 (' + restTypeLabel(rec.restType) + ')']);
-          } else {
+          if (rec.isRestDay) rows.push(['유형', '휴식일 (' + restTypeLabel(rec.restType) + ')']);
+          else {
             rows.push(['오늘 체감', rec.feel || '-']);
             rows.push(['운동 부위', toArr(rec.workoutParts).length ? toArr(rec.workoutParts).join(', ') : '-']);
             rows.push(['RPE / 시간', (rec.rpe !== null ? rec.rpe : '-') + ' / ' + (rec.duration !== null ? rec.duration + '분' : '-') + (rec.sRPE !== null ? ' (sRPE ' + rec.sRPE + ')' : '')]);
@@ -703,14 +735,11 @@
         rows.push(['치료/처치', toArr(rec.treatments).length ? toArr(rec.treatments).join(', ') : '없음']);
         rows.push(['보충제/루틴', toArr(rec.supps).length ? toArr(rec.supps).join(', ') : '없음']);
         if (rec.memo) rows.push(['메모', rec.memo]);
-
         body = '<div class="space-y-2 mb-3">' + rows.map(function(pair) {
           return '<div class="flex justify-between gap-3 py-1.5 border-b border-slate-800/80 text-xs"><span class="text-slate-400 shrink-0">' + pair[0] + '</span><span class="text-slate-100 text-right">' + escapeHtml(pair[1]) + '</span></div>';
         }).join('') + '</div>';
         if (rec.aiReply && rec.aiReply.trim()) {
-          body += '<div class="mt-3 p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200">'
-            + '<div class="text-[10px] font-bold text-blue-400 mb-1.5">저장된 AI 코칭</div>'
-            + formatMarkdown(rec.aiReply) + '</div>';
+          body += '<div class="mt-3 p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"><div class="text-[10px] font-bold text-blue-400 mb-1.5">저장된 AI 코칭</div>' + formatMarkdown(rec.aiReply) + '</div>';
         }
       }
       return '<div class="sheet-backdrop" data-action="closeSheetBackdrop"><div class="sheet-panel"><div class="w-10 h-1 bg-slate-700 rounded-full mx-auto mb-3"></div><div class="flex items-center justify-between mb-3"><span class="text-sm font-bold text-white">' + title + '</span><button type="button" data-action="closeSheet" class="p-1 text-slate-400">' + ICONS.close + '</button></div>' + body + '<button type="button" data-action="closeSheet" class="w-full mt-4 py-2.5 rounded-xl bg-blue-600 text-xs font-bold text-white">닫기</button></div></div>';
@@ -815,17 +844,39 @@
             + '<div class="mt-2 pt-2 border-t border-slate-800/80 flex justify-between items-center"><span class="text-[10px] text-blue-400/90">눌러서 상세 보기</span><button type="button" data-action="deleteRecord" data-val="' + r.id + '" class="text-[10px] text-slate-500 px-1.5 py-0.5">삭제</button></div></div>';
         }).join('') || '<div class="text-center text-xs text-slate-500 py-8">기록이 없습니다.</div>') + '</div>';
       } else if (state.tab === 'coach') {
-        html += '<div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800 mb-3">'
+        html += '<div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800 mb-3">'
           + '<button type="button" data-action="coachMode" data-val="daily" class="py-1.5 rounded-lg text-xs font-semibold ' + (state.coachMode === 'daily' ? 'bg-slate-800 text-white' : 'text-slate-400') + '">오늘 코칭</button>'
-          + '<button type="button" data-action="coachMode" data-val="weekly" class="py-1.5 rounded-lg text-xs font-semibold ' + (state.coachMode === 'weekly' ? 'bg-slate-800 text-white' : 'text-slate-400') + '">7일 프로그램</button></div>';
+          + '<button type="button" data-action="coachMode" data-val="weekly" class="py-1.5 rounded-lg text-xs font-semibold ' + (state.coachMode === 'weekly' ? 'bg-slate-800 text-white' : 'text-slate-400') + '">7일 프로그램</button>'
+          + '<button type="button" data-action="coachMode" data-val="videos" class="py-1.5 rounded-lg text-xs font-semibold ' + (state.coachMode === 'videos' ? 'bg-slate-800 text-white' : 'text-slate-400') + '">추천 영상</button></div>';
+
         if (state.coachMode === 'daily') {
           html += '<div class="surface p-4 mb-3"><button type="button" data-action="askAI" ' + (state.aiLoading ? 'disabled' : '') + ' class="w-full py-2.5 rounded-xl bg-blue-600 text-xs font-bold text-white">' + (state.aiLoading ? '분석 중...' : 'AI 코치 분석받기') + '</button>'
             + (state.aiError ? '<div class="mt-2.5 p-2.5 rounded-xl bg-rose-950/50 border border-rose-500/40 text-xs text-rose-200 flex justify-between items-center"><span>응답을 받지 못했습니다.</span><button type="button" data-action="askAI" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold">다시 시도</button></div>' : '') + '</div>'
             + (state.aiReply ? '<div class="surface p-4 text-xs text-slate-200">' + formatMarkdown(state.aiReply) + '</div>' : '');
-        } else {
+        } else if (state.coachMode === 'weekly') {
           html += '<div class="surface p-4 mb-3"><div class="text-[11px] text-slate-400 mb-2">기준 중량: ' + getWeightsRefText() + '</div>'
             + '<button type="button" data-action="generateWeeklyProgram" ' + (state.weeklyLoading ? 'disabled' : '') + ' class="w-full py-2.5 rounded-xl bg-blue-600 text-xs font-bold text-white">' + (state.weeklyLoading ? '생성 중...' : '7일 보강 프로그램 짜기') + '</button></div>'
             + (db.weeklyProgramReply ? '<div class="surface p-4 text-xs text-slate-200">' + formatMarkdown(db.weeklyProgramReply) + '</div>' : '');
+        } else {
+          var vids = getRecommendedVideos();
+          html += '<div class="surface p-4 mb-3">'
+            + '<div class="text-xs font-bold text-white mb-1">오늘 맞춤 영상 알고리즘</div>'
+            + '<p class="text-[11px] text-slate-400 mb-2.5">요일·포지션·통증 상태와 자주 누른 항목이 위로 자동 정렬됩니다.</p>'
+            + '<div class="flex gap-1.5 mb-2">'
+            + '<input id="videoPrefInput" type="text" placeholder="선호 유튜버/키워드 추가 (예: 피지컬갤러리)" value="' + escapeHtml(state.videoPrefInput) + '" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />'
+            + '<button type="button" data-action="addVideoPref" class="px-3 py-2 rounded-xl bg-blue-600 text-xs font-bold text-white">추가</button></div>'
+            + (db.videoPrefs.length ? ('<div class="flex flex-wrap gap-1.5">' + db.videoPrefs.map(function(p) {
+                return '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-[11px] text-slate-200">' + escapeHtml(p) + '<button type="button" data-action="removeVideoPref" data-val="' + escapeHtml(p) + '" class="text-slate-400">×</button></span>';
+              }).join('') + '</div>') : '')
+            + '</div>'
+            + '<div class="space-y-2">' + vids.map(function(v) {
+                var cnt = db.videoClicks[v.id] || 0;
+                return '<button type="button" data-action="openVideo" data-id="' + escapeHtml(v.id) + '" data-query="' + escapeHtml(v.query) + '" class="w-full surface p-3.5 flex items-center justify-between text-left">'
+                  + '<div><div class="text-[10px] font-semibold text-blue-400 mb-0.5">' + escapeHtml(v.tag) + (cnt > 0 ? (' · ' + cnt + '회 시청') : '') + '</div>'
+                  + '<div class="text-xs font-bold text-white">' + escapeHtml(v.title) + '</div>'
+                  + '<div class="text-[10px] text-slate-500 mt-0.5">유튜브 검색: ' + escapeHtml(v.query) + '</div></div>'
+                  + '<span class="px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-500/30 text-[11px] font-bold text-red-300 shrink-0">영상 보기</span></button>';
+              }).join('') + '</div>';
         }
       } else {
         html += '<div class="surface p-4 mb-3"><div class="text-xs font-bold text-white mb-2">선수 구분 · 시즌</div>'
@@ -848,6 +899,7 @@
       var bind = function(id, fn) { var el = document.getElementById(id); if (el) el.oninput = fn; };
       bind('memoInput', function(e) { state.memo = e.target.value; });
       bind('customSuppInput', function(e) { state.customInput = e.target.value; });
+      bind('videoPrefInput', function(e) { state.videoPrefInput = e.target.value; });
       bind('authEmail', function(e) { state.authEmail = e.target.value; });
       bind('authPassword', function(e) { state.authPassword = e.target.value; });
       bind('durationInput', function(e) { state.duration = Number(e.target.value) || null; });
@@ -870,6 +922,21 @@
       else if (a === 'openSheet') { state.activeSheet = v; render(); }
       else if (a === 'closeSheet') { state.activeSheet = null; render(); }
       else if (a === 'openRecordDetail') { state.selectedRecordId = v; state.activeSheet = 'recordDetail'; render(); }
+      else if (a === 'addVideoPref') {
+        var pv = state.videoPrefInput.trim(); if (!pv) return;
+        if (db.videoPrefs.indexOf(pv) < 0) { db.videoPrefs.push(pv); saveDB(); }
+        state.videoPrefInput = ''; render();
+      }
+      else if (a === 'removeVideoPref') {
+        db.videoPrefs = db.videoPrefs.filter(function(x) { return x !== v; });
+        saveDB(); render();
+      }
+      else if (a === 'openVideo') {
+        var vidId = btn.dataset.id, q = btn.dataset.query || '';
+        db.videoClicks[vidId] = (db.videoClicks[vidId] || 0) + 1;
+        saveDB(); render();
+        window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(q), '_blank', 'noopener');
+      }
       else if (a === 'toggleScoreDetail') { state.scoreDetailOpen = !state.scoreDetailOpen; render(); }
       else if (a === 'rate') { state[f] = Number(v); render(); }
       else if (a === 'setFeel') { state.feel = v; render(); }
@@ -899,14 +966,4 @@
       else if (a === 'copyReport') { if (navigator.clipboard) navigator.clipboard.writeText(buildCoachReport()).then(function() { showToast('리포트 복사 완료'); }); }
       else if (a === 'saveReportImage') { var card = document.getElementById('weeklyReportCapture'); if (card && typeof html2canvas === 'function') html2canvas(card, { backgroundColor: '#090d16', scale: 2 }).then(function(c) { var link = document.createElement('a'); link.download = 'weekly-report.png'; link.href = c.toDataURL('image/png'); link.click(); }); }
       else if (a === 'signIn') { if (sb) { var si = await sb.auth.signInWithPassword({ email: state.authEmail.trim(), password: state.authPassword }); showToast(si.error ? '로그인 실패' : '로그인 완료'); render(); } }
-      else if (a === 'signUp') { if (sb) { var su = await sb.auth.signUp({ email: state.authEmail.trim(), password: state.authPassword }); showToast(su.error ? '회원가입 실패' : '이메일 확인 후 로그인'); render(); } }
-      else if (a === 'signOut') { if (sb) await sb.auth.signOut(); state.user = null; render(); }
-    });
-
-    hydrateTodayState(state.checkType);
-    render();
-    initAuth();
-  </script>
-  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
-</body>
-</html>
+      else if (a === 'signUp') { if (sb) { var su = await sb.auth.signUp({ email: state.authEmail.trim(), password: state
