@@ -966,4 +966,14 @@
       else if (a === 'copyReport') { if (navigator.clipboard) navigator.clipboard.writeText(buildCoachReport()).then(function() { showToast('리포트 복사 완료'); }); }
       else if (a === 'saveReportImage') { var card = document.getElementById('weeklyReportCapture'); if (card && typeof html2canvas === 'function') html2canvas(card, { backgroundColor: '#090d16', scale: 2 }).then(function(c) { var link = document.createElement('a'); link.download = 'weekly-report.png'; link.href = c.toDataURL('image/png'); link.click(); }); }
       else if (a === 'signIn') { if (sb) { var si = await sb.auth.signInWithPassword({ email: state.authEmail.trim(), password: state.authPassword }); showToast(si.error ? '로그인 실패' : '로그인 완료'); render(); } }
-      else if (a === 'signUp') { if (sb) { var su = await sb.auth.signUp({ email: state.authEmail.trim(), password: state
+      else if (a === 'signUp') { if (sb) { var su = await sb.auth.signUp({ email: state.authEmail.trim(), password: state.authPassword }); showToast(su.error ? '회원가입 실패' : '이메일 확인 후 로그인'); render(); } }
+      else if (a === 'signOut') { if (sb) await sb.auth.signOut(); state.user = null; render(); }
+    });
+
+    hydrateTodayState(state.checkType);
+    render();
+    initAuth();
+  </script>
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
+</body>
+</html>
