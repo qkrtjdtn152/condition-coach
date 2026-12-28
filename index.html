@@ -257,6 +257,21 @@
 
     function toPlainText(md) { return String(md || '').replace(/^#{1,4}\s+/gm, '').replace(/\*\*/g, '').replace(/`/g, '').trim(); }
 
+    function getRecentTimelineText() {
+      var recent = db.records.slice(-7);
+      if (!recent.length) return '- 최근 누적 기록 없음 (오늘 상태 기준으로만 보수적 처방)';
+      return recent.map(function(r) {
+        var ct = r.checkType === 'post' ? '운동후' : (r.checkType === 'night' ? '자기전' : '아침');
+        var val = r.checkType === 'morning'
+          ? ('준비도 ' + (r.score !== null ? r.score + '점' : '-'))
+          : (r.isRestDay ? '휴식일' : ('체감:' + (r.feel || '-') + ', RPE:' + (r.rpe || '-') + ', sRPE:' + (r.sRPE || '-')));
+        var pain = formatPainMap(r.painLevels);
+        var doms = formatDomsMap(r.domsLevels);
+        var parts = (r.workoutParts && r.workoutParts.length) ? (' [' + r.workoutParts.join('/') + ']') : '';
+        return '- ' + r.date + ' ' + ct + parts + ' | ' + val + ' | 통증:' + pain + ' | 근육통:' + doms;
+      }).join('\n');
+    }
+
     function buildBriefingText() {
       var today = new Date().toISOString().slice(0,10), sc = calcReadiness(), subs = getAllSubstitutions(), r7 = db.records.slice(-7);
       var sRpe = r7.reduce(function(a,b){return a+(Number(b.sRPE)||0);},0);
@@ -268,21 +283,34 @@
 
     function buildPhysicalPrompt() {
       var subs = getAllSubstitutions(), sc = calcReadiness();
-      var subTxt = subs.length ? subs.map(function(s){return '제외:'+s.exclude+' / 대체:'+s.alt+' ('+s.site+' '+s.level+'단계)';}).join('; ') : '없음';
+      var subTxt = subs.length ? subs.map(function(s){ return '제외:' + s.exclude + ' / 대체:' + s.alt + ' (' + s.site + ' ' + s.level + '단계)'; }).join('; ') : '없음';
+      var modeKo = state.seasonMode === 'inseason' ? '시즌 중' : (state.seasonMode === 'camp' ? '전지훈련' : '비시즌');
       var levelRule = isYouth()
-        ? '유소년·대학 모드: 고중량 바벨·최대 부하를 피하고 맨몸·협응·밸런스·성장기 관절 보호 위주로 구성해줘.'
-        : '프로·세미프로 모드: 기준 중량('+(state.squatKg||'-')+'kg 스쿼트 / '+(state.deadliftKg||'-')+'kg 데드 / '+(state.benchKg||'-')+'kg 벤치) 기반 실전 강도로 구성해줘.';
-      return '너는 축구 피지컬 코치야. 대상: ' + state.position + '(' + state.role + '/' + state.style + '), 시즌:' + state.seasonMode + '(' + state.phase + '), 준비도 ' + (sc!==null?sc+'점':'미입력') + ', 통증:' + formatPainMap(state.painLevels) + ', 근육통:' + formatDomsMap(state.domsLevels) + '.\n'
-        + levelRule + '\n제외/대체 규칙: ' + subTxt + '\n'
-        + '워밍업부터 쿨다운까지 4~5개 블록으로 구성해줘. 각 블록 첫 줄에 `> 요약: 목적 · 휴식 · 진행팁`을 적고, 종목은 `- **종목명** | 세트×횟수 | 강도/RPE | 핵심 큐`로 작성해줘.';
+        ? '유소년·대학 모드: 고중량 바벨·최대 부하를 피하고 맨몸·협응·밸런스·성장기 관절 보호 위주로 구성.'
+        : '프로·세미프로 모드: 기준 중량(스쿼트 ' + (state.squatKg||'-') + 'kg / 데드 ' + (state.deadliftKg||'-') + 'kg / 벤치 ' + (state.benchKg||'-') + 'kg) 기반 실전 강도로 구성.';
+      return '[대상 프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.position + '(' + state.role + '/' + state.style + ') · ' + modeKo + '(' + state.phase + ')\n'
+        + '[오늘 상태] 준비도 ' + (sc!==null?sc+'점':'미입력') + ' | 수면:' + (state.sleep||'-') + ' 피로:' + (state.fatigue||'-') + ' 근육통:' + (state.energy||'-') + ' 스트레스:' + (state.stress||'-') + ' | WHOOP:' + (state.whoopRecovery||'-') + '%\n'
+        + '[오늘 통증/근육통] 통증:' + formatPainMap(state.painLevels) + ' / 근육통:' + formatDomsMap(state.domsLevels) + '\n'
+        + '[제외/대체 하드 룰] ' + subTxt + ' / 과부하경고:' + (checkOverloadWarning()?'ON(디로딩 필수)':'OFF') + '\n'
+        + '[최근 5~7일 타임라인]\n' + getRecentTimelineText() + '\n\n'
+        + levelRule + '\n'
+        + '반드시 먼저 최근 흐름과 오늘 상태를 근거로 한 "### 오늘의 판단" 1블록을 쓰고, 이어서 워밍업~쿨다운 4~5개 블록을 아래 형식(Few-shot)으로 작성해줘:\n'
+        + '### 오늘의 판단\n> 요약: 최근 3일 피로 누적 여부와 오늘 강도 조정 근거를 2줄 이내로 명확히 작성\n'
+        + '### 1. 준비·가동 블록\n> 요약: 체온 상승·관절 가동성 확보 · 휴식 30초 · 반동 없이 끝범위 2초 유지\n'
+        + '- **90/90 고관절 전환** | 2×8/측 | 맨몸/RPE 3 | 허리를 세우고 양쪽 무릎이 바닥에 닿도록 천천히 전환\n';
     }
 
     function buildNutritionPrompt() {
       var sc = calcReadiness();
       var nutRule = isYouth()
-        ? '유소년 모드이므로 보충제 권장은 최소화하고 성장기 식단·수분·수면 타이밍 중심으로 작성해줘.'
-        : '기존 복용 스택('+(state.stackNote||'미입력')+')과 중복을 피하고, 식단('+(state.dietNote||'저유당·식물성 고려')+')과 KADA/WADA 도핑 안전·가성비 후보를 제시해줘(구매 전 배치/인증 확인 안내 필수).';
-      return '너는 스포츠 영양트레이너야. 준비도 ' + (sc!==null?sc+'점':'미입력') + ', 13시 카페인 컷오프:' + (state.caffeineCutoffOk?'준수':'미준수') + '.\n' + nutRule;
+        ? '유소년 모드: 보충제 권장은 최소화하고 성장기 식단·수분·수면 타이밍 중심으로 작성.'
+        : '프로 모드: 기존 복용 스택(' + (state.stackNote||'미입력') + ')과 중복을 피하고, 식단(' + (state.dietNote||'저유당·식물성 고려') + ') + KADA/WADA 도핑 안전·가성비 후보 제시(구매 전 성분표·제3자 인증·배치 번호 확인 필수 안내).';
+      return '[대상] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.position + '(' + state.role + ') · 준비도 ' + (sc!==null?sc+'점':'미입력') + ' · 13시 카페인 컷오프:' + (state.caffeineCutoffOk?'준수':'미준수') + '\n'
+        + '[최근 5~7일 타임라인]\n' + getRecentTimelineText() + '\n'
+        + nutRule + '\n'
+        + '아래 섹션으로 구체적 숫자(g, ml, 시점)를 포함해 작성해줘:\n'
+        + '### 식단 타이밍\n- 훈련 전(2~3시간 전) / 훈련 직후 / 취침 전 구성과 이유\n'
+        + '### 보충제·루틴 점검\n- 기존 스택 중복 체크 및 도핑 안전·가성비 확인 기준';
     }
 
     function buildWeeklyPrompt() {
@@ -291,7 +319,12 @@
       var ruleLine = state.seasonMode === 'offseason'
         ? '비시즌 계획이므로 경기/MD/주말리그/경기 회복 언급을 절대 하지 말고, 월~일 7일을 기초 체력·근력·파워·보강·디로딩/회복으로만 구성해줘.'
         : (state.seasonMode === 'camp' ? '전지훈련 계획이므로 2탕/고강도·적응·회복일 기준으로 구성해줘.' : '시즌 중 계획이므로 경기일(MD) 기준 주기화로 구성해줘.');
-      return '축구 ' + state.position + '(' + state.role + '/' + state.style + ') 7일 계획을 짜줘.\n- 구분: ' + (isYouth()?'유소년·대학':'프로·세미프로') + '\n- 모드: ' + modeKo + ' (' + state.phase + ')\n- 규칙: ' + ruleLine + '\n- 제외/대체: ' + (subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'없음') + '\n### 요일 - 세션 목표\n> 요약: 목적 · 휴식 · 진행팁\n- **종목명** | 세트×횟수 | 강도 | 포인트';
+      return '[대상] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.position + '(' + state.role + '/' + state.style + ')\n'
+        + '[모드] ' + modeKo + ' (' + state.phase + ') · 규칙: ' + ruleLine + '\n'
+        + '[제외/대체] ' + (subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'없음') + '\n'
+        + '[최근 타임라인]\n' + getRecentTimelineText() + '\n'
+        + '월요일~일요일 7일 각각 아래 형식으로 작성해줘:\n'
+        + '### 요일 - 세션 목표\n> 요약: 목적 · 휴식 · 진행팁\n- **종목명** | 세트×횟수 | 강도/RPE | 핵심 자세 큐';
     }
 
     function renderBlockCards(lines, blockKey) {
@@ -415,7 +448,7 @@
     function render() {
       var app = document.getElementById('app'), det = calcReadinessDetail(), sc = det.score, info = getReadinessInfo(sc), subs = getAllSubstitutions();
       var todayMorning = findTodayRecord('morning'), todayPost = findTodayRecord('post');
-      var html = '<div class="flex items-center justify-between mb-3"><div><h1 class="text-xl font-extrabold text-slate-900">컨디션 코치</h1><div class="text-xs text-slate-500 font-medium">'+(isYouth()?'유소년·대학':'프로')+' · '+state.position+' · '+state.phase+'</div></div><button type="button" data-action="tab" data-val="settings" class="px-3 py-1.5 rounded-full border bg-white text-xs font-bold text-slate-600 flex items-center gap-1">'+ICONS.cloud+'<span>'+(state.user?'동기화됨':'로그인')+'</span></button></div>';
+      var html = '<div class="flex items-center justify-between mb-3"><div><h1 class="text-xl font-extrabold text-slate-900">컨디션 코치</h1><div class="text-xs text-slate-500 font-medium">'+(isYouth()?'유소년·대학':'프로')+' · '+state.position+' · '+state.role+' · '+state.phase+'</div></div><button type="button" data-action="tab" data-val="settings" class="px-3 py-1.5 rounded-full border bg-white text-xs font-bold text-slate-600 flex items-center gap-1">'+ICONS.cloud+'<span>'+(state.user?'동기화됨':'로그인')+'</span></button></div>';
 
       if (state.timerSec > 0) html += '<div class="surface p-3 mb-3 flex items-center justify-between border-blue-300 bg-blue-50"><span class="text-xs font-bold text-blue-800">휴식 타이머 · '+state.timerSec+'초 남음</span><button type="button" data-action="stopTimer" class="px-3 py-1 rounded-lg bg-blue-600 text-xs font-bold text-white">중지</button></div>';
 
