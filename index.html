@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#090d16" />
+  <meta name="theme-color" content="#f4f6f9" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="컨디션코치" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" href="/icon-512.png" />
@@ -17,57 +17,61 @@
   <style>
     * { box-sizing: border-box; }
     body {
-      background: #090d16;
-      color: #f1f5f9;
+      background: #f4f6f9;
+      color: #111827;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
       -webkit-tap-highlight-color: transparent;
       overscroll-behavior-y: none;
     }
-    .surface { background: #111827; border: 1px solid #1f2937; border-radius: 16px; }
+    .surface {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 18px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
     .chip { transition: all 0.14s ease; }
-    .chip-active { background: #2563eb; border-color: #3b82f6; color: #fff; }
-    .chip-inactive { background: #0f172a; border-color: #263144; color: #94a3b8; }
-    .chip-pain-1 { background: rgba(234,179,8,0.16); border-color: #eab308; color: #fde047; }
-    .chip-pain-2 { background: rgba(249,115,22,0.20); border-color: #f97316; color: #fdba74; }
-    .chip-pain-3 { background: rgba(239,68,68,0.24); border-color: #ef4444; color: #fca5a5; }
-    .chip-doms-1 { background: rgba(250,204,21,0.14); border-color: #facc15; color: #fef08a; }
-    .chip-doms-2 { background: rgba(245,158,11,0.20); border-color: #f59e0b; color: #fcd34d; }
-    .chip-doms-3 { background: rgba(234,88,12,0.26); border-color: #ea580c; color: #fdba74; }
-    .chip-treat-active { background: rgba(59,130,246,0.18); border-color: #3b82f6; color: #bfdbfe; }
-    .chip-rest-active { background: rgba(56,189,248,0.18); border-color: #38bdf8; color: #bae6fd; }
-    input[type="time"]::-webkit-calendar-picker-indicator,
-    input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1); }
-    .ai-md h3 { font-size: 13px; font-weight: 700; color: #93c5fd; margin-top: 12px; margin-bottom: 5px; }
+    .chip-active { background: #2563eb; border-color: #2563eb; color: #ffffff; box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22); }
+    .chip-inactive { background: #f8fafc; border-color: #e2e8f0; color: #475569; }
+    .chip-pain-1 { background: #fef9c3; border-color: #eab308; color: #854d0e; }
+    .chip-pain-2 { background: #ffedd5; border-color: #f97316; color: #9a3412; }
+    .chip-pain-3 { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
+    .chip-doms-1 { background: #fef9c3; border-color: #eab308; color: #854d0e; }
+    .chip-doms-2 { background: #ffedd5; border-color: #f59e0b; color: #9a3412; }
+    .chip-doms-3 { background: #fee2e2; border-color: #ea580c; color: #9a3412; }
+    .chip-treat-active { background: #dbeafe; border-color: #3b82f6; color: #1e40af; }
+    .chip-rest-active { background: #e0f2fe; border-color: #0ea5e9; color: #0369a1; }
+    .ai-md h3 { font-size: 13px; font-weight: 800; color: #1d4ed8; margin-top: 12px; margin-bottom: 5px; }
     .ai-md h3:first-child { margin-top: 0; }
-    .ai-md strong { color: #f8fafc; font-weight: 700; }
-    .ai-md p { margin-bottom: 6px; line-height: 1.6; }
+    .ai-md strong { color: #0f172a; font-weight: 700; }
+    .ai-md p { margin-bottom: 6px; line-height: 1.6; color: #334155; }
     .ai-md p:last-child { margin-bottom: 0; }
-    .ai-md .md-li { display: flex; gap: 6px; margin-bottom: 4px; line-height: 1.55; }
-    .ai-md .md-dot { color: #60a5fa; flex-shrink: 0; }
+    .ai-md .md-li { display: flex; gap: 6px; margin-bottom: 5px; line-height: 1.55; color: #1e293b; }
+    .ai-md .md-dot { color: #2563eb; flex-shrink: 0; font-weight: 700; }
     .sheet-backdrop {
-      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72);
-      backdrop-filter: blur(4px); z-index: 50;
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(3px); z-index: 50;
       display: flex; align-items: flex-end; justify-content: center;
     }
     .sheet-panel {
       width: 100%; max-width: 512px; max-height: 82vh; overflow-y: auto;
-      background: #111827; border-top: 1px solid #263144;
-      border-radius: 22px 22px 0 0; padding: 16px 16px 28px;
+      background: #ffffff; border-top: 1px solid #e5e7eb;
+      border-radius: 24px 24px 0 0; padding: 16px 18px 28px;
+      box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.12);
       animation: slideUp 0.18s ease-out;
     }
     @keyframes slideUp {
-      from { transform: translateY(28px); opacity: 0.6; }
+      from { transform: translateY(28px); opacity: 0.7; }
       to { transform: translateY(0); opacity: 1; }
     }
     .bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
-      background: rgba(9, 13, 22, 0.94); backdrop-filter: blur(12px);
-      border-top: 1px solid #1f2937;
+      background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(12px);
+      border-top: 1px solid #e5e7eb;
     }
   </style>
 </head>
 <body class="pb-24">
-  <div id="app" class="max-w-lg mx-auto px-4 pt-3.5"></div>
+  <div id="app" class="max-w-lg mx-auto px-4 pt-4"></div>
 
   <script>
     var STORAGE_KEY = 'condition_coach_db_v1';
@@ -81,10 +85,10 @@
     } catch (e) {}
 
     var ICONS = {
-      check: '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>',
-      history: '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 0 0 6 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0 1 18 16.5h-2.25m-7.5 0h7.5m-7.5 0-1 3m8.5-3 1 3m0 0 .5 1.5m-.5-1.5h-9.5m0 0-.5 1.5"/></svg>',
-      coach: '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09Z"/></svg>',
-      settings: '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>',
+      check: '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>',
+      history: '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 0 0 6 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0 1 18 16.5h-2.25m-7.5 0h7.5m-7.5 0-1 3m8.5-3 1 3m0 0 .5 1.5m-.5-1.5h-9.5m0 0-.5 1.5"/></svg>',
+      coach: '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09Z"/></svg>',
+      settings: '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>',
       cloud: '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 0 0 4.5 4.5H18a3.75 3.75 0 0 0 1.332-7.257 3 3 0 0 0-3.758-3.848 5.25 5.25 0 0 0-10.233 2.33A4.502 4.502 0 0 0 2.25 15Z"/></svg>',
       close: '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>'
     };
@@ -170,12 +174,12 @@
       if (!text) return '';
       return '<div class="ai-md">' + String(text).split(/\r?\n/).map(function(raw) {
         var line = raw.trim(); if (!line) return '<div class="h-1.5"></div>';
-        var safe = escapeHtml(line).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<span class="px-1 py-0.5 rounded bg-slate-800 text-blue-300 text-[11px]">$1</span>');
+        var safe = escapeHtml(line).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[11px] font-medium">$1</span>');
         if (/^#{1,4}\s+/.test(line)) return '<h3>' + safe.replace(/^#{1,4}\s+/, '') + '</h3>';
         if (/^[-*•]\s+/.test(line)) return '<div class="md-li"><span class="md-dot">•</span><span>' + safe.replace(/^[-*•]\s+/, '') + '</span></div>';
         if (/^\d+\.\s+/.test(line)) {
           var m = safe.match(/^(\d+\.)\s+(.*)$/);
-          return m ? '<div class="md-li"><span class="md-dot font-bold">' + m[1] + '</span><span>' + m[2] + '</span></div>' : '<p>' + safe + '</p>';
+          return m ? '<div class="md-li"><span class="md-dot">' + m[1] + '</span><span>' + m[2] + '</span></div>' : '<p>' + safe + '</p>';
         }
         return '<p>' + safe + '</p>';
       }).join('') + '</div>';
@@ -231,7 +235,7 @@
 
     function defaultDB() {
       return {
-        schemaVersion: 19, records: [],
+        schemaVersion: 20, records: [],
         customMorningSupps: [], customPostSupps: [], customNightSupps: [],
         lastMorningReply: '', lastPostReply: '', lastNightReply: '',
         weeklyProgramReply: '', weeklyProgramDate: '',
@@ -417,11 +421,11 @@
     function calcReadiness() { return calcReadinessDetail().finalScore; }
 
     function getReadinessInfo(score) {
-      if (score === null) return { label: '4개 항목 선택 필요', color: 'text-slate-400', bar: 'bg-slate-700' };
-      if (score >= 80) return { label: '최상', color: 'text-emerald-400', bar: 'bg-emerald-500' };
-      if (score >= 65) return { label: '양호', color: 'text-blue-400', bar: 'bg-blue-500' };
-      if (score >= 50) return { label: '주의', color: 'text-amber-400', bar: 'bg-amber-500' };
-      return { label: '회복 우선', color: 'text-rose-400', bar: 'bg-rose-500' };
+      if (score === null) return { label: '4개 항목 선택 필요', color: 'text-slate-500', bar: 'bg-slate-200' };
+      if (score >= 80) return { label: '최상', color: 'text-emerald-600', bar: 'bg-emerald-500' };
+      if (score >= 65) return { label: '양호', color: 'text-blue-600', bar: 'bg-blue-500' };
+      if (score >= 50) return { label: '주의', color: 'text-amber-600', bar: 'bg-amber-500' };
+      return { label: '회복 우선', color: 'text-rose-600', bar: 'bg-rose-500' };
     }
 
     function getRecoveryInsights() {
@@ -662,12 +666,12 @@
     }
 
     function renderCompactRateRow(label, field, value) {
-      return '<div class="mb-2 last:mb-0"><div class="flex justify-between text-[11px] mb-1"><span class="font-medium text-slate-300">' + label + '</span><span class="' + (value !== null ? 'text-blue-400 font-semibold' : 'text-slate-500') + '">' + (value !== null ? (value + '/5') : '선택') + '</span></div><div class="grid grid-cols-5 gap-1">'
-        + [1,2,3,4,5].map(function(n) { return '<button type="button" data-action="rate" data-field="' + field + '" data-val="' + n + '" class="py-1.5 rounded-lg text-xs font-bold border chip ' + (value === n ? 'chip-active' : 'chip-inactive') + '">' + n + '</button>'; }).join('') + '</div></div>';
+      return '<div class="mb-2.5 last:mb-0"><div class="flex justify-between text-xs mb-1.5"><span class="font-semibold text-slate-700">' + label + '</span><span class="' + (value !== null ? 'text-blue-600 font-bold' : 'text-slate-400') + '">' + (value !== null ? (value + ' / 5') : '선택') + '</span></div><div class="grid grid-cols-5 gap-1.5">'
+        + [1,2,3,4,5].map(function(n) { return '<button type="button" data-action="rate" data-field="' + field + '" data-val="' + n + '" class="py-2 rounded-xl text-xs font-bold border chip ' + (value === n ? 'chip-active' : 'chip-inactive') + '">' + n + '</button>'; }).join('') + '</div></div>';
     }
 
     function renderQuickChipRow(label, count, sheetName, active) {
-      return '<button type="button" data-action="openSheet" data-val="' + sheetName + '" class="py-2 px-2.5 rounded-xl border text-[11px] font-medium flex items-center justify-between ' + (active ? 'border-blue-500/40 bg-blue-500/10 text-blue-200' : 'border-slate-800 bg-slate-900 text-slate-400') + '"><span>' + label + '</span><span class="font-bold">' + (count > 0 ? count : '+') + '</span></button>';
+      return '<button type="button" data-action="openSheet" data-val="' + sheetName + '" class="py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-between transition ' + (active ? 'border-blue-300 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-600') + '"><span>' + label + '</span><span class="font-bold ' + (active ? 'text-blue-700' : 'text-slate-400') + '">' + (count > 0 ? count : '+') + '</span></button>';
     }
 
     function renderBottomSheet() {
@@ -676,38 +680,38 @@
       if (state.activeSheet === 'pain') {
         title = '통증 부위 (부위 + 강도)';
         body = Object.keys(PAIN_SITES).map(function(grp) {
-          return '<div class="text-[11px] font-semibold text-slate-400 mt-3 mb-1.5">' + grp + '</div><div class="flex flex-wrap gap-1.5">'
+          return '<div class="text-xs font-bold text-slate-500 mt-3 mb-1.5">' + grp + '</div><div class="flex flex-wrap gap-1.5">'
             + PAIN_SITES[grp].map(function(it) {
                 var lv = state.painLevels[it] || 0;
                 var cls = lv === 1 ? 'chip-pain-1' : (lv === 2 ? 'chip-pain-2' : (lv === 3 ? 'chip-pain-3' : 'chip-inactive'));
-                return '<button type="button" data-action="cyclePain" data-val="' + it + '" class="px-3 py-1.5 rounded-full text-xs border chip ' + cls + '">' + it + (lv > 0 ? ' ' + lv + '단계' : '') + '</button>';
+                return '<button type="button" data-action="cyclePain" data-val="' + it + '" class="px-3 py-1.5 rounded-full text-xs font-medium border chip ' + cls + '">' + it + (lv > 0 ? ' ' + lv + '단계' : '') + '</button>';
               }).join('') + '</div>';
         }).join('');
       } else if (state.activeSheet === 'doms') {
         title = '근육통 부위 (DOMS)';
         body = Object.keys(DOMS_SITES).map(function(grp) {
-          return '<div class="text-[11px] font-semibold text-slate-400 mt-3 mb-1.5">' + grp + '</div><div class="flex flex-wrap gap-1.5">'
+          return '<div class="text-xs font-bold text-slate-500 mt-3 mb-1.5">' + grp + '</div><div class="flex flex-wrap gap-1.5">'
             + DOMS_SITES[grp].map(function(it) {
                 var lv = state.domsLevels[it] || 0;
                 var cls = lv === 1 ? 'chip-doms-1' : (lv === 2 ? 'chip-doms-2' : (lv === 3 ? 'chip-doms-3' : 'chip-inactive'));
-                return '<button type="button" data-action="cycleDoms" data-val="' + it + '" class="px-3 py-1.5 rounded-full text-xs border chip ' + cls + '">' + it + (lv > 0 ? ' ' + lv + '단계' : '') + '</button>';
+                return '<button type="button" data-action="cycleDoms" data-val="' + it + '" class="px-3 py-1.5 rounded-full text-xs font-medium border chip ' + cls + '">' + it + (lv > 0 ? ' ' + lv + '단계' : '') + '</button>';
               }).join('') + '</div>';
         }).join('');
       } else if (state.activeSheet === 'treat') {
         title = '치료 · 처치';
         body = '<div class="flex flex-wrap gap-2 mt-1">' + TREATMENT_TAGS.map(function(tr) {
-          return '<button type="button" data-action="toggleTreat" data-val="' + tr + '" class="px-3 py-2 rounded-full text-xs border chip ' + (state.treatments.indexOf(tr) >= 0 ? 'chip-treat-active' : 'chip-inactive') + '">' + tr + '</button>';
+          return '<button type="button" data-action="toggleTreat" data-val="' + tr + '" class="px-3 py-2 rounded-full text-xs font-medium border chip ' + (state.treatments.indexOf(tr) >= 0 ? 'chip-treat-active' : 'chip-inactive') + '">' + tr + '</button>';
         }).join('') + '</div>';
       } else if (state.activeSheet === 'supps') {
         var activeSupps = getActiveSupps(), checkedSupps = getCheckedSupps(), customList = getCustomSuppsList();
         title = getCheckTypeLabel(state.checkType) + ' 보충제 · 루틴';
         body = '<div class="flex flex-wrap gap-1.5 mb-3">' + activeSupps.map(function(item) {
           var isCustom = customList.indexOf(item) >= 0, checked = checkedSupps.indexOf(item) >= 0;
-          return '<span class="inline-flex items-center rounded-full border text-xs ' + (checked ? 'chip-active' : 'chip-inactive') + '"><button type="button" data-action="toggleSupp" data-val="' + item + '" class="px-3 py-1.5">' + item + '</button>' + (isCustom ? '<button type="button" data-action="removeCustomSupp" data-val="' + item + '" class="pr-2.5">×</button>' : '') + '</span>';
-        }).join('') + '</div><div class="flex gap-1.5"><input id="customSuppInput" type="text" placeholder="직접 추가" value="' + escapeHtml(state.customInput) + '" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" /><button type="button" data-action="addCustomSupp" class="px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-600 text-xs text-white">추가</button></div>';
+          return '<span class="inline-flex items-center rounded-full border text-xs font-medium ' + (checked ? 'chip-active' : 'chip-inactive') + '"><button type="button" data-action="toggleSupp" data-val="' + item + '" class="px-3 py-1.5">' + item + '</button>' + (isCustom ? '<button type="button" data-action="removeCustomSupp" data-val="' + item + '" class="pr-2.5">×</button>' : '') + '</span>';
+        }).join('') + '</div><div class="flex gap-1.5"><input id="customSuppInput" type="text" placeholder="직접 추가" value="' + escapeHtml(state.customInput) + '" class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900" /><button type="button" data-action="addCustomSupp" class="px-3.5 py-2 rounded-xl bg-slate-900 text-xs font-semibold text-white">추가</button></div>';
       } else if (state.activeSheet === 'wearable') {
         title = '웨어러블 (선택)';
-        body = '<div class="grid grid-cols-3 gap-2"><div><div class="text-[10px] text-slate-400 mb-1">회복도(%)</div><input id="whoopRecovery" type="number" value="' + state.whoopRecovery + '" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" /></div><div><div class="text-[10px] text-slate-400 mb-1">HRV</div><input id="whoopHrv" type="number" value="' + state.whoopHrv + '" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" /></div><div><div class="text-[10px] text-slate-400 mb-1">수면(h)</div><input id="sleepHours" type="number" step="0.1" value="' + state.sleepHours + '" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" /></div></div>';
+        body = '<div class="grid grid-cols-3 gap-2"><div><div class="text-[11px] text-slate-500 mb-1">회복도(%)</div><input id="whoopRecovery" type="number" value="' + state.whoopRecovery + '" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs text-slate-900" /></div><div><div class="text-[11px] text-slate-500 mb-1">HRV</div><input id="whoopHrv" type="number" value="' + state.whoopHrv + '" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs text-slate-900" /></div><div><div class="text-[11px] text-slate-500 mb-1">수면(h)</div><input id="sleepHours" type="number" step="0.1" value="' + state.sleepHours + '" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs text-slate-900" /></div></div>';
       } else if (state.activeSheet === 'recordDetail') {
         var rec = db.records.find(function(x) { return String(x.id) === String(state.selectedRecordId); });
         if (!rec) return '';
@@ -735,31 +739,31 @@
         rows.push(['치료/처치', toArr(rec.treatments).length ? toArr(rec.treatments).join(', ') : '없음']);
         rows.push(['보충제/루틴', toArr(rec.supps).length ? toArr(rec.supps).join(', ') : '없음']);
         if (rec.memo) rows.push(['메모', rec.memo]);
-        body = '<div class="space-y-2 mb-3">' + rows.map(function(pair) {
-          return '<div class="flex justify-between gap-3 py-1.5 border-b border-slate-800/80 text-xs"><span class="text-slate-400 shrink-0">' + pair[0] + '</span><span class="text-slate-100 text-right">' + escapeHtml(pair[1]) + '</span></div>';
+        body = '<div class="space-y-1.5 mb-3">' + rows.map(function(pair) {
+          return '<div class="flex justify-between gap-3 py-2 border-b border-slate-100 text-xs"><span class="text-slate-500 font-medium shrink-0">' + pair[0] + '</span><span class="text-slate-900 font-semibold text-right">' + escapeHtml(pair[1]) + '</span></div>';
         }).join('') + '</div>';
         if (rec.aiReply && rec.aiReply.trim()) {
-          body += '<div class="mt-3 p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200"><div class="text-[10px] font-bold text-blue-400 mb-1.5">저장된 AI 코칭</div>' + formatMarkdown(rec.aiReply) + '</div>';
+          body += '<div class="mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"><div class="text-[11px] font-bold text-blue-600 mb-1.5">저장된 AI 코칭</div>' + formatMarkdown(rec.aiReply) + '</div>';
         }
       }
-      return '<div class="sheet-backdrop" data-action="closeSheetBackdrop"><div class="sheet-panel"><div class="w-10 h-1 bg-slate-700 rounded-full mx-auto mb-3"></div><div class="flex items-center justify-between mb-3"><span class="text-sm font-bold text-white">' + title + '</span><button type="button" data-action="closeSheet" class="p-1 text-slate-400">' + ICONS.close + '</button></div>' + body + '<button type="button" data-action="closeSheet" class="w-full mt-4 py-2.5 rounded-xl bg-blue-600 text-xs font-bold text-white">닫기</button></div></div>';
+      return '<div class="sheet-backdrop" data-action="closeSheetBackdrop"><div class="sheet-panel"><div class="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-3"></div><div class="flex items-center justify-between mb-3"><span class="text-sm font-bold text-slate-900">' + title + '</span><button type="button" data-action="closeSheet" class="p-1 text-slate-400">' + ICONS.close + '</button></div>' + body + '<button type="button" data-action="closeSheet" class="w-full mt-4 py-3 rounded-xl bg-blue-600 text-xs font-bold text-white">닫기</button></div></div>';
     }
 
     function renderBottomNav() {
       var tabs = [{ id: 'check', label: '체크', icon: ICONS.check }, { id: 'history', label: '기록', icon: ICONS.history }, { id: 'coach', label: '코치', icon: ICONS.coach }, { id: 'settings', label: '설정', icon: ICONS.settings }];
       return '<nav class="bottom-nav"><div class="max-w-lg mx-auto grid grid-cols-4">' + tabs.map(function(t) {
-        return '<button type="button" data-action="tab" data-val="' + t.id + '" class="py-2.5 flex flex-col items-center gap-0.5 ' + (state.tab === t.id ? 'text-blue-400' : 'text-slate-500') + '">' + t.icon + '<span class="text-[10px] font-semibold">' + t.label + '</span></button>';
+        return '<button type="button" data-action="tab" data-val="' + t.id + '" class="py-2.5 flex flex-col items-center gap-0.5 ' + (state.tab === t.id ? 'text-blue-600' : 'text-slate-400') + '">' + t.icon + '<span class="text-[10px] font-bold">' + t.label + '</span></button>';
       }).join('') + '</div></nav>';
     }
 
     function renderWeeklyCard() {
       var ws = getWeeklyStats();
-      return '<div class="surface p-4 mb-3"><div id="weeklyReportCapture" style="background:#0b1220; border-radius:12px; padding:14px; border:1px solid #1e293b;">'
-        + '<div class="flex justify-between mb-2"><span class="text-xs font-bold text-white">주간 리포트 · ' + state.position + '</span><span class="text-[10px] text-blue-400">' + playerLevelLabel(state.playerLevel) + '</span></div>'
-        + '<div class="grid grid-cols-3 gap-2 mb-2 text-center"><div class="bg-slate-950/70 rounded-xl p-2"><div class="text-[10px] text-slate-400">평균 준비도</div><div class="text-base font-bold text-white">' + (ws.avgReadiness !== null ? ws.avgReadiness : '-') + '</div></div><div class="bg-slate-950/70 rounded-xl p-2"><div class="text-[10px] text-slate-400">누적 sRPE</div><div class="text-base font-bold text-white">' + (ws.acuteLoad || '-') + '</div></div><div class="bg-slate-950/70 rounded-xl p-2"><div class="text-[10px] text-slate-400">기록/휴식</div><div class="text-base font-bold text-white">' + ws.count7 + '(' + ws.restDays7 + ')</div></div></div>'
-        + '<div class="text-[11px] text-slate-400">주요 부위: <span class="text-slate-200">' + (ws.topBody.length ? ws.topBody.join(', ') : '없음') + '</span></div></div>'
-        + '<label class="flex items-center gap-2 mt-2.5 text-[11px] text-slate-300"><input id="includeMemoCheck" type="checkbox"' + (state.includeMemoInReport ? ' checked' : '') + ' class="accent-blue-500" />공유 텍스트에 개인 메모 포함</label>'
-        + '<div class="grid grid-cols-2 gap-2 mt-2"><button type="button" data-action="saveReportImage" class="py-2 rounded-lg bg-blue-600 text-[11px] font-semibold text-white">이미지 저장</button><button type="button" data-action="copyReport" class="py-2 rounded-lg bg-slate-800 border border-slate-700 text-[11px] text-slate-200">텍스트 복사</button></div></div>';
+      return '<div class="surface p-4 mb-3"><div id="weeklyReportCapture" style="background:#f8fafc; border-radius:12px; padding:14px; border:1px solid #e2e8f0;">'
+        + '<div class="flex justify-between mb-2.5"><span class="text-xs font-bold text-slate-900">주간 리포트 · ' + state.position + '</span><span class="text-[10px] font-bold text-blue-600">' + playerLevelLabel(state.playerLevel) + '</span></div>'
+        + '<div class="grid grid-cols-3 gap-2 mb-2.5 text-center"><div class="bg-white rounded-xl p-2 border border-slate-200"><div class="text-[10px] text-slate-500">평균 준비도</div><div class="text-base font-bold text-slate-900">' + (ws.avgReadiness !== null ? ws.avgReadiness : '-') + '</div></div><div class="bg-white rounded-xl p-2 border border-slate-200"><div class="text-[10px] text-slate-500">누적 sRPE</div><div class="text-base font-bold text-slate-900">' + (ws.acuteLoad || '-') + '</div></div><div class="bg-white rounded-xl p-2 border border-slate-200"><div class="text-[10px] text-slate-500">기록/휴식</div><div class="text-base font-bold text-slate-900">' + ws.count7 + '(' + ws.restDays7 + ')</div></div></div>'
+        + '<div class="text-[11px] text-slate-600">주요 부위: <span class="text-slate-900 font-semibold">' + (ws.topBody.length ? ws.topBody.join(', ') : '없음') + '</span></div></div>'
+        + '<label class="flex items-center gap-2 mt-2.5 text-[11px] text-slate-600"><input id="includeMemoCheck" type="checkbox"' + (state.includeMemoInReport ? ' checked' : '') + ' class="accent-blue-600" />공유 텍스트에 개인 메모 포함</label>'
+        + '<div class="grid grid-cols-2 gap-2 mt-2"><button type="button" data-action="saveReportImage" class="py-2 rounded-lg bg-blue-600 text-[11px] font-bold text-white">이미지 저장</button><button type="button" data-action="copyReport" class="py-2 rounded-lg bg-slate-100 border border-slate-300 text-[11px] font-semibold text-slate-700">텍스트 복사</button></div></div>';
     }
 
     function render() {
@@ -769,34 +773,34 @@
       var checkedSupps = getCheckedSupps(), activeSupps = getActiveSupps(), hasTodayRec = Boolean(findTodayRecord(state.checkType));
       var subs = getAllSubstitutions(), phases = state.seasonMode === 'inseason' ? getSeasonPhases() : (state.seasonMode === 'camp' ? CAMP_PHASES : OFFSEASON_PHASES);
 
-      var html = '<div class="flex items-center justify-between mb-3">'
-        + '<div><h1 class="text-base font-bold text-white">컨디션 코치</h1><button type="button" data-action="tab" data-val="settings" class="text-[11px] text-slate-400">' + state.position + ' · ' + seasonModeLabel(state.seasonMode) + (streak > 0 ? ' · <span class="text-blue-400 font-semibold">' + streak + '일 연속</span>' : '') + '</button></div>'
-        + '<button type="button" data-action="tab" data-val="settings" class="px-2.5 py-1 rounded-full border text-[11px] flex items-center gap-1 ' + (state.user ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-slate-700 bg-slate-900 text-slate-400') + '">' + ICONS.cloud + '<span>' + (state.user ? '동기화' : '로그인') + '</span></button></div>';
+      var html = '<div class="flex items-center justify-between mb-3.5">'
+        + '<div><h1 class="text-lg font-extrabold text-slate-900 tracking-tight">컨디션 코치</h1><button type="button" data-action="tab" data-val="settings" class="text-xs text-slate-500 font-medium">' + state.position + ' · ' + seasonModeLabel(state.seasonMode) + (streak > 0 ? ' · <span class="text-blue-600 font-bold">' + streak + '일 연속</span>' : '') + '</button></div>'
+        + '<button type="button" data-action="tab" data-val="settings" class="px-3 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1 ' + (state.user ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-300 bg-white text-slate-600') + '">' + ICONS.cloud + '<span>' + (state.user ? '동기화됨' : '로그인') + '</span></button></div>';
 
       if (state.tab === 'check') {
-        html += '<div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800 mb-3">'
-          + ['morning', 'post', 'night'].map(function(ct) { return '<button type="button" data-action="checkType" data-val="' + ct + '" class="py-1.5 rounded-lg text-xs font-semibold ' + (state.checkType === ct ? 'bg-slate-800 text-white' : 'text-slate-400') + '">' + getCheckTypeLabel(ct) + '</button>'; }).join('') + '</div>';
+        html += '<div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-200/70 mb-3">'
+          + ['morning', 'post', 'night'].map(function(ct) { return '<button type="button" data-action="checkType" data-val="' + ct + '" class="py-2 rounded-xl text-xs font-bold transition ' + (state.checkType === ct ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600') + '">' + getCheckTypeLabel(ct) + '</button>'; }).join('') + '</div>';
 
         if (state.checkType === 'morning') {
           var recIns = getRecoveryInsights();
-          html += '<div class="surface p-3.5 mb-2.5">'
-            + '<div class="flex items-center justify-between mb-2"><div class="flex items-baseline gap-2"><span class="text-3xl font-bold ' + info.color + '">' + (score !== null ? score : '--') + '</span><span class="text-xs font-semibold ' + info.color + '">' + info.label + '</span></div>'
-            + '<button type="button" data-action="toggleScoreDetail" class="text-[10px] text-slate-400 underline underline-offset-2">' + (score !== null ? ('기본 ' + detail.baseScore + (detail.painPenalty > 0 ? ' · 통증-' + detail.painPenalty : '') + (detail.domsPenalty > 0 ? ' · 근육-' + detail.domsPenalty : '')) : '점수 근거 보기') + '</button></div>'
-            + '<div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full ' + info.bar + '" style="width:' + (score !== null ? score : 0) + '%"></div></div>'
-            + (state.scoreDetailOpen && score !== null ? '<div class="mt-2.5 p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-slate-300 grid grid-cols-2 gap-1"><div>수면(30%): ' + state.sleep + '/5</div><div>피로(25%): ' + state.fatigue + '/5</div><div>근육통(25%): ' + state.energy + '/5</div><div>스트레스(20%): ' + state.stress + '/5</div></div>' : '')
-            + '<div class="flex flex-wrap gap-1.5 mt-2.5 pt-2.5 border-t border-slate-800/80">'
+          html += '<div class="surface p-4 mb-3">'
+            + '<div class="flex items-center justify-between mb-2"><div class="flex items-baseline gap-2"><span class="text-4xl font-extrabold tracking-tight ' + info.color + '">' + (score !== null ? score : '--') + '</span><span class="text-xs font-bold ' + info.color + '">' + info.label + '</span></div>'
+            + '<button type="button" data-action="toggleScoreDetail" class="text-[11px] font-medium text-slate-500 underline underline-offset-2">' + (score !== null ? ('기본 ' + detail.baseScore + (detail.painPenalty > 0 ? ' · 통증-' + detail.painPenalty : '') + (detail.domsPenalty > 0 ? ' · 근육-' + detail.domsPenalty : '')) : '점수 근거 보기') + '</button></div>'
+            + '<div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full rounded-full ' + info.bar + '" style="width:' + (score !== null ? score : 0) + '%"></div></div>'
+            + (state.scoreDetailOpen && score !== null ? '<div class="mt-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 grid grid-cols-2 gap-1.5 font-medium"><div>수면(30%): ' + state.sleep + '/5</div><div>피로(25%): ' + state.fatigue + '/5</div><div>근육통(25%): ' + state.energy + '/5</div><div>스트레스(20%): ' + state.stress + '/5</div></div>' : '')
+            + '<div class="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-slate-100">'
             + recIns.badges.map(function(b) {
-                var cls = b.status === 'pain' ? 'bg-rose-500/15 border-rose-500/40 text-rose-300' : (b.status === 'recover' ? 'bg-amber-500/15 border-amber-500/40 text-amber-300' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300');
-                return '<span class="px-2 py-0.5 rounded-full border text-[10px] font-medium ' + cls + '">' + b.label + ' · ' + b.text + '</span>';
+                var cls = b.status === 'pain' ? 'bg-rose-50 border-rose-200 text-rose-700' : (b.status === 'recover' ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-emerald-50 border-emerald-200 text-emerald-700');
+                return '<span class="px-2.5 py-1 rounded-full border text-[11px] font-semibold ' + cls + '">' + b.label + ' · ' + b.text + '</span>';
               }).join('') + '</div></div>';
 
           if (subs.length) {
-            html += '<div class="surface p-3 mb-2.5 border-rose-500/40 bg-rose-950/25">' + subs.map(function(s) {
-              return '<div class="text-[11px] text-rose-200 leading-snug mb-1 last:mb-0"><strong>제외:</strong> ' + s.exclude + ' / <strong>대체:</strong> ' + s.alt + ' <span class="text-rose-400">(' + s.site + ' ' + s.kind + ' ' + s.level + '단계)</span></div>';
+            html += '<div class="surface p-3.5 mb-3 border-rose-200 bg-rose-50">' + subs.map(function(s) {
+              return '<div class="text-xs text-rose-800 leading-snug mb-1 last:mb-0"><strong>제외:</strong> ' + s.exclude + ' / <strong>대체:</strong> ' + s.alt + ' <span class="text-rose-600 font-semibold">(' + s.site + ' ' + s.kind + ' ' + s.level + '단계)</span></div>';
             }).join('') + '</div>';
           }
 
-          html += '<div class="surface p-3.5 mb-2.5">'
+          html += '<div class="surface p-4 mb-3">'
             + renderCompactRateRow('수면의 질 · 5=푹 잠', 'sleep', state.sleep)
             + renderCompactRateRow('전신 피로도 · 5=가벼움', 'fatigue', state.fatigue)
             + renderCompactRateRow('근육통(전체) · 5=괜찮음', 'energy', state.energy)
@@ -804,98 +808,98 @@
             + '</div>';
         } else if (state.checkType === 'post') {
           var sRPE = state.isRestDay ? 0 : ((state.rpe && state.duration) ? state.rpe * state.duration : null);
-          html += '<div class="surface p-3.5 mb-2.5">'
-            + '<div class="flex justify-between mb-2.5"><span class="text-xs font-bold text-white">운동 완료 체크</span><span class="text-xs font-semibold text-blue-400">sRPE ' + (sRPE !== null ? sRPE : '--') + '</span></div>'
-            + '<button type="button" data-action="toggleRestDay" class="w-full py-2 px-3 rounded-xl border text-xs font-semibold flex justify-between mb-2.5 ' + (state.isRestDay ? 'chip-rest-active' : 'chip-inactive') + '"><span>오늘은 휴식일(오프)</span><span>' + (state.isRestDay ? 'ON' : 'OFF') + '</span></button>';
+          html += '<div class="surface p-4 mb-3">'
+            + '<div class="flex justify-between mb-3"><span class="text-sm font-bold text-slate-900">운동 완료 체크</span><span class="text-xs font-bold text-blue-600">sRPE ' + (sRPE !== null ? sRPE : '--') + '</span></div>'
+            + '<button type="button" data-action="toggleRestDay" class="w-full py-2.5 px-3 rounded-xl border text-xs font-bold flex justify-between mb-3 ' + (state.isRestDay ? 'chip-rest-active' : 'chip-inactive') + '"><span>오늘은 휴식일(오프)</span><span>' + (state.isRestDay ? 'ON' : 'OFF') + '</span></button>';
           if (!state.isRestDay) {
-            html += '<div class="text-[11px] text-slate-300 mb-1.5">오늘 어땠어? (다음 기준 중량 자동 조정)</div>'
+            html += '<div class="text-xs font-semibold text-slate-700 mb-1.5">오늘 어땠어? (다음 기준 중량 자동 조정)</div>'
               + '<div class="grid grid-cols-3 gap-1.5 mb-3">' + ['쉬웠음', '적당했음', '힘들었음'].map(function(f) {
                   var sub = f === '쉬웠음' ? '+2.5kg' : (f === '적당했음' ? '유지' : '-2.5kg');
-                  return '<button type="button" data-action="setFeel" data-val="' + f + '" class="py-2 rounded-xl border text-xs font-bold ' + (state.feel === f ? 'chip-active' : 'chip-inactive') + '">' + f + '<div class="text-[10px] font-normal opacity-80">' + sub + '</div></button>';
+                  return '<button type="button" data-action="setFeel" data-val="' + f + '" class="py-2.5 rounded-xl border text-xs font-bold ' + (state.feel === f ? 'chip-active' : 'chip-inactive') + '">' + f + '<div class="text-[10px] font-medium opacity-80">' + sub + '</div></button>';
                 }).join('') + '</div>'
-              + '<div class="flex flex-wrap gap-1.5 mb-2.5">' + WORKOUT_PARTS.map(function(wp) {
-                  return '<button type="button" data-action="toggleWorkoutPart" data-val="' + wp + '" class="px-2.5 py-1 rounded-full text-[11px] border ' + (state.workoutParts.indexOf(wp) >= 0 ? 'chip-active' : 'chip-inactive') + '">' + wp + '</button>';
+              + '<div class="flex flex-wrap gap-1.5 mb-3">' + WORKOUT_PARTS.map(function(wp) {
+                  return '<button type="button" data-action="toggleWorkoutPart" data-val="' + wp + '" class="px-2.5 py-1.5 rounded-full text-[11px] font-medium border ' + (state.workoutParts.indexOf(wp) >= 0 ? 'chip-active' : 'chip-inactive') + '">' + wp + '</button>';
                 }).join('') + '</div>'
-              + '<div class="text-[11px] text-slate-400 mb-1">RPE (1~10 · ' + (state.rpe !== null ? state.rpe + ' 선택됨' : '미선택') + ')</div>'
-              + '<div class="grid grid-cols-5 gap-1 mb-2.5">' + [1,2,3,4,5,6,7,8,9,10].map(function(n) {
-                  return '<button type="button" data-action="setRpe" data-val="' + n + '" class="py-1.5 rounded-lg text-[11px] font-bold border ' + (state.rpe === n ? 'chip-active' : 'chip-inactive') + '">' + n + '</button>';
+              + '<div class="text-xs font-medium text-slate-600 mb-1.5">RPE (1~10 · ' + (state.rpe !== null ? state.rpe + ' 선택됨' : '미선택') + ')</div>'
+              + '<div class="grid grid-cols-5 gap-1.5 mb-3">' + [1,2,3,4,5,6,7,8,9,10].map(function(n) {
+                  return '<button type="button" data-action="setRpe" data-val="' + n + '" class="py-2 rounded-lg text-xs font-bold border ' + (state.rpe === n ? 'chip-active' : 'chip-inactive') + '">' + n + '</button>';
                 }).join('') + '</div>'
-              + '<div class="flex justify-between items-center"><span class="text-xs text-slate-300">시간 (분)</span><input id="durationInput" type="number" placeholder="예: 75" value="' + (state.duration !== null ? state.duration : '') + '" class="w-24 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white text-right" /></div>';
+              + '<div class="flex justify-between items-center"><span class="text-xs font-semibold text-slate-700">운동 시간 (분)</span><input id="durationInput" type="number" placeholder="예: 75" value="' + (state.duration !== null ? state.duration : '') + '" class="w-24 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-900 text-right" /></div>';
           }
           html += '</div>';
         } else {
-          html += '<div class="surface p-3.5 mb-2.5">' + renderCompactRateRow('남은 피로도 (5=개운함)', 'fatigue', state.fatigue) + renderCompactRateRow('스트레스 (5=편안함)', 'stress', state.stress) + '</div>';
+          html += '<div class="surface p-4 mb-3">' + renderCompactRateRow('남은 피로도 (5=개운함)', 'fatigue', state.fatigue) + renderCompactRateRow('스트레스 (5=편안함)', 'stress', state.stress) + '</div>';
         }
 
-        html += '<div class="grid grid-cols-2 gap-1.5 mb-2.5">'
+        html += '<div class="grid grid-cols-2 gap-2 mb-3">'
           + renderQuickChipRow('통증 부위', painCount, 'pain', painCount > 0)
           + renderQuickChipRow('근육통 부위', domsCount, 'doms', domsCount > 0)
           + renderQuickChipRow('치료', state.treatments.length, 'treat', state.treatments.length > 0)
           + renderQuickChipRow('보충제 ' + checkedSupps.length + '/' + activeSupps.length, 0, 'supps', checkedSupps.length > 0)
           + '</div>'
-          + '<div class="grid grid-cols-2 gap-2 mb-2"><button type="button" data-action="save" class="py-3 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white">' + (hasTodayRec ? '업데이트' : '빠르게 저장') + '</button><button type="button" data-action="saveAndAskAI" class="py-3 rounded-xl bg-blue-600 text-xs font-bold text-white">저장 + AI 루틴</button></div>'
-          + '<div class="flex gap-2"><input id="memoInput" type="text" placeholder="한 줄 메모 (선택)" value="' + escapeHtml(state.memo) + '" class="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white" /><button type="button" data-action="openSheet" data-val="wearable" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-[11px] text-slate-400">WHOOP</button></div>';
+          + '<div class="grid grid-cols-2 gap-2 mb-2.5"><button type="button" data-action="save" class="py-3.5 rounded-2xl bg-slate-900 text-xs font-bold text-white shadow-sm">' + (hasTodayRec ? '업데이트' : '빠르게 저장') + '</button><button type="button" data-action="saveAndAskAI" class="py-3.5 rounded-2xl bg-blue-600 text-xs font-bold text-white shadow-sm">저장 + AI 루틴</button></div>'
+          + '<div class="flex gap-2"><input id="memoInput" type="text" placeholder="한 줄 메모 (선택)" value="' + escapeHtml(state.memo) + '" class="flex-1 bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900" /><button type="button" data-action="openSheet" data-val="wearable" class="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-600">WHOOP</button></div>';
       } else if (state.tab === 'history') {
-        html += renderWeeklyCard() + '<div class="space-y-2">' + (db.records.slice().reverse().map(function(r) {
+        html += renderWeeklyCard() + '<div class="space-y-2.5">' + (db.records.slice().reverse().map(function(r) {
           var badge = r.isRestDay ? restTypeLabel(r.restType) : (r.checkType === 'post' ? (r.feel || ('sRPE ' + (r.sRPE || '-'))) : ((r.score !== null ? r.score + '점' : '-')));
-          return '<div class="surface p-3.5 cursor-pointer" data-action="openRecordDetail" data-val="' + r.id + '"><div class="flex justify-between mb-1"><span class="text-xs font-bold text-white">' + r.date + ' · ' + getCheckTypeLabel(r.checkType) + '</span><span class="text-xs font-semibold text-blue-400">' + badge + '</span></div>'
-            + '<div class="text-[11px] text-slate-400">' + r.position + ' · ' + r.phase + (toArr(r.workoutParts).length ? ' · ' + toArr(r.workoutParts).join(', ') : '') + '</div>'
-            + (r.memo ? '<div class="text-[11px] text-slate-300 mt-1">"' + escapeHtml(r.memo) + '"</div>' : '')
-            + '<div class="mt-2 pt-2 border-t border-slate-800/80 flex justify-between items-center"><span class="text-[10px] text-blue-400/90">눌러서 상세 보기</span><button type="button" data-action="deleteRecord" data-val="' + r.id + '" class="text-[10px] text-slate-500 px-1.5 py-0.5">삭제</button></div></div>';
-        }).join('') || '<div class="text-center text-xs text-slate-500 py-8">기록이 없습니다.</div>') + '</div>';
+          return '<div class="surface p-4 cursor-pointer" data-action="openRecordDetail" data-val="' + r.id + '"><div class="flex justify-between mb-1"><span class="text-xs font-bold text-slate-900">' + r.date + ' · ' + getCheckTypeLabel(r.checkType) + '</span><span class="text-xs font-bold text-blue-600">' + badge + '</span></div>'
+            + '<div class="text-xs text-slate-500">' + r.position + ' · ' + r.phase + (toArr(r.workoutParts).length ? ' · ' + toArr(r.workoutParts).join(', ') : '') + '</div>'
+            + (r.memo ? '<div class="text-xs text-slate-700 mt-1.5 bg-slate-50 px-2.5 py-1.5 rounded-lg">"' + escapeHtml(r.memo) + '"</div>' : '')
+            + '<div class="mt-2.5 pt-2 border-t border-slate-100 flex justify-between items-center"><span class="text-[11px] font-semibold text-blue-600">눌러서 상세 보기</span><button type="button" data-action="deleteRecord" data-val="' + r.id + '" class="text-[11px] text-slate-400 px-1.5 py-0.5">삭제</button></div></div>';
+        }).join('') || '<div class="text-center text-xs text-slate-400 py-10">저장된 기록이 없습니다.</div>') + '</div>';
       } else if (state.tab === 'coach') {
-        html += '<div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800 mb-3">'
-          + '<button type="button" data-action="coachMode" data-val="daily" class="py-1.5 rounded-lg text-xs font-semibold ' + (state.coachMode === 'daily' ? 'bg-slate-800 text-white' : 'text-slate-400') + '">오늘 코칭</button>'
-          + '<button type="button" data-action="coachMode" data-val="weekly" class="py-1.5 rounded-lg text-xs font-semibold ' + (state.coachMode === 'weekly' ? 'bg-slate-800 text-white' : 'text-slate-400') + '">7일 프로그램</button>'
-          + '<button type="button" data-action="coachMode" data-val="videos" class="py-1.5 rounded-lg text-xs font-semibold ' + (state.coachMode === 'videos' ? 'bg-slate-800 text-white' : 'text-slate-400') + '">추천 영상</button></div>';
+        html += '<div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-200/70 mb-3">'
+          + '<button type="button" data-action="coachMode" data-val="daily" class="py-2 rounded-xl text-xs font-bold ' + (state.coachMode === 'daily' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600') + '">오늘 코칭</button>'
+          + '<button type="button" data-action="coachMode" data-val="weekly" class="py-2 rounded-xl text-xs font-bold ' + (state.coachMode === 'weekly' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600') + '">7일 프로그램</button>'
+          + '<button type="button" data-action="coachMode" data-val="videos" class="py-2 rounded-xl text-xs font-bold ' + (state.coachMode === 'videos' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600') + '">추천 영상</button></div>';
 
         if (state.coachMode === 'daily') {
-          html += '<div class="surface p-4 mb-3"><button type="button" data-action="askAI" ' + (state.aiLoading ? 'disabled' : '') + ' class="w-full py-2.5 rounded-xl bg-blue-600 text-xs font-bold text-white">' + (state.aiLoading ? '분석 중...' : 'AI 코치 분석받기') + '</button>'
-            + (state.aiError ? '<div class="mt-2.5 p-2.5 rounded-xl bg-rose-950/50 border border-rose-500/40 text-xs text-rose-200 flex justify-between items-center"><span>응답을 받지 못했습니다.</span><button type="button" data-action="askAI" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold">다시 시도</button></div>' : '') + '</div>'
-            + (state.aiReply ? '<div class="surface p-4 text-xs text-slate-200">' + formatMarkdown(state.aiReply) + '</div>' : '');
+          html += '<div class="surface p-4 mb-3"><button type="button" data-action="askAI" ' + (state.aiLoading ? 'disabled' : '') + ' class="w-full py-3 rounded-xl bg-blue-600 text-xs font-bold text-white shadow-sm">' + (state.aiLoading ? '분석 중...' : 'AI 코치 분석받기') + '</button>'
+            + (state.aiError ? '<div class="mt-2.5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex justify-between items-center"><span>응답을 받지 못했습니다.</span><button type="button" data-action="askAI" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold">다시 시도</button></div>' : '') + '</div>'
+            + (state.aiReply ? '<div class="surface p-4 text-xs">' + formatMarkdown(state.aiReply) + '</div>' : '');
         } else if (state.coachMode === 'weekly') {
-          html += '<div class="surface p-4 mb-3"><div class="text-[11px] text-slate-400 mb-2">기준 중량: ' + getWeightsRefText() + '</div>'
-            + '<button type="button" data-action="generateWeeklyProgram" ' + (state.weeklyLoading ? 'disabled' : '') + ' class="w-full py-2.5 rounded-xl bg-blue-600 text-xs font-bold text-white">' + (state.weeklyLoading ? '생성 중...' : '7일 보강 프로그램 짜기') + '</button></div>'
-            + (db.weeklyProgramReply ? '<div class="surface p-4 text-xs text-slate-200">' + formatMarkdown(db.weeklyProgramReply) + '</div>' : '');
+          html += '<div class="surface p-4 mb-3"><div class="text-xs font-medium text-slate-500 mb-2.5">기준 중량: <span class="text-slate-900 font-semibold">' + getWeightsRefText() + '</span></div>'
+            + '<button type="button" data-action="generateWeeklyProgram" ' + (state.weeklyLoading ? 'disabled' : '') + ' class="w-full py-3 rounded-xl bg-blue-600 text-xs font-bold text-white shadow-sm">' + (state.weeklyLoading ? '생성 중...' : '7일 보강 프로그램 짜기') + '</button></div>'
+            + (db.weeklyProgramReply ? '<div class="surface p-4 text-xs">' + formatMarkdown(db.weeklyProgramReply) + '</div>' : '');
         } else {
           var vids = getRecommendedVideos();
           html += '<div class="surface p-4 mb-3">'
-            + '<div class="text-xs font-bold text-white mb-1">오늘 종목 영상 바로가기</div>'
-            + '<p class="text-[11px] text-slate-400 mb-2.5">오늘 코칭이나 7일 프로그램에 나온 종목의 자세 영상을 바로 찾아봅니다.</p>'
+            + '<div class="text-sm font-bold text-slate-900 mb-1">오늘 종목 영상 바로가기</div>'
+            + '<p class="text-xs text-slate-500 mb-3">오늘 코칭이나 7일 프로그램에 나온 종목의 자세 영상을 바로 찾아봅니다.</p>'
             + '<div class="flex gap-1.5 mb-2">'
-            + '<input id="videoPrefInput" type="text" placeholder="선호 유튜버/키워드 추가 (선택)" value="' + escapeHtml(state.videoPrefInput) + '" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />'
-            + '<button type="button" data-action="addVideoPref" class="px-3 py-2 rounded-xl bg-blue-600 text-xs font-bold text-white">추가</button></div>'
+            + '<input id="videoPrefInput" type="text" placeholder="선호 유튜버/키워드 추가 (선택)" value="' + escapeHtml(state.videoPrefInput) + '" class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900" />'
+            + '<button type="button" data-action="addVideoPref" class="px-3.5 py-2 rounded-xl bg-blue-600 text-xs font-bold text-white">추가</button></div>'
             + (db.videoPrefs.length ? ('<div class="flex flex-wrap gap-1.5">' + db.videoPrefs.map(function(p) {
-                return '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-[11px] text-slate-200">' + escapeHtml(p) + '<button type="button" data-action="removeVideoPref" data-val="' + escapeHtml(p) + '" class="text-slate-400">×</button></span>';
+                return '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700">' + escapeHtml(p) + '<button type="button" data-action="removeVideoPref" data-val="' + escapeHtml(p) + '" class="text-slate-400">×</button></span>';
               }).join('') + '</div>') : '')
             + '</div>'
             + (vids.length
               ? ('<div class="space-y-2">' + vids.map(function(v) {
                   var cnt = db.videoClicks[v.id] || 0;
-                  return '<button type="button" data-action="openVideo" data-id="' + escapeHtml(v.id) + '" data-query="' + escapeHtml(v.query) + '" class="w-full surface p-3.5 flex items-center justify-between text-left">'
-                    + '<div><div class="text-[10px] font-semibold text-blue-400 mb-0.5">' + escapeHtml(v.tag) + (cnt > 0 ? (' · ' + cnt + '회 시청') : '') + '</div>'
-                    + '<div class="text-xs font-bold text-white">' + escapeHtml(v.title) + '</div>'
-                    + '<div class="text-[10px] text-slate-500 mt-0.5">유튜브 검색: ' + escapeHtml(v.query) + '</div></div>'
-                    + '<span class="px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-500/30 text-[11px] font-bold text-red-300 shrink-0">영상 보기</span></button>';
+                  return '<button type="button" data-action="openVideo" data-id="' + escapeHtml(v.id) + '" data-query="' + escapeHtml(v.query) + '" class="w-full surface p-4 flex items-center justify-between text-left">'
+                    + '<div><div class="text-[11px] font-bold text-blue-600 mb-0.5">' + escapeHtml(v.tag) + (cnt > 0 ? (' · ' + cnt + '회 시청') : '') + '</div>'
+                    + '<div class="text-sm font-bold text-slate-900">' + escapeHtml(v.title) + '</div>'
+                    + '<div class="text-[11px] text-slate-500 mt-0.5">유튜브 검색: ' + escapeHtml(v.query) + '</div></div>'
+                    + '<span class="px-3 py-1.5 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-600 shrink-0">영상 보기</span></button>';
                 }).join('') + '</div>')
-              : '<div class="text-center text-xs text-slate-500 py-8">먼저 오늘 코칭이나 7일 프로그램을 생성해 주세요.</div>');
+              : '<div class="text-center text-xs text-slate-400 py-10">먼저 오늘 코칭이나 7일 프로그램을 생성해 주세요.</div>');
         }
       } else {
-        html += '<div class="surface p-4 mb-3"><div class="text-xs font-bold text-white mb-2">선수 구분 · 시즌</div>'
-          + '<div class="grid grid-cols-2 gap-1.5 mb-2"><button type="button" data-action="playerLevel" data-val="pro" class="py-2 rounded-lg text-xs border ' + (state.playerLevel === 'pro' ? 'chip-active' : 'chip-inactive') + '">프로·세미프로</button><button type="button" data-action="playerLevel" data-val="youth" class="py-2 rounded-lg text-xs border ' + (state.playerLevel === 'youth' ? 'chip-active' : 'chip-inactive') + '">유소년·대학</button></div>'
-          + '<div class="grid grid-cols-3 gap-1.5 mb-2"><button type="button" data-action="seasonMode" data-val="offseason" class="py-2 rounded-lg text-xs border ' + (state.seasonMode === 'offseason' ? 'chip-active' : 'chip-inactive') + '">비시즌</button><button type="button" data-action="seasonMode" data-val="camp" class="py-2 rounded-lg text-xs border ' + (state.seasonMode === 'camp' ? 'chip-active' : 'chip-inactive') + '">전지훈련</button><button type="button" data-action="seasonMode" data-val="inseason" class="py-2 rounded-lg text-xs border ' + (state.seasonMode === 'inseason' ? 'chip-active' : 'chip-inactive') + '">시즌 중</button></div>'
-          + '<div class="flex flex-wrap gap-1.5 mb-2">' + phases.map(function(p) { return '<button type="button" data-action="phase" data-val="' + p + '" class="px-2.5 py-1 rounded-lg text-[11px] border ' + (state.phase === p ? 'chip-active' : 'chip-inactive') + '">' + p + '</button>'; }).join('') + '</div>'
-          + (state.seasonMode === 'inseason' ? '<div class="flex justify-between items-center pt-2 border-t border-slate-800"><span class="text-xs text-slate-300">다음 경기 날짜</span><input id="nextMatchDateInput" type="date" value="' + state.nextMatchDate + '" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white" /></div>' : '') + '</div>';
+        html += '<div class="surface p-4 mb-3"><div class="text-sm font-bold text-slate-900 mb-2.5">선수 구분 · 시즌</div>'
+          + '<div class="grid grid-cols-2 gap-1.5 mb-2"><button type="button" data-action="playerLevel" data-val="pro" class="py-2 rounded-xl text-xs font-bold border ' + (state.playerLevel === 'pro' ? 'chip-active' : 'chip-inactive') + '">프로·세미프로</button><button type="button" data-action="playerLevel" data-val="youth" class="py-2 rounded-xl text-xs font-bold border ' + (state.playerLevel === 'youth' ? 'chip-active' : 'chip-inactive') + '">유소년·대학</button></div>'
+          + '<div class="grid grid-cols-3 gap-1.5 mb-2"><button type="button" data-action="seasonMode" data-val="offseason" class="py-2 rounded-xl text-xs font-bold border ' + (state.seasonMode === 'offseason' ? 'chip-active' : 'chip-inactive') + '">비시즌</button><button type="button" data-action="seasonMode" data-val="camp" class="py-2 rounded-xl text-xs font-bold border ' + (state.seasonMode === 'camp' ? 'chip-active' : 'chip-inactive') + '">전지훈련</button><button type="button" data-action="seasonMode" data-val="inseason" class="py-2 rounded-xl text-xs font-bold border ' + (state.seasonMode === 'inseason' ? 'chip-active' : 'chip-inactive') + '">시즌 중</button></div>'
+          + '<div class="flex flex-wrap gap-1.5 mb-2">' + phases.map(function(p) { return '<button type="button" data-action="phase" data-val="' + p + '" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border ' + (state.phase === p ? 'chip-active' : 'chip-inactive') + '">' + p + '</button>'; }).join('') + '</div>'
+          + (state.seasonMode === 'inseason' ? '<div class="flex justify-between items-center pt-2.5 mt-2 border-t border-slate-100"><span class="text-xs font-semibold text-slate-700">다음 경기 날짜</span><input id="nextMatchDateInput" type="date" value="' + state.nextMatchDate + '" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900" /></div>' : '') + '</div>';
 
-        html += '<div class="surface p-4 mb-3"><div class="text-xs font-bold text-white mb-2">포지션 · 3대 기준 중량 (kg)</div>'
-          + '<div class="grid grid-cols-4 gap-1.5 mb-2">' + Object.keys(ROLES).map(function(pos) { return '<button type="button" data-action="position" data-val="' + pos + '" class="py-1.5 rounded-lg text-xs font-bold border ' + (state.position === pos ? 'chip-active' : 'chip-inactive') + '">' + pos + '</button>'; }).join('') + '</div>'
-          + '<div class="grid grid-cols-3 gap-2"><div><div class="text-[10px] text-slate-400 mb-1">스쿼트</div><input id="squatKgInput" type="number" placeholder="kg" value="' + escapeHtml(state.squatKg) + '" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white" /></div><div><div class="text-[10px] text-slate-400 mb-1">데드리프트</div><input id="deadliftKgInput" type="number" placeholder="kg" value="' + escapeHtml(state.deadliftKg) + '" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white" /></div><div><div class="text-[10px] text-slate-400 mb-1">벤치프레스</div><input id="benchKgInput" type="number" placeholder="kg" value="' + escapeHtml(state.benchKg) + '" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white" /></div></div></div>';
+        html += '<div class="surface p-4 mb-3"><div class="text-sm font-bold text-slate-900 mb-2.5">포지션 · 3대 기준 중량 (kg)</div>'
+          + '<div class="grid grid-cols-4 gap-1.5 mb-3">' + Object.keys(ROLES).map(function(pos) { return '<button type="button" data-action="position" data-val="' + pos + '" class="py-2 rounded-xl text-xs font-bold border ' + (state.position === pos ? 'chip-active' : 'chip-inactive') + '">' + pos + '</button>'; }).join('') + '</div>'
+          + '<div class="grid grid-cols-3 gap-2"><div><div class="text-[11px] font-medium text-slate-500 mb-1">스쿼트</div><input id="squatKgInput" type="number" placeholder="kg" value="' + escapeHtml(state.squatKg) + '" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900" /></div><div><div class="text-[11px] font-medium text-slate-500 mb-1">데드리프트</div><input id="deadliftKgInput" type="number" placeholder="kg" value="' + escapeHtml(state.deadliftKg) + '" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900" /></div><div><div class="text-[11px] font-medium text-slate-500 mb-1">벤치프레스</div><input id="benchKgInput" type="number" placeholder="kg" value="' + escapeHtml(state.benchKg) + '" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900" /></div></div></div>';
 
-        html += '<div class="surface p-4">' + (state.user ? '<div class="text-xs text-emerald-300 mb-2">클라우드 연결됨: ' + escapeHtml(state.user.email) + '</div><button type="button" data-action="signOut" class="w-full py-2 rounded-lg bg-slate-800 text-xs text-slate-300">로그아웃</button>' : '<input id="authEmail" type="email" placeholder="이메일" value="' + escapeHtml(state.authEmail) + '" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mb-2" /><input id="authPassword" type="password" placeholder="비밀번호" value="' + escapeHtml(state.authPassword) + '" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mb-2" /><div class="grid grid-cols-2 gap-2"><button type="button" data-action="signIn" class="py-2 rounded-lg bg-blue-600 text-xs font-bold text-white">로그인</button><button type="button" data-action="signUp" class="py-2 rounded-lg bg-slate-800 text-xs text-slate-200">회원가입</button></div>') + '</div>';
+        html += '<div class="surface p-4">' + (state.user ? '<div class="text-xs font-semibold text-emerald-700 mb-2.5">클라우드 연결됨: ' + escapeHtml(state.user.email) + '</div><button type="button" data-action="signOut" class="w-full py-2.5 rounded-xl bg-slate-100 border border-slate-300 text-xs font-bold text-slate-700">로그아웃</button>' : '<input id="authEmail" type="email" placeholder="이메일" value="' + escapeHtml(state.authEmail) + '" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 mb-2" /><input id="authPassword" type="password" placeholder="비밀번호" value="' + escapeHtml(state.authPassword) + '" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 mb-2.5" /><div class="grid grid-cols-2 gap-2"><button type="button" data-action="signIn" class="py-2.5 rounded-xl bg-blue-600 text-xs font-bold text-white">로그인</button><button type="button" data-action="signUp" class="py-2.5 rounded-xl bg-slate-100 border border-slate-300 text-xs font-bold text-slate-700">회원가입</button></div>') + '</div>';
       }
 
       html += renderBottomSheet() + renderBottomNav();
-      if (state.toast) html += '<div class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900 border border-slate-700 text-xs text-white shadow-xl">' + state.toast + '</div>';
+      if (state.toast) html += '<div class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 text-xs font-semibold text-white shadow-lg">' + state.toast + '</div>';
       app.innerHTML = html;
 
       var bind = function(id, fn) { var el = document.getElementById(id); if (el) el.oninput = fn; };
@@ -966,7 +970,7 @@
       else if (a === 'generateWeeklyProgram') { runGenerateWeeklyProgram(); }
       else if (a === 'deleteRecord') { e.stopPropagation(); if (!confirm('삭제할까요?')) return; db.records = db.records.filter(function(r) { return String(r.id) !== String(v); }); saveDB(); await deleteRecordFromCloud(v); showToast('삭제됨'); }
       else if (a === 'copyReport') { if (navigator.clipboard) navigator.clipboard.writeText(buildCoachReport()).then(function() { showToast('리포트 복사 완료'); }); }
-      else if (a === 'saveReportImage') { var card = document.getElementById('weeklyReportCapture'); if (card && typeof html2canvas === 'function') html2canvas(card, { backgroundColor: '#090d16', scale: 2 }).then(function(c) { var link = document.createElement('a'); link.download = 'weekly-report.png'; link.href = c.toDataURL('image/png'); link.click(); }); }
+      else if (a === 'saveReportImage') { var card = document.getElementById('weeklyReportCapture'); if (card && typeof html2canvas === 'function') html2canvas(card, { backgroundColor: '#ffffff', scale: 2 }).then(function(c) { var link = document.createElement('a'); link.download = 'weekly-report.png'; link.href = c.toDataURL('image/png'); link.click(); }); }
       else if (a === 'signIn') { if (sb) { var si = await sb.auth.signInWithPassword({ email: state.authEmail.trim(), password: state.authPassword }); showToast(si.error ? '로그인 실패' : '로그인 완료'); render(); } }
       else if (a === 'signUp') { if (sb) { var su = await sb.auth.signUp({ email: state.authEmail.trim(), password: state.authPassword }); showToast(su.error ? '회원가입 실패' : '이메일 확인 후 로그인'); render(); } }
       else if (a === 'signOut') { if (sb) await sb.auth.signOut(); state.user = null; render(); }
