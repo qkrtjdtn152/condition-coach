@@ -16,6 +16,14 @@ export default async function handler(req, res) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          systemInstruction: {
+            parts: [{
+              text: "너는 10년 차 프로축구 전담 S&C(피지컬) 코치다. 주어진 제외/대체 규칙과 데이터 현황을 절대 어기지 말고, 긴 줄글 대신 간결한 카드 형식(`### 소제목`, `- **종목명** | 세트×횟수 | 권장 kg(%1RM) | RPE`)으로만 답해라."
+            }]
+          },
+          generationConfig: {
+            temperature: 0.3
+          },
           contents: [{ parts: [{ text: prompt }] }]
         })
       }
