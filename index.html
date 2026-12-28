@@ -115,6 +115,13 @@
       { sites: ['어깨(회전근개)', '팔꿈치', '손목', '손가락'], exclude: '오버헤드 프레스 · 딥스', alt: '밴드 외회전 · 하체/코어 중심' }
     ];
 
+    var DOMS_SUB_RULES = [
+      { sites: ['햄스트링'], exclude: '노르딕 햄스트링 컬 · 고중량 RDL · 최대 스프린트', alt: '가벼운 브릿지 · 폼롤러/정적 스트레칭' },
+      { sites: ['대퇴사두근'], exclude: '고중량 백 스쿼트 · 런지', alt: '고정식 사이클 · 상체/코어 중심' },
+      { sites: ['종아리'], exclude: '박스 점프 · 플라이오메트릭', alt: '가벼운 모빌리티 · 종아리 이완' },
+      { sites: ['허리(척추기립근)'], exclude: '바벨 데드리프트 · 굿모닝', alt: '버드독 · 맥길 빅3 · 호흡 이완' }
+    ];
+
     var SUPPS_MORNING = {
       COMMON: ['기상 후 물 500ml', '전해질 음료', '멀티비타민', '오메가3', '유산균', '비타민C'],
       GK: ['루테인/지아잔틴', 'MSM(관절/인대)', '콜라겐'],
@@ -154,8 +161,6 @@
       toArr(arr).forEach(function(it) { if (!map[it]) map[it] = 1; });
       return map;
     }
-    function painLabel(lv) { return lv === 3 ? '3단계(심각)' : (lv === 2 ? '2단계(불편)' : '1단계(주의)'); }
-    function domsLabel(lv) { return lv === 3 ? '3단계(심함)' : (lv === 2 ? '2단계(묵직함)' : '1단계(살짝 뻐근)'); }
     function formatPainMapText(map) { var k = Object.keys(map || {}); return k.length ? k.map(function(x){ return x + ' ' + map[x] + '단계'; }).join(', ') : '없음'; }
     function formatDomsMapText(map) { var k = Object.keys(map || {}); return k.length ? k.map(function(x){ return x + ' ' + map[x] + '단계'; }).join(', ') : '없음'; }
     function restTypeLabel(type) { return type === 'active' ? '액티브 리커버리' : '완전 휴식'; }
@@ -176,7 +181,7 @@
       }).join('') + '</div>';
     }
 
-    function getPainSubstitutions() {
+    function getAllSubstitutions() {
       var hits = [];
       PAIN_SUB_RULES.forEach(function(rule) {
         var matchedSite = null, maxLv = 0;
@@ -184,7 +189,15 @@
           var lv = state.painLevels[s] || 0;
           if (lv >= 2 && lv > maxLv) { matchedSite = s; maxLv = lv; }
         });
-        if (matchedSite) hits.push({ site: matchedSite, level: maxLv, exclude: rule.exclude, alt: rule.alt });
+        if (matchedSite) hits.push({ kind: '통증', site: matchedSite, level: maxLv, exclude: rule.exclude, alt: rule.alt });
+      });
+      DOMS_SUB_RULES.forEach(function(rule) {
+        var matchedSite = null, maxLv = 0;
+        rule.sites.forEach(function(s) {
+          var lv = state.domsLevels[s] || 0;
+          if (lv >= 2 && lv > maxLv) { matchedSite = s; maxLv = lv; }
+        });
+        if (matchedSite) hits.push({ kind: '근육통', site: matchedSite, level: maxLv, exclude: rule.exclude, alt: rule.alt });
       });
       return hits;
     }
@@ -218,7 +231,7 @@
 
     function defaultDB() {
       return {
-        schemaVersion: 15, records: [],
+        schemaVersion: 16, records: [],
         customMorningSupps: [], customPostSupps: [], customNightSupps: [],
         lastMorningReply: '', lastPostReply: '', lastNightReply: '',
         weeklyProgramReply: '', weeklyProgramDate: '',
@@ -420,9 +433,18 @@
         '어깨·팔': ['어깨(회전근개)', '팔꿈치', '손목', '손가락'],
         '코어': ['허리(요추)', '골반/천장관절']
       };
+      var domsCheckMap = {
+        '하체': ['햄스트링', '대퇴사두근', '종아리', '내전근', '둔근(엉덩이)'],
+        '상체': ['등/광배근', '가슴', '허리(척추기립근)'],
+        '어깨·팔': ['어깨(삼각근)', '전완근/팔'],
+        '코어': ['허리(척추기립근)', '복부/코어']
+      };
       var badges = targetMap.map(function(t) {
         if ((painCheckMap[t.key] || []).some(function(s) { return (state.painLevels[s] || 0) >= 2; })) {
           return { label: t.key, status: 'pain', text: '주의(통증)' };
+        }
+        if ((domsCheckMap[t.key] || []).some(function(s) { return (state.domsLevels[s] || 0) >= 2; })) {
+          return { label: t.key, status: 'recover', text: '조절(근육통)' };
         }
         var lastHit = null;
         for (var i = posts.length - 1; i >= 0; i--) { if (toArr(posts[i].workoutParts).some(function(wp) { return t.match.indexOf(wp) >= 0; })) { lastHit = posts[i]; break; } }
@@ -490,27 +512,27 @@
     }
 
     function buildWeeklyProgramPrompt() {
-      var subs = getPainSubstitutions();
-      var subText = subs.length ? subs.map(function(s) { return s.site + ' ' + s.level + '단계 → 제외:' + s.exclude + ' / 대체:' + s.alt; }).join('\n') : '없음';
+      var subs = getAllSubstitutions();
+      var subText = subs.length ? subs.map(function(s) { return s.site + ' ' + s.kind + ' ' + s.level + '단계 → 절대 제외:' + s.exclude + ' / 대체:' + s.alt; }).join('\n') : '없음';
       var scheduleRule = (state.seasonMode === 'inseason' && state.nextMatchDate)
         ? ('다음 경기 날짜가 **' + state.nextMatchDate + '**이므로, 실제 요일·날짜 기준 **MD-5 ~ MD+1 포함 7일 계획**으로 작성해 줘.')
         : (state.seasonMode === 'inseason' ? '시즌 중 **7일(MD-5~MD+1 포함)** 경기일 주기화로 작성해 줘.' : '비시즌 **월~일 7일(월·화 고강도 / 수 디로딩 / 목·금 고강도 / 토·일 회복·선택)**로 작성해 줘.');
       return '너는 축구 ' + state.position + '(' + state.role + '/' + state.style + ') 전담 피지컬 코치야.\n'
         + '- 구분: ' + playerLevelLabel(state.playerLevel) + '\n'
         + '- 기준 중량(1RM 또는 작업 중량): ' + getWeightsRefText() + '\n'
-        + '- 고정 통증 대체 규칙:\n' + subText + '\n'
+        + '- 고정 제외/대체 규칙(반드시 준수):\n' + subText + '\n'
         + '- 구성: ' + scheduleRule + '\n'
         + '- 프로 강도 유지(바벨·파워·플라이오, RPE 7~8), 유소년은 안전 상한 적용.\n'
         + '- 긴 줄글 대신 `### 요일(또는 MD-X) - 타겟` 아래 `- **종목명** | 세트×횟수 | 권장 kg(%1RM) | RPE` 카드 형식으로 간결하게 적어줘.';
     }
 
     function buildPrompt() {
-      var detail = calcReadinessDetail(), subs = getPainSubstitutions();
-      var subRule = subs.length ? subs.map(function(s) { return '제외:' + s.exclude + ' / 대체:' + s.alt + ' (이유:' + s.site + ' ' + s.level + '단계)'; }).join('; ') : '없음';
+      var detail = calcReadinessDetail(), subs = getAllSubstitutions();
+      var subRule = subs.length ? subs.map(function(s) { return '절대 제외:' + s.exclude + ' / 대체:' + s.alt + ' (이유:' + s.site + ' ' + s.kind + ' ' + s.level + '단계)'; }).join('; ') : '없음';
       var modeLabel = seasonModeLabel(state.seasonMode) + ' (' + state.phase + ')';
       return '너는 축구 ' + state.position + '(' + state.role + '/' + state.style + ') 전담 피지컬 코치야. (' + playerLevelLabel(state.playerLevel) + ')\n'
         + '[데이터 현황]\n' + getRecentSummaryText() + '\n'
-        + '[고정 통증 대체 규칙] ' + subRule + '\n'
+        + '[고정 제외/대체 규칙 — 절대 어기지 말 것] ' + subRule + '\n'
         + '[기준 중량] ' + getWeightsRefText() + '\n'
         + '[오늘 상태] ' + getCheckTypeLabel(state.checkType) + ' / ' + modeLabel
         + (state.checkType === 'morning' ? (' / 준비도 ' + (detail.finalScore !== null ? detail.finalScore : '미입력') + '점 / 수면 ' + (state.sleep || '-') + ' / 피로 ' + (state.fatigue || '-')) : '')
@@ -677,7 +699,7 @@
       var detail = calcReadinessDetail(), score = detail.finalScore, info = getReadinessInfo(score);
       var streak = calcStreak(), painCount = Object.keys(state.painLevels).length, domsCount = Object.keys(state.domsLevels).length;
       var checkedSupps = getCheckedSupps(), activeSupps = getActiveSupps(), hasTodayRec = Boolean(findTodayRecord(state.checkType));
-      var subs = getPainSubstitutions(), phases = state.seasonMode === 'inseason' ? getSeasonPhases() : (state.seasonMode === 'camp' ? CAMP_PHASES : OFFSEASON_PHASES);
+      var subs = getAllSubstitutions(), phases = state.seasonMode === 'inseason' ? getSeasonPhases() : (state.seasonMode === 'camp' ? CAMP_PHASES : OFFSEASON_PHASES);
 
       var html = '<div class="flex items-center justify-between mb-3">'
         + '<div><h1 class="text-base font-bold text-white">컨디션 코치</h1><button type="button" data-action="tab" data-val="settings" class="text-[11px] text-slate-400">' + state.position + ' · ' + seasonModeLabel(state.seasonMode) + (streak > 0 ? ' · <span class="text-blue-400 font-semibold">' + streak + '일 연속</span>' : '') + '</button></div>'
@@ -702,7 +724,7 @@
 
           if (subs.length) {
             html += '<div class="surface p-3 mb-2.5 border-rose-500/40 bg-rose-950/25">' + subs.map(function(s) {
-              return '<div class="text-[11px] text-rose-200 leading-snug mb-1 last:mb-0"><strong>제외:</strong> ' + s.exclude + ' / <strong>대체:</strong> ' + s.alt + ' <span class="text-rose-400">(이유: ' + s.site + ' ' + s.level + '단계)</span></div>';
+              return '<div class="text-[11px] text-rose-200 leading-snug mb-1 last:mb-0"><strong>제외:</strong> ' + s.exclude + ' / <strong>대체:</strong> ' + s.alt + ' <span class="text-rose-400">(' + s.site + ' ' + s.kind + ' ' + s.level + '단계)</span></div>';
             }).join('') + '</div>';
           }
 
