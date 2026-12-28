@@ -540,15 +540,27 @@
       if (!sb || !state.user) return;
       try {
         var res = await sb.from('condition_records').select('payload').eq('user_id', state.user.id);
+        var all = db.records.slice();
         if (res.data && res.data.length) {
-          var map = {};
-          db.records.forEach(function(r){ if (r && r.id) map[String(r.id)] = r; });
-          res.data.forEach(function(row){ if (row.payload && row.payload.id) map[String(row.payload.id)] = row.payload; });
-          db.records = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){ return Number(a.id) - Number(b.id); });
-          saveDB();
-          hydrateToday(state.checkType);
-          render();
+          res.data.forEach(function(row){ if (row.payload && row.payload.date) all.push(row.payload); });
         }
+        var map = {};
+        all.forEach(function(r){
+          if (!r || !r.date) return;
+          var key = r.date + '_' + (r.checkType || 'morning');
+          var prev = map[key];
+          if (!prev) { map[key] = r; return; }
+          var rHasData = (r.score !== null && r.score !== undefined) || Boolean(r.feel) || Boolean(r.isRestDay);
+          var prevHasData = (prev.score !== null && prev.score !== undefined) || Boolean(prev.feel) || Boolean(prev.isRestDay);
+          if (rHasData && !prevHasData) map[key] = r;
+          else if (rHasData === prevHasData && Number(r.id || 0) >= Number(prev.id || 0)) map[key] = r;
+        });
+        db.records = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){
+          return String(a.date).localeCompare(String(b.date)) || Number(a.id) - Number(b.id);
+        });
+        saveDB();
+        hydrateToday(state.checkType);
+        render();
       } catch (e) {}
     }
 
@@ -769,4 +781,3 @@
   <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');</script>
 </body>
 </html>
-
