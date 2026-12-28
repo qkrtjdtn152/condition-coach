@@ -67,3 +67,4 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: '코칭 생성 중 오류가 발생했습니다.', detail: String(err) });
   }
 }
+
