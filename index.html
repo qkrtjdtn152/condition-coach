@@ -189,48 +189,26 @@
     }
 
     html.dark-theme {
-      --bg: #0b1120;
-      --surface: #131c2e;
-      --surface-sub: #1a253a;
-      --surface-muted: #1e293b;
-      --border: rgba(255, 255, 255, 0.09);
-      --border-strong: rgba(255, 255, 255, 0.16);
-      --text-main: #f1f5f9;
-      --text-sub: #cbd5e1;
-      --text-muted: #94a3b8;
-      --accent: #60a5fa;
-      --accent-soft: rgba(96, 165, 250, 0.18);
-      --mint: #5eead4;
-      --mint-soft: rgba(94, 234, 212, 0.16);
-      --mint-border: rgba(94, 234, 212, 0.34);
+      --bg: #0b1120; --surface: #131c2e; --surface-sub: #1a253a; --surface-muted: #1e293b;
+      --border: rgba(255, 255, 255, 0.09); --border-strong: rgba(255, 255, 255, 0.16);
+      --text-main: #f1f5f9; --text-sub: #cbd5e1; --text-muted: #94a3b8;
+      --accent: #60a5fa; --accent-soft: rgba(96, 165, 250, 0.18); --mint: #5eead4;
+      --mint-soft: rgba(94, 234, 212, 0.16); --mint-border: rgba(94, 234, 212, 0.34);
       --card-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
       --nav-bg: rgba(11, 17, 32, 0.9);
     }
 
     @media (prefers-color-scheme: dark) {
       html:not(.light-theme) {
-        --bg: #0b1120;
-        --surface: #131c2e;
-        --surface-sub: #1a253a;
-        --surface-muted: #1e293b;
-        --border: rgba(255, 255, 255, 0.09);
-        --border-strong: rgba(255, 255, 255, 0.16);
-        --text-main: #f1f5f9;
-        --text-sub: #cbd5e1;
-        --text-muted: #94a3b8;
-        --accent: #60a5fa;
-        --accent-soft: rgba(96, 165, 250, 0.18);
-        --mint: #5eead4;
-        --mint-soft: rgba(94, 234, 212, 0.16);
-        --mint-border: rgba(94, 234, 212, 0.34);
+        --bg: #0b1120; --surface: #131c2e; --surface-sub: #1a253a; --surface-muted: #1e293b;
+        --border: rgba(255, 255, 255, 0.09); --border-strong: rgba(255, 255, 255, 0.16);
+        --text-main: #f1f5f9; --text-sub: #cbd5e1; --text-muted: #94a3b8;
+        --accent: #60a5fa; --accent-soft: rgba(96, 165, 250, 0.18); --mint: #5eead4;
+        --mint-soft: rgba(94, 234, 212, 0.16); --mint-border: rgba(94, 234, 212, 0.34);
         --card-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
         --nav-bg: rgba(11, 17, 32, 0.9);
       }
-      html:not(.light-theme) .bg-white,
-      html:not(.light-theme) .bg-slate-50,
-      html:not(.light-theme) .bg-slate-100,
-      html:not(.light-theme) .bg-slate-200,
-      html:not(.light-theme) .bg-slate-200\/80 { background-color: var(--surface) !important; }
+      html:not(.light-theme) .bg-white, html:not(.light-theme) .bg-slate-50, html:not(.light-theme) .bg-slate-100, html:not(.light-theme) .bg-slate-200, html:not(.light-theme) .bg-slate-200\/80 { background-color: var(--surface) !important; }
       html:not(.light-theme) .bg-slate-50 { background-color: var(--surface-sub) !important; }
       html:not(.light-theme) .bg-slate-200\/80 { background-color: #172033 !important; }
       html:not(.light-theme) .text-slate-900 { color: #f8fafc !important; }
@@ -259,11 +237,7 @@
       html:not(.light-theme) input::placeholder { color: #64748b !important; }
     }
 
-    html.dark-theme .bg-white,
-    html.dark-theme .bg-slate-50,
-    html.dark-theme .bg-slate-100,
-    html.dark-theme .bg-slate-200,
-    html.dark-theme .bg-slate-200\/80 { background-color: var(--surface) !important; }
+    html.dark-theme .bg-white, html.dark-theme .bg-slate-50, html.dark-theme .bg-slate-100, html.dark-theme .bg-slate-200, html.dark-theme .bg-slate-200\/80 { background-color: var(--surface) !important; }
     html.dark-theme .bg-slate-50 { background-color: var(--surface-sub) !important; }
     html.dark-theme .bg-slate-200\/80 { background-color: #172033 !important; }
     html.dark-theme .text-slate-900 { color: #f8fafc !important; }
@@ -408,18 +382,32 @@
     function getStylesForRole(role) { return ROLE_STYLES[role] || ROLE_STYLES['GK']; }
     function getStyleProgramRule(style) {
       var s = String(style || '').trim();
-      if (/활동량|박스투박스|압박/.test(s)) return { focus: '왕복 지구력·반복 스프린트 종목 비중 상향', reason: s + '이라 왕복 지구력·반복 스프린트 비중을 올렸어요', why: s + '이라 반복 스프린트와 전환 지구력을 끌어올리는 종목이야' };
-      if (s === '침투·득점형') return { focus: '가속·점프·슈팅 파워 종목 비중 상향', reason: s + '이라 가속·점프·슈팅 파워 비중을 올렸어요', why: s + '이라 가속과 점프·마무리 파워를 받쳐주는 종목이야' };
-      if (/스피드형|침투형|커버형/.test(s)) return { focus: '가속·최고속도·플라이오메트릭 비중 상향, 햄스트링 예방 종목 유지', reason: s + '이라 가속·플라이오 비중을 올렸어요', why: s + '이라 가속·플라이오 반응과 뒷공간 보호를 함께 챙기는 종목이야' };
-      if (/연계형|플레이메이커형|드리블형|컷인형/.test(s) && s !== '딥라잉 플레이메이커형') return { focus: '민첩·방향전환·편측 밸런스·코어 회전 비중 상향', reason: s + '이라 민첩·방향전환·코어 회전 비중을 올렸어요', why: s + '이라 방향전환과 코어 회전을 안정적으로 잡아주는 종목이야' };
-      if (/파이터형|타깃형|공중볼형|수비형|파워·폭발형/.test(s)) return { focus: '최대 근력·점프 파워·몸싸움 근력 비중 상향', reason: s + '이라 최대 근력·점프 파워 비중을 올렸어요', why: s + '이라 경합 버팀과 점프 출력을 키우는 종목이야' };
-      if (s === '스위퍼형') return { focus: '가속·감속·방향전환 종목 비중 상향', reason: s + '이라 가속·감속·방향전환 비중을 올렸어요', why: s + '이라 라인 밖 커버 가속·감속과 방향전환을 단련하는 종목이야' };
-      if (/라인형|민첩·잔스텝형/.test(s)) return { focus: '반응·측방 점프 파워·착지 컨트롤 비중 상향', reason: s + '이라 반응·측방 점프·착지 컨트롤 비중을 올렸어요', why: s + '이라 측방 반응과 착지 컨트롤을 키우는 종목이야' };
-      if (/빌드업형|딥라잉 플레이메이커형/.test(s)) return { focus: '킥 파워·코어 회전 종목 비중 상향', reason: s + '이라 킥 파워·코어 회전 비중을 올렸어요', why: s + '이라 롱킥 안정성과 코어 회전 출력을 돕는 종목이야' };
-      if (s === '홀딩형') return { focus: '코어·둔근 근력·편측 안정성 비중 상향', reason: s + '이라 코어·둔근·편측 안정성 비중을 올렸어요', why: s + '이라 중앙 보호를 위한 코어·둔근 안정성을 높이는 종목이야' };
-      if (/파괴형|스토퍼형/.test(s)) return { focus: '가속·감속·몸싸움 근력 비중 상향', reason: s + '이라 가속·감속·몸싸움 근력 비중을 올렸어요', why: s + '이라 압박 진입·감속과 몸싸움 근력을 채우는 종목이야' };
-      if (s === '크로스형') return { focus: '가속·편측 밸런스·코어 회전 비중 상향', reason: s + '이라 가속·편측 밸런스·코어 회전 비중을 올렸어요', why: s + '이라 측면 돌파 가속과 회전 밸런스를 맞추는 종목이야' };
-      return { focus: '포지션 기본 균형 유지', reason: (s || '기본') + ' 스타일에 맞춰 종목 비중을 조정했어요', why: '포지션 기본 밸런스를 유지하는 종목이야' };
+      if (/활동량|박스투박스|압박/.test(s)) return { focus: '비시즌 복합 근력 우선 + 왕복 지구력·반복 스프린트 보조', reason: s + '이라 비시즌 근력 바탕 위에 반복 스프린트 비중을 조절했어요' };
+      if (s === '침투·득점형') return { focus: '비시즌 복합 근력 우선 + 가속·점프 파워 보조', reason: s + '이라 복합 근력 중심에 가속·점프 출력을 더했어요' };
+      if (/스피드형|침투형|커버형/.test(s)) return { focus: '비시즌 복합 근력 우선 + 가속·플라이오 보조, 햄스트링 예방 유지', reason: s + '이라 근력 바탕과 가속·예방 종목을 함께 챙겼어요' };
+      if (/연계형|플레이메이커형|드리블형|컷인형/.test(s) && s !== '딥라잉 플레이메이커형') return { focus: '비시즌 복합 근력 우선 + 방향전환·코어 회전 보조', reason: s + '이라 기본 근력에 방향전환과 코어 회전을 맞췄어요' };
+      if (/파이터형|타깃형|공중볼형|수비형|파워·폭발형/.test(s)) return { focus: '비시즌 최대 근력·점프 파워·몸싸움 중심', reason: s + '이라 최대 근력과 경합 출력을 최우선으로 잡았어요' };
+      if (s === '스위퍼형') return { focus: '비시즌 복합 근력 우선 + 감속·방향전환 보조', reason: s + '이라 근력 기반 위에 감속·방향전환을 넣었어요' };
+      if (/라인형|민첩·잔스텝형/.test(s)) return { focus: '비시즌 복합 근력 우선 + 반응·착지 컨트롤 보조', reason: s + '이라 근력 바탕에 반응·착지 컨트롤을 더했어요' };
+      if (/빌드업형|딥라잉 플레이메이커형/.test(s)) return { focus: '비시즌 복합 근력 우선 + 킥 파워·코어 회전 보조', reason: s + '이라 기본 근력에 킥 출력과 코어 회전을 맞췄어요' };
+      if (s === '홀딩형') return { focus: '비시즌 복합 근력 우선 + 코어·둔근 안정성 보조', reason: s + '이라 중앙 보호를 위한 근력·둔근 세팅을 했어요' };
+      if (/파괴형|스토퍼형/.test(s)) return { focus: '비시즌 복합 근력 우선 + 감속·몸싸움 보조', reason: s + '이라 대인 경합과 감속 근력을 중심으로 잡았어요' };
+      if (s === '크로스형') return { focus: '비시즌 복합 근력 우선 + 편측 밸런스·코어 회전 보조', reason: s + '이라 근력 바탕에 측면 밸런스와 코어 회전을 넣었어요' };
+      return { focus: '비시즌 복합 근력 중심', reason: (s || '기본') + ' 기준으로 비시즌 근력 비중을 잡았어요' };
+    }
+
+    function getExerciseWhy(name) {
+      var n = String(name || '').toLowerCase();
+      if (n.indexOf('핵 스쿼트') >= 0 || n.indexOf('hack squat') >= 0) return '등받이 고정으로 허리 부담을 줄이면서 대퇴사두근 근력을 안전하게 채우는 종목이야.';
+      if (n.indexOf('바벨 스쿼트') >= 0 || n.indexOf('백 스쿼트') >= 0 || n.indexOf('스쿼트') >= 0) return '비시즌 하체 최대 근력과 지면 반력의 뼈대를 만드는 핵심 복합 종목이야.';
+      if (n.indexOf('데드리프트') >= 0 || n.indexOf('rdl') >= 0 || n.indexOf('루마니안') >= 0) return '후면 사슬(둔근·햄스트링·기립근)의 인장력과 스프린트 브레이킹 내성을 키워.';
+      if (n.indexOf('벤치프레스') >= 0 || n.indexOf('프레스') >= 0) return '상체 미는 출력과 어깨 안정성을 함께 끌어올리는 기본 프레스야.';
+      if (n.indexOf('풀업') >= 0 || n.indexOf('친업') >= 0 || n.indexOf('로우') >= 0) return '견갑 안정과 등·전완근 당기는 힘을 키워 몸싸움과 공중볼 경합을 받쳐줘.';
+      if (n.indexOf('노르딕') >= 0) return '고속 스프린트와 감속 구간에서 햄스트링 손상 위험을 낮추는 예방 종목이야.';
+      if (n.indexOf('점프') >= 0 || n.indexOf('바운딩') >= 0 || n.indexOf('플라이오') >= 0) return '복합 근력으로 만든 힘을 짧은 접촉 시간 내 탄성 출력으로 전환하는 보조 종목이야.';
+      if (n.indexOf('플랭크') >= 0 || n.indexOf('코어') >= 0 || n.indexOf('버드 독') >= 0 || n.indexOf('데드 버그') >= 0) return '고부하 바벨 운동 중 척추 중립과 골반 흔들림을 잡아주는 코어 세팅이야.';
+      if (n.indexOf('모빌리티') >= 0 || n.indexOf('스트레칭') >= 0 || n.indexOf('폼롤러') >= 0) return '관절 가동 범위를 확보해 다음 복합 세트 자세가 무너지지 않게 해줘.';
+      return '비시즌 전체 근력 균형과 회복 리듬을 맞추기 위해 넣은 종목이야.';
     }
 
     function normalizePositionPrefs(prefs) {
@@ -501,11 +489,7 @@
     function cleanExerciseMetaForWeight(meta) {
       var raw = String(meta || '');
       if (hasAnyBaseWeight()) return raw.replace(/\|/g, ' · ');
-      var stripped = raw
-        .split('|')
-        .map(function(seg){ return seg.trim(); })
-        .filter(function(seg){ return !/\d+(?:\.\d+)?\s*kg/i.test(seg) && !/기준\s*중량/.test(seg); })
-        .join(' · ');
+      var stripped = raw.split('|').map(function(seg){ return seg.trim(); }).filter(function(seg){ return !/\d+(?:\.\d+)?\s*kg/i.test(seg) && !/기준\s*중량/.test(seg); }).join(' · ');
       return stripped || 'RPE 기준 진행';
     }
 
@@ -697,8 +681,15 @@
 
     function calcReadiness() { var todayMorning = findTodayRecord('morning'); if (todayMorning && !state.morningEditMode && isMorningComplete(todayMorning)) return calcReadinessDetail(todayMorning).score; return calcReadinessDetail(state).score; }
     function getUnifiedReadinessDetail() { var todayMorning = findTodayRecord('morning'); if (todayMorning && !state.morningEditMode && isMorningComplete(todayMorning)) return calcReadinessDetail(todayMorning); return calcReadinessDetail(state); }
+
     function getTodayActionLine(score) {
-      var phase = state.phase || '기본', focus = state.position === 'GK' ? 'GK 순발력·코어' : '하체 파워·코어';
+      var phase = state.phase || '기본';
+      var isOff = state.seasonMode === 'offseason';
+      if (isOff) {
+        if (score !== null && score < 60) return '비시즌 근력 유지 · 75~85분 (세트 수만 소폭 감량) · ' + phase;
+        return '비시즌 복합 근력·파워 · 75~90분 · ' + phase;
+      }
+      var focus = state.position === 'GK' ? 'GK 순발력·코어' : '하체 파워·코어';
       if (score === null) return '오늘 체크를 완료하면 보강 방향이 표시됩니다 · ' + phase;
       if (score >= 80) return '오늘 보강: ' + focus + ' 50분 (강도 상향) · ' + phase;
       if (score >= 65) return '오늘 보강: ' + focus + ' 45분 (기본 강도 유지) · ' + phase;
@@ -711,9 +702,14 @@
       var painTxt = Object.keys(state.painLevels).length ? ('통증 ' + formatPainMap(state.painLevels) + ' 반영') : '통증 없음';
       var seasonTxt = state.seasonMode === 'inseason' ? '시즌 중' : (state.seasonMode === 'camp' ? '전지훈련' : '비시즌');
       var scoreTxt = sc !== null ? (sc + '점 기준') : '점수 미입력 기준';
-      var tradeOff = (sc !== null && sc < 65)
-        ? '전신 피로나 통증 신호가 있어서 볼륨을 줄였어. 오늘 더 하면 내일 점수가 더 떨어져.'
-        : '컨디션이 받쳐줘서 강도를 올렸어. 고강도 자극이 신경계·근력 적응을 끌어올리지만, 무리하면 피로가 쌓이니 RPE 상한만 지켜.';
+      var isOff = state.seasonMode === 'offseason';
+      var tradeOff = isOff
+        ? ((sc !== null && sc < 60)
+          ? '비시즌이라 강도는 유지하고 세트 수만 살짝 줄였어. 여기서 무리하면 다음 복합 운동 출력이 떨어져.'
+          : '비시즌은 복합 근력·파워를 쌓는 구간이라 강도를 올렸어. 고중량 자극이 신경계 적응을 끌어올리지만 세트 간 휴식은 지켜줘.')
+        : ((sc !== null && sc < 65)
+          ? '전신 피로나 통증 신호가 있어서 볼륨을 줄였어. 오늘 더 하면 내일 점수가 더 떨어져.'
+          : '컨디션이 받쳐줘서 강도를 올렸어. 고강도 자극이 신경계·근력 적응을 끌어올리지만, 무리하면 피로가 쌓이니 RPE 상한만 지켜.');
       return {
         overview: scoreTxt + ' · ' + painTxt + ' · ' + seasonTxt + '(' + state.phase + ')을 반영해 구성했어.',
         tradeOff: tradeOff
@@ -804,10 +800,13 @@
       var partsTxt = state.workoutParts.length ? state.workoutParts.join(', ') : '미선택';
       var hasWeight = hasAnyBaseWeight();
       var big3Txt = hasWeight ? ('스쿼트 ' + (state.squatKg||'-') + 'kg / 데드 ' + (state.deadliftKg||'-') + 'kg / 벤치 ' + (state.benchKg||'-') + 'kg') : '기준 중량 미입력(임의 kg 생성 금지, RPE만 제시)';
+      var offRule = state.seasonMode === 'offseason'
+        ? '비시즌은 근력·파워를 쌓는 시기야. 메인 종목은 바벨 스쿼트, 데드리프트, 벤치프레스, 풀업 같은 복합 운동 중심으로 짜고, 점프·착지는 보조로 넣어. 세션 총 시간은 75~90분 수준으로 맞추고, 컨디션 점수가 낮아도 볼륨을 확 줄이지 말고 강도는 유지한 채 세트 수만 조금 줄여.'
+        : '시즌/캠프 주기에 맞춰 강도와 볼륨을 조절해.';
       if (state.checkType === 'post') {
         return '[역할] EPL 1군 피지컬 코치가 선수에게 직접 말하는 구어체로 리뷰해줘. 보고서 말투(~합니다, 반영합니다) 금지. 통증 부위는 질환명 단정 금지.\n[선수 정보] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + getMdContextText() + ')\n[오늘 완료 내역] 휴식일:' + (state.isRestDay?'YES':'NO') + ' · 부위:' + partsTxt + ' · 체감:' + (state.feel||'-') + ' · RPE:' + (state.rpe||'-') + ' · 시간:' + (state.duration||'-') + '분\n[통증/근육통] 통증:' + formatPainMap(state.painLevels) + ' / 근육통:' + formatDomsMap(state.domsLevels) + '\n[제외/대체] ' + subTxt + '\n[최근 7일 추이] ' + getRecent7DayScoreTrend() + '\n\n판정: [적정/주의/과부하] - 코치 말투 한 줄\n다음 세션: [증량/유지/감량] - 조건 한 줄\n오늘 밤 액션: 핵심 2가지';
       }
-      return '[역할] 너는 EPL 1군 피지컬 코치야. 선수에게 직접 말하듯 자연스러운 구어체("오늘은 이렇게 가자", "~해", "~야")로 써줘. 보고서 말투 금지.\n[원칙] 1) 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. 2) 통증 부위 질환명 단정 금지. 3) ' + (hasWeight ? '기준 중량 기반 kg 표기 가능.' : '기준 중량이 없으니 kg를 절대 만들지 말고 RPE만 적어줘.') + ' 4) 통증 2단계 이상 고부하 종목 제외·대체 이유 명시. 5) 부상 예방 종목 유지. 6) 점수가 낮을 때 왜 더 안 하는지(내일 점수 하락 등)와 컨디션 좋을 때 왜 강도를 올리는지 짧게 설명.\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + subTxt + '\n[기준 중량] ' + big3Txt + '\n[스타일 비중] ' + styleRule.focus + '\n[7일 추이] ' + getRecent7DayScoreTrend() + '\n\n### 오늘의 판단\n> 요약: 오늘은 이렇게 가자 + 점수와 통증·시즌 반영 이유 + 볼륨 상한/증량 이유\n### 세션 구성\n> 요약: 블록별 목적과 시간 배분\n### 종목별 처방\n> 요약: 휴식 시간과 진행 팁\n- **종목명** | N세트×횟수 | RPE | 실행 큐\n### 주의사항\n> 요약: 통증 부위 주의점과 대체 이유\n### 내일 체크 포인트\n> 요약: 내일 아침 볼 지표';
+      return '[역할] 너는 EPL 1군 피지컬 코치야. 선수에게 직접 말하듯 자연스러운 구어체("오늘은 이렇게 가자", "~해", "~야")로 써줘. 보고서 말투 금지.\n[원칙] 1) 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. 2) 통증 부위 질환명 단정 금지. 3) ' + (hasWeight ? '기준 중량 기반 kg 표기 가능.' : '기준 중량이 없으니 kg를 절대 만들지 말고 RPE만 적어줘.') + ' 4) ' + offRule + ' 5) 점수가 낮을 때 왜 더 안 하는지(내일 점수 하락 등)와 컨디션 좋을 때 왜 강도를 올리는지 짧게 설명.\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + subTxt + '\n[기준 중량] ' + big3Txt + '\n[스타일 비중] ' + styleRule.focus + '\n[7일 추이] ' + getRecent7DayScoreTrend() + '\n\n### 오늘의 판단\n> 요약: 오늘은 이렇게 가자 + 점수와 통증·시즌 반영 이유 + 볼륨 상한/증량 이유\n### 세션 구성\n> 요약: 블록별 목적과 총 시간 배분\n### 종목별 처방\n> 요약: 휴식 시간과 진행 팁\n- **종목명** | N세트×횟수 | RPE | 실행 큐\n### 주의사항\n> 요약: 통증 부위 주의점과 대체 이유\n### 내일 체크 포인트\n> 요약: 내일 아침 볼 지표';
     }
 
     function buildNutritionPrompt() {
@@ -820,8 +819,9 @@
       var subs = getAllSubstitutions(), det = getUnifiedReadinessDetail(), sc = det.score, styleRule = getStyleProgramRule(state.style);
       var modeKo = state.seasonMode === 'inseason' ? '시즌 중' : (state.seasonMode === 'camp' ? '전지훈련' : '비시즌');
       var useMdFormat = (state.seasonMode === 'inseason' || Boolean(getTodayMdTag()));
-      var ruleLine = useMdFormat ? '반드시 MD-5, MD-4, MD-3, MD-2, MD-1, MD, MD+1, MD+2 순서대로 중복 없이 각 1개씩 "### MD-5: 한 줄 주제" 형식으로 작성해줘.' : '비시즌/전지훈련 계획이므로 월요일~일요일 중복 없이 "### 월요일: 한 줄 주제" 형식으로 작성해줘.';
-      return '[역할] EPL 1군 피지컬 코치 구어체. 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. ' + (hasAnyBaseWeight() ? '' : '기준 중량 미입력이므로 kg 생략, RPE만 표기. ') + '\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + '/' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[규칙] ' + ruleLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + (subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'없음') + '\n[스타일 비중] ' + styleRule.focus + '\n### ' + (useMdFormat ? 'MD-5' : '요일') + ': 한 줄 주제\n> 요약: 목적 · 휴식 · 주의사항\n- **종목명** | N세트×횟수 | RPE | 실행 큐';
+      var ruleLine = useMdFormat ? '반드시 MD-5, MD-4, MD-3, MD-2, MD-1, MD, MD+1, MD+2 순서대로 중복 없이 각 1개씩 "### MD-5: 한 줄 주제" 형식으로 작성해줘.' : '비시즌 주간은 강-강-약-강-강 파동이 되도록 월~금 강약 차이를 두고, 전지훈련/비시즌 중복 없이 "### 월요일: 한 줄 주제" 형식으로 작성해줘.';
+      var offRule = state.seasonMode === 'offseason' ? '비시즌 메인 종목은 바벨 스쿼트·데드리프트·벤치프레스·풀업 중심, 점프·착지는 보조, 세션 총 시간 75~90분, 저점수 시 세트 수만 소폭 감량.' : '';
+      return '[역할] EPL 1군 피지컬 코치 구어체. 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. ' + (hasAnyBaseWeight() ? '' : '기준 중량 미입력이므로 kg 생략, RPE만 표기. ') + offRule + '\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + '/' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[규칙] ' + ruleLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + (subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'없음') + '\n[스타일 비중] ' + styleRule.focus + '\n### ' + (useMdFormat ? 'MD-5' : '요일') + ': 한 줄 주제\n> 요약: 목적 · 휴식 · 주의사항\n- **종목명** | N세트×횟수 | RPE | 실행 큐';
     }
 
     function isNonExerciseItem(name) {
@@ -841,15 +841,12 @@
       return null;
     }
 
+    var isNutritionModeGuard = false;
     function renderBlockCards(lines, blockKey, isFirstBlock) {
       var prefSuffix = db.videoPrefs.length ? (' ' + db.videoPrefs[0]) : '', metaLines = [], exLines = [];
       lines.forEach(function(raw){ var l = raw.trim(); if (/^>\s*/.test(l)) metaLines.push(l.replace(/^>\s*/,'')); else exLines.push(l); });
-      var det = getUnifiedReadinessDetail();
-      var ctx = getSessionContextSummary(det);
-      var headParts = metaLines.slice();
-      if (isFirstBlock && !isNutritionModeGuard) {
-        headParts.unshift(ctx.overview + ' ' + ctx.tradeOff);
-      }
+      var det = getUnifiedReadinessDetail(), ctx = getSessionContextSummary(det), headParts = metaLines.slice();
+      if (isFirstBlock && !isNutritionModeGuard) headParts.unshift(ctx.overview + ' ' + ctx.tradeOff);
       var headMeta = headParts.length ? '<div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 mb-2.5 leading-relaxed">' + escapeHtml(headParts.join(' · ')) + '</div>' : '';
       var hasMissingWeightNotice = false;
       var cards = exLines.map(function(line, exIdx){
@@ -859,13 +856,10 @@
           var setCount = parseSetCountFromMeta(card.meta);
           var metaText = cleanExerciseMetaForWeight(card.meta);
           if (!hasAnyBaseWeight() && card.hasVideo) hasMissingWeightNotice = true;
-          var styleRule = getStyleProgramRule(state.style);
           var videoBtn = card.hasVideo ? '<a href="' + escapeHtml(getYoutubeSearchUrl(q)) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl video-btn-neutral text-xs font-bold shrink-0">' + ICONS.film + '<span>영상</span></a>' : '';
           var setBtns = [];
-          for (var n = 1; n <= setCount; n++) {
-            setBtns.push('<button type="button" data-action="toggleBlockSet" data-key="' + escapeHtml(exKey) + '" data-val="' + n + '" class="px-2.5 py-1 rounded-lg text-xs font-bold border ' + (doneSets>=n?'chip-active':'bg-white border-slate-300 text-slate-600') + '">' + n + '세트</button>');
-          }
-          var controlsRow = card.hasVideo ? '<div class="text-[11px] text-slate-500 mt-2">' + escapeHtml(styleRule.why) + '</div><div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2 border-t border-slate-200/70"><div class="flex flex-wrap gap-1">' + setBtns.join('') + '</div><div class="flex gap-1"><button type="button" data-action="startTimer" data-val="60" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">60초</button><button type="button" data-action="startTimer" data-val="90" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">90초</button></div></div>' : '';
+          for (var n = 1; n <= setCount; n++) setBtns.push('<button type="button" data-action="toggleBlockSet" data-key="' + escapeHtml(exKey) + '" data-val="' + n + '" class="px-2.5 py-1 rounded-lg text-xs font-bold border ' + (doneSets>=n?'chip-active':'bg-white border-slate-300 text-slate-600') + '">' + n + '세트</button>');
+          var controlsRow = card.hasVideo ? '<div class="text-[11px] text-slate-500 mt-2">' + escapeHtml(getExerciseWhy(card.name)) + '</div><div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2 border-t border-slate-200/70"><div class="flex flex-wrap gap-1">' + setBtns.join('') + '</div><div class="flex gap-1"><button type="button" data-action="startTimer" data-val="60" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">60초</button><button type="button" data-action="startTimer" data-val="90" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">90초</button></div></div>' : '';
           return '<div class="ex-card"><div class="flex items-start justify-between gap-2.5"><div class="min-w-0"><div class="text-[15px] font-bold text-slate-900">' + escapeHtml(card.name) + '</div>' + (metaText?'<div class="text-xs text-slate-600 mt-1 leading-relaxed">' + escapeHtml(metaText) + '</div>':'') + '</div>' + videoBtn + '</div>' + controlsRow + '</div>';
         }
         return '<div class="md-li"><span class="md-dot">•</span><span>' + escapeHtml(sanitizeCoachText(line.replace(/^\s*[-*•]\s*/,''))) + '</span></div>';
@@ -874,7 +868,6 @@
       return headMeta + cards + weightHint;
     }
 
-    var isNutritionModeGuard = false;
     function isWeeklyDayHeading(line) { return /^(?:MD(?:[+-]\d+)?(?:\([^)]*\))?\s*(?:[-–—:·]|$)|월요일|화요일|수요일|목요일|금요일|토요일|일요일|[월화수목금토일]\s*[-–—:·(])/.test(line); }
     function extractMdKey(heading) { var m = String(heading || '').trim().match(/^(MD(?:[+-]\d+)?)/i); return m ? m[1].toUpperCase() : null; }
     function formatWeeklySummaryHeading(h) {
