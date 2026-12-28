@@ -163,6 +163,91 @@
     var formatDomsMap = function(m) { var k = Object.keys(m||{}); return k.length ? k.map(function(x){return x+' '+m[x]+'단계';}).join(', ') : '없음'; };
     var isYouth = function() { return state.playerLevel === 'youth'; };
 
+    function sanitizeCoachText(text) {
+      return String(text || '')
+        .replace(/\*\*/g, '')
+        .replace(/\*/g, '')
+        .replace(/`/g, '')
+        .replace(/^#{1,4}\s*/gm, '')
+        .replace(/^>\s*/gm, '')
+        .replace(/^\s*[-–—]{2,}\s*$/gm, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    }
+    var toPlainText = function(md) { return sanitizeCoachText(md); };
+
+    function parseReviewBlocks(text) {
+      var lines = sanitizeCoachText(text)
+        .split(/\r?\n/)
+        .map(function(l){ return l.replace(/^\d+\.\s*/, '').trim(); })
+        .filter(Boolean);
+
+      var verdictLine = lines.find(function(l){ return l.indexOf('판정:') === 0 || l.indexOf('부하 판정') >= 0; }) || lines[0] || '';
+      var nextLine = lines.find(function(l){ return l.indexOf('다음 세션:') === 0 || l.indexOf('다음 기준') >= 0; }) || lines[1] || '';
+      var actionLine = lines.find(function(l){ return l.indexOf('오늘 밤 액션:') === 0 || l.indexOf('회복 액션') >= 0; }) || lines[2] || '';
+
+      var vm = verdictLine.match(/(적정|주의|과부하|디로딩)/);
+      var nm = nextLine.match(/(증량|유지|감량)/);
+
+      return {
+        verdictBadge: vm ? ('부하 ' + vm[1]) : '부하 체크',
+        nextBadge: nm ? ('다음 ' + nm[1]) : '기준 확인',
+        verdictLine: verdictLine.replace(/^(판정|오늘 부하 판정)\s*:\s*/, ''),
+        nextLine: nextLine.replace(/^(다음 세션|다음 기준 중량·볼륨)\s*:\s*/, ''),
+        actionLine: actionLine.replace(/^(오늘 밤 액션|오늘 밤 회복 액션)\s*:\s*/, '')
+      };
+    }
+
+    function renderPostReviewCard(rawText) {
+      var rv = parseReviewBlocks(rawText);
+      return '<div class="surface p-4 mb-3 border-sky-200 bg-sky-50/70">'
+        + '<div class="flex flex-wrap items-center gap-1.5 mb-3">'
+        + '<span class="px-2.5 py-1 rounded-full bg-sky-900 text-white text-xs font-bold">' + escapeHtml(rv.verdictBadge) + '</span>'
+        + '<span class="px-2.5 py-1 rounded-full bg-white text-sky-900 text-xs font-bold border border-sky-200">' + escapeHtml(rv.nextBadge) + '</span>'
+        + '<span class="px-2.5 py-1 rounded-full bg-white text-slate-700 text-xs font-semibold border border-slate-200">수면 7~8h</span>'
+        + '</div>'
+        + '<div class="space-y-2 text-[13.5px] leading-relaxed">'
+        + '<div class="rounded-xl bg-white px-3.5 py-2.5 border border-sky-100"><div class="text-[11px] font-extrabold text-sky-800 mb-0.5">오늘 판정</div><div class="text-slate-900 font-medium">' + escapeHtml(rv.verdictLine) + '</div></div>'
+        + '<div class="rounded-xl bg-white px-3.5 py-2.5 border border-slate-100"><div class="text-[11px] font-extrabold text-slate-500 mb-0.5">다음 세션 기준</div><div class="text-slate-900">' + escapeHtml(rv.nextLine) + '</div></div>'
+        + '<div class="rounded-xl bg-white px-3.5 py-2.5 border border-emerald-100"><div class="text-[11px] font-extrabold text-emerald-700 mb-0.5">오늘 밤 회복 액션</div><div class="text-slate-900">' + escapeHtml(rv.actionLine) + '</div></div>'
+        + '</div></div>';
+    }
+
+    function parseNutritionSections(text) {
+      var lines = sanitizeCoachText(text).split(/\r?\n/).map(function(l){ return l.trim(); }).filter(Boolean);
+      var timing = [], supplements = [], mode = 'timing';
+      lines.forEach(function(line){
+        if (/보충제|도핑/.test(line) && line.length < 28) { mode = 'supplements'; return; }
+        if (/식단\s*타이밍/.test(line) && line.length < 28) { mode = 'timing'; return; }
+        var clean = line.replace(/^[-•]\s*/, '');
+        if (mode === 'timing') timing.push(clean);
+        else supplements.push(clean);
+      });
+      return { timing: timing, supplements: supplements };
+    }
+
+    function renderNutritionCards(rawText) {
+      var parsed = parseNutritionSections(rawText);
+      var timingHtml = parsed.timing.map(function(item){
+        var idx = item.indexOf(':');
+        if (idx > 0 && idx < 14) {
+          return '<div class="rounded-xl bg-white px-3 py-2 border border-emerald-100 text-[13px] text-slate-800"><strong class="text-emerald-950">' + escapeHtml(item.slice(0, idx)) + '</strong> · ' + escapeHtml(item.slice(idx + 1).trim()) + '</div>';
+        }
+        return '<div class="rounded-xl bg-white px-3 py-2 border border-emerald-100 text-[13px] text-slate-800">' + escapeHtml(item) + '</div>';
+      }).join('');
+      var suppHtml = parsed.supplements.map(function(item){
+        return '<div class="md-li"><span class="md-dot">•</span><span>' + escapeHtml(item) + '</span></div>';
+      }).join('');
+      return '<div class="nutrition-box">'
+        + '<div class="flex justify-between items-center mb-2.5"><h3>식단 타이밍</h3><span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">저유당·식물성</span></div>'
+        + '<div class="space-y-2">' + (timingHtml || '<div class="text-xs text-slate-600">식단 항목 없음</div>') + '</div>'
+        + '</div>'
+        + '<details class="surface p-4 mb-3" open>'
+        + '<summary class="cursor-pointer text-sm font-extrabold text-slate-900">보충제 · 도핑 체크 (' + parsed.supplements.length + ')</summary>'
+        + '<div class="mt-2.5 ai-md">' + (suppHtml || '<div class="text-xs text-slate-500">보충제 항목 없음</div>') + '</div>'
+        + '</details>';
+    }
+
     function defaultDB() {
       return {
         records: [], customMorningSupps: [],
@@ -262,8 +347,6 @@
       return {label:'회복 우선',color:'text-rose-600',bar:'bg-rose-500'};
     }
 
-    function toPlainText(md) { return String(md || '').replace(/^#{1,4}\s+/gm, '').replace(/\*\*/g, '').replace(/`/g, '').trim(); }
-
     function getRecentTimelineText() {
       var recent = db.records.slice(-7);
       if (!recent.length) return '- 최근 누적 기록 없음';
@@ -297,10 +380,9 @@
           + '[통증/근육통] 통증:' + formatPainMap(state.painLevels) + ' / 근육통:' + formatDomsMap(state.domsLevels) + '\n'
           + '[제외/대체 규칙] ' + subTxt + '\n'
           + '[최근 타임라인]\n' + getRecentTimelineText() + '\n\n'
-          + '아래 3줄 요약 포맷으로만 답해줘:\n'
-          + '1. 오늘 부하 판정: (적정/과부하/디로딩 필요 + 근거)\n'
-          + '2. 다음 기준 중량·볼륨: (증감/유지 수치)\n'
-          + '3. 오늘 밤 회복 액션: (수분·단백질·13시 카페인/수면 체크)';
+          + '판정: [적정/주의/과부하] - 핵심 근거 1줄\n'
+          + '다음 세션: [증량/유지/감량] - 조건 1줄\n'
+          + '오늘 밤 액션: 핵심 2가지만 쉼표로 구분';
       }
 
       var levelRule = isYouth()
@@ -322,7 +404,7 @@
         : '프로 모드: 기존 복용 스택(' + (state.stackNote||'미입력') + ')과 중복을 피하고, 식단(' + (state.dietNote||'저유당·식물성 고려') + ') + KADA/WADA 도핑 안전·가성비 후보 제시(구매 전 성분표·제3자 인증·배치 번호 확인 필수 안내).';
       return '[대상] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.position + '(' + state.role + ') · 준비도 ' + (sc!==null?sc+'점':'미입력') + ' · 13시 카페인 컷오프:' + (state.caffeineCutoffOk?'준수':'미준수') + '\n'
         + '[최근 타임라인]\n' + getRecentTimelineText() + '\n' + nutRule + '\n'
-        + '### 식단 타이밍\n- 훈련 전/후/취침 전 구성\n### 보충제·루틴 점검\n- 중복 체크 및 도핑 안전 기준';
+        + '[식단 타이밍]\n훈련 전: ...\n훈련 후: ...\n취침 전: ...\n[보충제 체크]\n- ...';
     }
 
     function buildWeeklyPrompt() {
@@ -346,19 +428,19 @@
           var name = m[1].trim(), meta = (m[2]||'').trim(), q = name + ' 자세 방법' + prefSuffix;
           return '<div class="ex-card"><div class="min-w-0"><div class="text-[15px] font-bold text-slate-900">' + escapeHtml(name) + '</div>' + (meta?'<div class="text-xs text-slate-600 mt-1 leading-relaxed">' + escapeHtml(meta.replace(/\|/g,' · ')) + '</div>':'') + '</div><button type="button" data-action="openVideo" data-query="' + escapeHtml(q) + '" class="px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-600 shrink-0">영상</button></div>';
         }
-        return '<div class="md-li"><span class="md-dot">•</span><span>' + escapeHtml(line.replace(/^[-*•]\s*/,'').replace(/\*\*/g,'')) + '</span></div>';
+        return '<div class="md-li"><span class="md-dot">•</span><span>' + escapeHtml(sanitizeCoachText(line.replace(/^[-*•]\s*/,''))) + '</span></div>';
       }).join('');
       return headMeta + cards + '<div class="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-100"><div class="flex gap-1">' + [1,2,3].map(function(n){ return '<button type="button" data-action="toggleBlockSet" data-key="' + escapeHtml(blockKey) + '" data-val="' + n + '" class="px-2.5 py-1 rounded-lg text-xs font-bold border ' + (doneSets>=n?'bg-blue-600 border-blue-600 text-white':'bg-slate-50 border-slate-300 text-slate-600') + '">' + n + '세트</button>'; }).join('') + '</div><div class="flex gap-1"><button type="button" data-action="startTimer" data-val="60" class="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-bold text-slate-700">60초</button><button type="button" data-action="startTimer" data-val="90" class="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-bold text-slate-700">90초</button></div></div>';
     }
 
     function formatCoachPlan(text, isNutritionMode) {
       if (!text) return '';
-      var parts = String(text).split(/\r?\n/), sections = [], cur = { heading: '', lines: [] };
+      if (isNutritionMode) return '<div class="ai-md">' + renderNutritionCards(text) + '</div>';
+      var parts = sanitizeCoachText(text).split(/\r?\n/), sections = [], cur = { heading: '', lines: [] };
       parts.forEach(function(raw){ var line = raw.trim(); if (/^#{1,4}\s+/.test(line)) { if (cur.heading||cur.lines.length) sections.push(cur); cur = { heading: line.replace(/^#{1,4}\s+/,''), lines: [] }; } else if (line) cur.lines.push(line); });
       if (cur.heading||cur.lines.length) sections.push(cur);
       return '<div class="ai-md">' + sections.map(function(sec, idx){
-        if (isNutritionMode) return '<div class="nutrition-box"><div class="flex justify-between mb-2"><h3>' + escapeHtml(sec.heading) + '</h3><span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">영양</span></div>' + sec.lines.map(function(l){return '<div class="md-li"><span class="md-dot">•</span><span>'+escapeHtml(l.replace(/^[-*•]\s*/,'').replace(/\*\*/g,''))+'</span></div>';}).join('') + '</div>';
-        return '<div class="block-box"><div class="flex justify-between mb-2.5"><h3>' + escapeHtml(sec.heading) + '</h3><span class="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full">세션</span></div>' + renderBlockCards(sec.lines, 'blk_' + idx) + '</div>';
+        return '<div class="block-box"><div class="flex justify-between mb-2.5"><h3>' + escapeHtml(sec.heading || '세션 가이드') + '</h3><span class="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full">세션</span></div>' + renderBlockCards(sec.lines, 'blk_' + idx) + '</div>';
       }).join('') + '</div>';
     }
 
@@ -434,10 +516,11 @@
         .then(function(d){
           state.aiLoading = state.nutritionLoading = state.weeklyLoading = false;
           if (d && d.reply) {
-            if (mode==='nutrition') { state.nutritionReply = d.reply; db.lastNutritionReply = d.reply; }
-            else if (mode==='weekly') { db.weeklyProgramReply = d.reply; }
-            else if (isPostReview) { state.postReviewReply = d.reply; db.lastPostReviewReply = d.reply; saveRecord('리뷰 완료'); }
-            else { state.aiReply = d.reply; db.lastPhysicalReply = d.reply; saveRecord('코칭 완료'); }
+            var cleaned = sanitizeCoachText(d.reply);
+            if (mode==='nutrition') { state.nutritionReply = cleaned; db.lastNutritionReply = cleaned; }
+            else if (mode==='weekly') { db.weeklyProgramReply = cleaned; }
+            else if (isPostReview) { state.postReviewReply = cleaned; db.lastPostReviewReply = cleaned; saveRecord('리뷰 완료'); }
+            else { state.aiReply = cleaned; db.lastPhysicalReply = cleaned; saveRecord('코칭 완료'); }
             saveDB();
           } else {
             state.aiError = '응답에 reply가 없습니다.';
@@ -473,7 +556,7 @@
       else if (state.activeSheet==='recordDetail') {
         var rec=db.records.find(function(x){return String(x.id)===String(state.selectedRecordId);}); if(!rec) return '';
         title=rec.date+' · '+(rec.checkType==='post'?'운동 후':'아침');
-        body='<div class="text-xs space-y-1.5 mb-3">'+(rec.checkType==='post'?'<div class="flex justify-between"><span>운동 부위</span><strong>'+(toArr(rec.workoutParts).join(', ')||'-')+'</strong></div><div class="flex justify-between"><span>체감·RPE</span><strong>'+(rec.feel||'-')+' · '+(rec.rpe||'-')+'</strong></div>':'<div class="flex justify-between"><span>준비도</span><strong>'+(rec.score!==null?rec.score+'점':'-')+'</strong></div>')+'<div class="flex justify-between"><span>통증</span><strong>'+formatPainMap(rec.painLevels)+'</strong></div><div class="flex justify-between"><span>근육통</span><strong>'+formatDomsMap(rec.domsLevels)+'</strong></div></div>'+(rec.checkType==='post'?(rec.postReviewReply?'<div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 text-xs leading-relaxed whitespace-pre-line text-slate-800">'+escapeHtml(toPlainText(rec.postReviewReply))+'</div>':''):(rec.aiReply?formatCoachPlan(rec.aiReply,false):''));
+        body='<div class="text-xs space-y-1.5 mb-3">'+(rec.checkType==='post'?'<div class="flex justify-between"><span>운동 부위</span><strong>'+(toArr(rec.workoutParts).join(', ')||'-')+'</strong></div><div class="flex justify-between"><span>체감·RPE</span><strong>'+(rec.feel||'-')+' · '+(rec.rpe||'-')+'</strong></div>':'<div class="flex justify-between"><span>준비도</span><strong>'+(rec.score!==null?rec.score+'점':'-')+'</strong></div>')+'<div class="flex justify-between"><span>통증</span><strong>'+formatPainMap(rec.painLevels)+'</strong></div><div class="flex justify-between"><span>근육통</span><strong>'+formatDomsMap(rec.domsLevels)+'</strong></div></div>'+(rec.checkType==='post'?(rec.postReviewReply?renderPostReviewCard(rec.postReviewReply):''):(rec.aiReply?formatCoachPlan(rec.aiReply,false):''));
       }
       return '<div class="sheet-backdrop" data-action="closeSheetBackdrop"><div class="sheet-panel"><div class="flex justify-between mb-3"><span class="text-base font-extrabold">'+title+'</span><button type="button" data-action="closeSheet">'+ICONS.close+'</button></div>'+body+'<button type="button" data-action="closeSheet" class="w-full mt-4 py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">닫기</button></div></div>';
     }
@@ -515,9 +598,7 @@
             html += '<div class="surface p-3.5 mb-3 border-rose-300 bg-rose-50 text-xs font-bold text-rose-700">리뷰 생성 실패 · '+escapeHtml(String(state.aiError))+'</div>';
           }
           if (activeText) {
-            html += isPostMode
-              ? '<div class="surface p-4 mb-3 border-sky-200 bg-sky-50/60"><div class="text-xs font-extrabold text-sky-800 mb-2">운동 후 리뷰 · 부하 판정</div><div class="text-[13.5px] leading-relaxed whitespace-pre-line text-slate-800">'+escapeHtml(toPlainText(activeText))+'</div></div>'
-              : formatCoachPlan(activeText,false);
+            html += isPostMode ? renderPostReviewCard(activeText) : formatCoachPlan(activeText,false);
           } else if (!state.aiLoading && !state.aiError) {
             html += '<div class="surface p-4 mb-3 text-xs text-slate-500 text-center">'+(isPostMode?'아직 오늘 운동 후 리뷰가 없습니다. 위 버튼을 눌러 생성하세요.':'아직 피지컬 코칭 결과가 없습니다. 위 버튼을 눌러 생성하세요.')+'</div>';
           }
