@@ -44,41 +44,49 @@ export default async function handler(req, res) {
   - ...
 `.trim();
 
-    const model = 'gemini-3.5-flash-lite';
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
+    let data = null;
+    let usedModel = models[0];
+    let lastStatus = 500;
 
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemInstruction }] },
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: mode ? `[mode:${mode}]\n${prompt}` : prompt }]
-          }
-        ],
-        generationConfig: {
-          temperature: 0.35
-        }
-      })
-    });
-
-    const data = await response.json();
-    if (!response.ok) {
-      return res.status(response.status).json({
-        error: data?.error?.message || `Gemini API 오류 (${response.status})`
+    for (const model of models) {
+      usedModel = model;
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: mode ? `[mode:${mode}]\n${prompt}` : prompt }]
+            }
+          ],
+          generationConfig: { temperature: 0.35 }
+        })
       });
+
+      data = await response.json();
+      lastStatus = response.status;
+      if (response.ok) break;
+      if (response.status !== 404) {
+        return res.status(response.status).json({
+          error: data?.error?.message || `Gemini API 오류 (${response.status})`
+        });
+      }
     }
 
     const parts = data?.candidates?.[0]?.content?.parts || [];
     const rawReply = parts.map((p) => p.text || '').join('\n').trim();
     if (!rawReply) {
-      return res.status(502).json({ error: 'AI 응답이 비어 있습니다.' });
+      return res.status(lastStatus >= 400 ? lastStatus : 502).json({
+        error: data?.error?.message || 'AI 응답이 비어 있습니다.'
+      });
     }
 
     const reply = cleanCoachText(rawReply);
-    return res.status(200).json({ reply, usedModel: model });
+    return res.status(200).json({ reply, usedModel });
   } catch (err) {
     return res.status(500).json({ error: '코칭 생성 중 오류가 발생했습니다.', detail: String(err) });
   }
