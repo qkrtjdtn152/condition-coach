@@ -231,12 +231,12 @@
 
     function defaultDB() {
       return {
-        schemaVersion: 18, records: [],
+        schemaVersion: 19, records: [],
         customMorningSupps: [], customPostSupps: [], customNightSupps: [],
         lastMorningReply: '', lastPostReply: '', lastNightReply: '',
         weeklyProgramReply: '', weeklyProgramDate: '',
-        videoPrefs: [], // 선호 유튜버/키워드
-        videoClicks: {}, // 클릭 횟수 기록 (가벼운 알고리즘)
+        videoPrefs: [],
+        videoClicks: {},
         lastPrefs: {
           playerLevel: 'pro', seasonMode: 'offseason', phase: '기초 근력/체력',
           campSession: '1탕(오전)', matchStatus: 'played', trainingTime: '15:00', nextMatchDate: '',
@@ -462,32 +462,32 @@
     }
 
     function getRecommendedVideos() {
-      var day = new Date().getDay(); // 0=일, 1=월 ...
-      var subs = getAllSubstitutions();
-      var baseItems = [
-        { id: 'lower_power', title: '하체 파워 · 근력 루틴', tag: '월/목 추천', query: '축구선수 하체 파워 웨이트 루틴' },
-        { id: 'upper_core', title: '상체 · 코어 안정성', tag: '화/금 추천', query: '축구선수 상체 코어 보강 운동' },
-        { id: 'recovery_mob', title: '회복 · 모빌리티 스트레칭', tag: '수/일 추천', query: '축구선수 회복 스트레칭 모빌리티' },
-        { id: 'ball_skill', title: '볼 터치 · 개인 기술 드릴', tag: '공 차는 날', query: '축구 개인 기술 볼터치 드릴' }
-      ];
-      if (state.position === 'GK') {
-        baseItems.unshift({ id: 'gk_drill', title: 'GK 순발력 · 다이빙/스텝', tag: 'GK 맞춤', query: '골키퍼 순발력 스텝 훈련' });
+      var source = state.aiReply || db.weeklyProgramReply || '';
+      var prefSuffix = db.videoPrefs.length ? (' ' + db.videoPrefs[0]) : '';
+      var found = [], seen = {};
+      var regex = /[-*•]\s*\*\*([^*|]+)\*\*/g, m;
+      while ((m = regex.exec(source)) !== null) {
+        var name = m[1].trim();
+        if (name && !seen[name] && found.length < 8) {
+          seen[name] = true;
+          found.push({
+            id: 'ex_' + name,
+            title: name,
+            tag: state.aiReply ? '오늘 코칭 종목' : '7일 프로그램 종목',
+            query: name + ' 자세 방법' + prefSuffix
+          });
+        }
       }
-      if (subs.length) {
-        baseItems.unshift({ id: 'rehab_sub', title: subs[0].site + ' 보호 · 대체 운동', tag: '오늘 주의', query: subs[0].site + ' 재활 스트레칭 보강운동' });
+      if (!found.length) {
+        var subs = getAllSubstitutions();
+        if (subs.length) {
+          found.push({ id: 'rehab_sub', title: subs[0].site + ' 보호 · 대체 운동', tag: '오늘 주의', query: subs[0].site + ' 재활 스트레칭 보강운동' + prefSuffix });
+        }
+        if (state.position === 'GK') {
+          found.push({ id: 'gk_drill', title: 'GK 순발력 · 스텝', tag: 'GK 기본', query: '골키퍼 순발력 스텝 훈련' + prefSuffix });
+        }
       }
-      // 요일별 오늘 추천 표시
-      var todayKey = day === 1 || day === 4 ? 'lower_power' : (day === 2 || day === 5 ? 'upper_core' : (day === 3 || day === 0 ? 'recovery_mob' : 'ball_skill'));
-      // 선호 키워드 있으면 추가
-      db.videoPrefs.forEach(function(pref) {
-        baseItems.push({ id: 'pref_' + pref, title: pref + ' 추천 영상', tag: '내 선호', query: pref + ' 축구 운동' });
-      });
-      // 클릭 횟수 + 오늘 추천 가중치 정렬
-      return baseItems.sort(function(a, b) {
-        var scoreA = (db.videoClicks[a.id] || 0) + (a.id === todayKey ? 2 : 0) + (a.id === 'rehab_sub' ? 5 : 0);
-        var scoreB = (db.videoClicks[b.id] || 0) + (b.id === todayKey ? 2 : 0) + (b.id === 'rehab_sub' ? 5 : 0);
-        return scoreB - scoreA;
-      });
+      return found;
     }
 
     function getDateDaysAgo(days) { var d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - days); return d.getTime(); }
@@ -860,23 +860,25 @@
         } else {
           var vids = getRecommendedVideos();
           html += '<div class="surface p-4 mb-3">'
-            + '<div class="text-xs font-bold text-white mb-1">오늘 맞춤 영상 알고리즘</div>'
-            + '<p class="text-[11px] text-slate-400 mb-2.5">요일·포지션·통증 상태와 자주 누른 항목이 위로 자동 정렬됩니다.</p>'
+            + '<div class="text-xs font-bold text-white mb-1">오늘 종목 영상 바로가기</div>'
+            + '<p class="text-[11px] text-slate-400 mb-2.5">오늘 코칭이나 7일 프로그램에 나온 종목의 자세 영상을 바로 찾아봅니다.</p>'
             + '<div class="flex gap-1.5 mb-2">'
-            + '<input id="videoPrefInput" type="text" placeholder="선호 유튜버/키워드 추가 (예: 피지컬갤러리)" value="' + escapeHtml(state.videoPrefInput) + '" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />'
+            + '<input id="videoPrefInput" type="text" placeholder="선호 유튜버/키워드 추가 (선택)" value="' + escapeHtml(state.videoPrefInput) + '" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />'
             + '<button type="button" data-action="addVideoPref" class="px-3 py-2 rounded-xl bg-blue-600 text-xs font-bold text-white">추가</button></div>'
             + (db.videoPrefs.length ? ('<div class="flex flex-wrap gap-1.5">' + db.videoPrefs.map(function(p) {
                 return '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-[11px] text-slate-200">' + escapeHtml(p) + '<button type="button" data-action="removeVideoPref" data-val="' + escapeHtml(p) + '" class="text-slate-400">×</button></span>';
               }).join('') + '</div>') : '')
             + '</div>'
-            + '<div class="space-y-2">' + vids.map(function(v) {
-                var cnt = db.videoClicks[v.id] || 0;
-                return '<button type="button" data-action="openVideo" data-id="' + escapeHtml(v.id) + '" data-query="' + escapeHtml(v.query) + '" class="w-full surface p-3.5 flex items-center justify-between text-left">'
-                  + '<div><div class="text-[10px] font-semibold text-blue-400 mb-0.5">' + escapeHtml(v.tag) + (cnt > 0 ? (' · ' + cnt + '회 시청') : '') + '</div>'
-                  + '<div class="text-xs font-bold text-white">' + escapeHtml(v.title) + '</div>'
-                  + '<div class="text-[10px] text-slate-500 mt-0.5">유튜브 검색: ' + escapeHtml(v.query) + '</div></div>'
-                  + '<span class="px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-500/30 text-[11px] font-bold text-red-300 shrink-0">영상 보기</span></button>';
-              }).join('') + '</div>';
+            + (vids.length
+              ? ('<div class="space-y-2">' + vids.map(function(v) {
+                  var cnt = db.videoClicks[v.id] || 0;
+                  return '<button type="button" data-action="openVideo" data-id="' + escapeHtml(v.id) + '" data-query="' + escapeHtml(v.query) + '" class="w-full surface p-3.5 flex items-center justify-between text-left">'
+                    + '<div><div class="text-[10px] font-semibold text-blue-400 mb-0.5">' + escapeHtml(v.tag) + (cnt > 0 ? (' · ' + cnt + '회 시청') : '') + '</div>'
+                    + '<div class="text-xs font-bold text-white">' + escapeHtml(v.title) + '</div>'
+                    + '<div class="text-[10px] text-slate-500 mt-0.5">유튜브 검색: ' + escapeHtml(v.query) + '</div></div>'
+                    + '<span class="px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-500/30 text-[11px] font-bold text-red-300 shrink-0">영상 보기</span></button>';
+                }).join('') + '</div>')
+              : '<div class="text-center text-xs text-slate-500 py-8">먼저 오늘 코칭이나 7일 프로그램을 생성해 주세요.</div>');
         }
       } else {
         html += '<div class="surface p-4 mb-3"><div class="text-xs font-bold text-white mb-2">선수 구분 · 시즌</div>'
