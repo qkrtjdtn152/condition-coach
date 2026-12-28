@@ -392,7 +392,7 @@
       var levelRule = isYouth()
         ? '유소년·대학 모드: 고중량 바벨·최대 부하를 피하고 맨몸·협응·밸런스·성장기 관절 보호 위주로 구성.'
         : '프로·세미프로 모드: 기준 중량(스쿼트 ' + (state.squatKg||'-') + 'kg / 데드 ' + (state.deadliftKg||'-') + 'kg / 벤치 ' + (state.benchKg||'-') + 'kg) 기반 실전 강도로 구성.';
-          return '[대상 프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.position + '(' + state.role + '/' + state.style + ') · ' + modeKo + '(' + state.phase + ')\n'
+      return '[대상 프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.position + '(' + state.role + '/' + state.style + ') · ' + modeKo + '(' + state.phase + ')\n'
         + '[오늘 상태] 준비도 ' + (sc!==null?sc+'점':'미입력') + ' | 수면:' + (state.sleep||'-') + ' 피로:' + (state.fatigue||'-') + ' 근육통:' + (state.energy||'-') + ' 스트레스:' + (state.stress||'-') + '\n'
         + '[오늘 통증/근육통] 통증:' + formatPainMap(state.painLevels) + ' / 근육통:' + formatDomsMap(state.domsLevels) + '\n'
         + '[제외/대체 하드 룰] ' + subTxt + ' / 과부하경고:' + (checkOverloadWarning()?'ON(디로딩 필수)':'OFF') + '\n'
@@ -534,6 +534,22 @@
       saveDB();
       if (sb && state.user) { try { await sb.from('condition_records').delete().eq('user_id', state.user.id).filter('payload->>id','eq',String(id)); } catch (e) {} }
       showToast('삭제 완료');
+    }
+
+    async function syncFromCloud() {
+      if (!sb || !state.user) return;
+      try {
+        var res = await sb.from('condition_records').select('payload').eq('user_id', state.user.id);
+        if (res.data && res.data.length) {
+          var map = {};
+          db.records.forEach(function(r){ if (r && r.id) map[String(r.id)] = r; });
+          res.data.forEach(function(row){ if (row.payload && row.payload.id) map[String(row.payload.id)] = row.payload; });
+          db.records = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){ return Number(a.id) - Number(b.id); });
+          saveDB();
+          hydrateToday(state.checkType);
+          render();
+        }
+      } catch (e) {}
     }
 
     function runCoach(mode) {
@@ -729,7 +745,7 @@
       else if(a==='copyPhysical'){var txt=(state.checkType==='post'?state.postReviewReply:state.aiReply);if(navigator.clipboard&&txt)navigator.clipboard.writeText(toPlainText(txt)).then(function(){showToast('평문 복사 완료');});}
       else if(a==='copyBriefing'){if(navigator.clipboard)navigator.clipboard.writeText(buildBriefingText()).then(function(){showToast('브리핑 복사 완료');});}
       else if(a==='saveReportImg'){var card=document.getElementById('weeklyReportCapture');if(card&&typeof html2canvas==='function')html2canvas(card,{backgroundColor:'#ffffff',scale:2}).then(function(c){var a=document.createElement('a');a.download='condition-briefing.png';a.href=c.toDataURL('image/png');a.click();});}
-      else if(a==='signIn'&&sb){var si=await sb.auth.signInWithPassword({email:state.authEmail.trim(),password:state.authPassword});showToast(si.error?'로그인 실패':'로그인 완료');render();}
+      else if(a==='signIn'&&sb){var si=await sb.auth.signInWithPassword({email:state.authEmail.trim(),password:state.authPassword});if(!si.error&&si.data&&si.data.user){state.user=si.data.user;await syncFromCloud();}showToast(si.error?'로그인 실패':'로그인 및 기록 동기화 완료');render();}
       else if(a==='signUp'&&sb){var su=await sb.auth.signUp({email:state.authEmail.trim(),password:state.authPassword});showToast(su.error?'회원가입 실패':'이메일 확인 후 로그인');render();}
       else if(a==='signOut'&&sb){await sb.auth.signOut();state.user=null;render();}
     });
@@ -741,7 +757,10 @@
       if (sb) {
         try {
           var sr = await sb.auth.getSession();
-          if (sr && sr.data && sr.data.session) state.user = sr.data.session.user;
+          if (sr && sr.data && sr.data.session) {
+            state.user = sr.data.session.user;
+            await syncFromCloud();
+          }
           render();
         } catch (e) {}
       }
