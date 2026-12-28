@@ -300,7 +300,7 @@
 
     var nowDateObj = new Date();
     var state = {
-      tab: 'check', activeSheet: null, checkType: 'morning', coachMode: 'daily',
+      tab: 'check', activeSheet: null, selectedRecordId: null, checkType: 'morning', coachMode: 'daily',
       scoreDetailOpen: false, includeMemoInReport: false,
       playerLevel: db.lastPrefs.playerLevel, seasonMode: db.lastPrefs.seasonMode,
       phase: db.lastPrefs.phase, campSession: db.lastPrefs.campSession,
@@ -393,7 +393,6 @@
     function getCustomSuppsList() { return state.checkType === 'morning' ? db.customMorningSupps : (state.checkType === 'post' ? db.customPostSupps : db.customNightSupps); }
     function getCheckTypeLabel(ct) { return ct === 'post' ? '운동 후' : (ct === 'night' ? '자기 전' : '아침'); }
 
-    // Hooper Index 정석 4항목(수면·피로·근육통·스트레스) 모두 선택 시 정확한 점수 산출
     function isMorningComplete() {
       return state.sleep !== null && state.fatigue !== null && state.energy !== null && state.stress !== null;
     }
@@ -676,8 +675,45 @@
       } else if (state.activeSheet === 'wearable') {
         title = '웨어러블 (선택)';
         body = '<div class="grid grid-cols-3 gap-2"><div><div class="text-[10px] text-slate-400 mb-1">회복도(%)</div><input id="whoopRecovery" type="number" value="' + state.whoopRecovery + '" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" /></div><div><div class="text-[10px] text-slate-400 mb-1">HRV</div><input id="whoopHrv" type="number" value="' + state.whoopHrv + '" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" /></div><div><div class="text-[10px] text-slate-400 mb-1">수면(h)</div><input id="sleepHours" type="number" step="0.1" value="' + state.sleepHours + '" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white" /></div></div>';
+      } else if (state.activeSheet === 'recordDetail') {
+        var rec = db.records.find(function(x) { return String(x.id) === String(state.selectedRecordId); });
+        if (!rec) return '';
+        title = rec.date + ' ' + (rec.time || '') + ' · ' + getCheckTypeLabel(rec.checkType);
+        var rows = [];
+        if (rec.checkType === 'morning') {
+          rows.push(['준비도 점수', rec.score !== null ? rec.score + '점' : '미입력']);
+          rows.push(['수면의 질', rec.sleep !== null ? rec.sleep + ' / 5' : '-']);
+          rows.push(['전신 피로도', rec.fatigue !== null ? rec.fatigue + ' / 5' : '-']);
+          rows.push(['근육통(전체)', rec.energy !== null ? rec.energy + ' / 5' : '-']);
+          rows.push(['스트레스/기분', rec.stress !== null ? rec.stress + ' / 5' : '-']);
+        } else if (rec.checkType === 'post') {
+          if (rec.isRestDay) {
+            rows.push(['유형', '휴식일 (' + restTypeLabel(rec.restType) + ')']);
+          } else {
+            rows.push(['오늘 체감', rec.feel || '-']);
+            rows.push(['운동 부위', toArr(rec.workoutParts).length ? toArr(rec.workoutParts).join(', ') : '-']);
+            rows.push(['RPE / 시간', (rec.rpe !== null ? rec.rpe : '-') + ' / ' + (rec.duration !== null ? rec.duration + '분' : '-') + (rec.sRPE !== null ? ' (sRPE ' + rec.sRPE + ')' : '')]);
+          }
+        } else {
+          rows.push(['남은 피로도', rec.fatigue !== null ? rec.fatigue + ' / 5' : '-']);
+          rows.push(['스트레스', rec.stress !== null ? rec.stress + ' / 5' : '-']);
+        }
+        rows.push(['통증 부위', formatPainMapText(rec.painLevels || normalizeLevelMap(rec.pain, null))]);
+        rows.push(['근육통 부위', formatDomsMapText(rec.domsLevels || normalizeLevelMap(rec.doms, null))]);
+        rows.push(['치료/처치', toArr(rec.treatments).length ? toArr(rec.treatments).join(', ') : '없음']);
+        rows.push(['보충제/루틴', toArr(rec.supps).length ? toArr(rec.supps).join(', ') : '없음']);
+        if (rec.memo) rows.push(['메모', rec.memo]);
+
+        body = '<div class="space-y-2 mb-3">' + rows.map(function(pair) {
+          return '<div class="flex justify-between gap-3 py-1.5 border-b border-slate-800/80 text-xs"><span class="text-slate-400 shrink-0">' + pair[0] + '</span><span class="text-slate-100 text-right">' + escapeHtml(pair[1]) + '</span></div>';
+        }).join('') + '</div>';
+        if (rec.aiReply && rec.aiReply.trim()) {
+          body += '<div class="mt-3 p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200">'
+            + '<div class="text-[10px] font-bold text-blue-400 mb-1.5">저장된 AI 코칭</div>'
+            + formatMarkdown(rec.aiReply) + '</div>';
+        }
       }
-      return '<div class="sheet-backdrop" data-action="closeSheetBackdrop"><div class="sheet-panel"><div class="w-10 h-1 bg-slate-700 rounded-full mx-auto mb-3"></div><div class="flex items-center justify-between mb-3"><span class="text-sm font-bold text-white">' + title + '</span><button type="button" data-action="closeSheet" class="p-1 text-slate-400">' + ICONS.close + '</button></div>' + body + '<button type="button" data-action="closeSheet" class="w-full mt-4 py-2.5 rounded-xl bg-blue-600 text-xs font-bold text-white">완료</button></div></div>';
+      return '<div class="sheet-backdrop" data-action="closeSheetBackdrop"><div class="sheet-panel"><div class="w-10 h-1 bg-slate-700 rounded-full mx-auto mb-3"></div><div class="flex items-center justify-between mb-3"><span class="text-sm font-bold text-white">' + title + '</span><button type="button" data-action="closeSheet" class="p-1 text-slate-400">' + ICONS.close + '</button></div>' + body + '<button type="button" data-action="closeSheet" class="w-full mt-4 py-2.5 rounded-xl bg-blue-600 text-xs font-bold text-white">닫기</button></div></div>';
     }
 
     function renderBottomNav() {
@@ -731,7 +767,6 @@
             }).join('') + '</div>';
           }
 
-          // Hooper Index 정석 4개 필수 항목 (한 화면 컴팩트 배치)
           html += '<div class="surface p-3.5 mb-2.5">'
             + renderCompactRateRow('수면의 질 · 5=푹 잠', 'sleep', state.sleep)
             + renderCompactRateRow('전신 피로도 · 5=가벼움', 'fatigue', state.fatigue)
@@ -774,10 +809,10 @@
       } else if (state.tab === 'history') {
         html += renderWeeklyCard() + '<div class="space-y-2">' + (db.records.slice().reverse().map(function(r) {
           var badge = r.isRestDay ? restTypeLabel(r.restType) : (r.checkType === 'post' ? (r.feel || ('sRPE ' + (r.sRPE || '-'))) : ((r.score !== null ? r.score + '점' : '-')));
-          return '<div class="surface p-3.5"><div class="flex justify-between mb-1"><span class="text-xs font-bold text-white">' + r.date + ' · ' + getCheckTypeLabel(r.checkType) + '</span><span class="text-xs font-semibold text-blue-400">' + badge + '</span></div>'
+          return '<div class="surface p-3.5 cursor-pointer" data-action="openRecordDetail" data-val="' + r.id + '"><div class="flex justify-between mb-1"><span class="text-xs font-bold text-white">' + r.date + ' · ' + getCheckTypeLabel(r.checkType) + '</span><span class="text-xs font-semibold text-blue-400">' + badge + '</span></div>'
             + '<div class="text-[11px] text-slate-400">' + r.position + ' · ' + r.phase + (toArr(r.workoutParts).length ? ' · ' + toArr(r.workoutParts).join(', ') : '') + '</div>'
             + (r.memo ? '<div class="text-[11px] text-slate-300 mt-1">"' + escapeHtml(r.memo) + '"</div>' : '')
-            + '<div class="mt-2 pt-2 border-t border-slate-800/80 text-right"><button type="button" data-action="deleteRecord" data-val="' + r.id + '" class="text-[10px] text-slate-500">삭제</button></div></div>';
+            + '<div class="mt-2 pt-2 border-t border-slate-800/80 flex justify-between items-center"><span class="text-[10px] text-blue-400/90">눌러서 상세 보기</span><button type="button" data-action="deleteRecord" data-val="' + r.id + '" class="text-[10px] text-slate-500 px-1.5 py-0.5">삭제</button></div></div>';
         }).join('') || '<div class="text-center text-xs text-slate-500 py-8">기록이 없습니다.</div>') + '</div>';
       } else if (state.tab === 'coach') {
         html += '<div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800 mb-3">'
@@ -834,6 +869,7 @@
       else if (a === 'coachMode') { state.coachMode = v; render(); }
       else if (a === 'openSheet') { state.activeSheet = v; render(); }
       else if (a === 'closeSheet') { state.activeSheet = null; render(); }
+      else if (a === 'openRecordDetail') { state.selectedRecordId = v; state.activeSheet = 'recordDetail'; render(); }
       else if (a === 'toggleScoreDetail') { state.scoreDetailOpen = !state.scoreDetailOpen; render(); }
       else if (a === 'rate') { state[f] = Number(v); render(); }
       else if (a === 'setFeel') { state.feel = v; render(); }
@@ -859,7 +895,7 @@
       else if (a === 'saveAndAskAI') { await saveRecord(); state.tab = 'coach'; state.coachMode = 'daily'; runAskAI(); }
       else if (a === 'askAI') { runAskAI(); }
       else if (a === 'generateWeeklyProgram') { runGenerateWeeklyProgram(); }
-      else if (a === 'deleteRecord') { if (!confirm('삭제할까요?')) return; db.records = db.records.filter(function(r) { return String(r.id) !== String(v); }); saveDB(); await deleteRecordFromCloud(v); showToast('삭제됨'); }
+      else if (a === 'deleteRecord') { e.stopPropagation(); if (!confirm('삭제할까요?')) return; db.records = db.records.filter(function(r) { return String(r.id) !== String(v); }); saveDB(); await deleteRecordFromCloud(v); showToast('삭제됨'); }
       else if (a === 'copyReport') { if (navigator.clipboard) navigator.clipboard.writeText(buildCoachReport()).then(function() { showToast('리포트 복사 완료'); }); }
       else if (a === 'saveReportImage') { var card = document.getElementById('weeklyReportCapture'); if (card && typeof html2canvas === 'function') html2canvas(card, { backgroundColor: '#090d16', scale: 2 }).then(function(c) { var link = document.createElement('a'); link.download = 'weekly-report.png'; link.href = c.toDataURL('image/png'); link.click(); }); }
       else if (a === 'signIn') { if (sb) { var si = await sb.auth.signInWithPassword({ email: state.authEmail.trim(), password: state.authPassword }); showToast(si.error ? '로그인 실패' : '로그인 완료'); render(); } }
