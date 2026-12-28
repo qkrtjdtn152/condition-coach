@@ -40,13 +40,14 @@ export default async function handler(req, res) {
 - 주간 가이드는 매일 같은 강도로 짜지 말고 강-강-약-강-강처럼 강약 파동을 줘.
 
 [중복 방지 & 근거 작성]
-- 최근 3일 타임라인에 나온 종목과 겹치지 않게 종목을 바꿔서 골라줘.
+- [최근 3일 수행 종목]에 적힌 종목과 겹치지 않게 종목을 바꿔서 골라줘.
 - 각 종목마다 "왜 이 운동인지" 한 줄 근거를 종목 특성에 맞게 전부 다르게 써줘. 같은 문장을 복사해서 반복하지 마.
 - 첫 섹션(오늘의 판단)에서 오늘 세션이 왜 이 정도 강도·볼륨인지, 여기서 더 하면 뭐가 나빠지는지(피로 누적, 내일 점수 하락 등) 짧게 설명해.
 - 반대로 컨디션이 좋은 날에는 왜 강도를 올리는지(신경계·근력 적응 극대화 등) 명확히 말해줘.
 
 [출력 포맷 규칙 - 모바일 가독성 최우선]
 - 마크다운 기호(*, **, #, \`, >)와 단독 구분선(--, ---)을 절대 쓰지 마.
+- 섹션 요약 줄은 반드시 "요약: ..."으로 시작해.
 - 괄호 안 장황한 부연설명을 줄이고, 한 문장은 45자 내외, 항목당 2줄 이내로 끊어.
 - post_review 모드일 때는 반드시 아래 3줄 형식만 출력해:
   판정: [적정/주의/과부하] - 핵심 근거 1줄
@@ -62,6 +63,7 @@ export default async function handler(req, res) {
 `.trim();
 
     const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
+    const retryableStatuses = [404, 429, 500, 502, 503];
     let data = null;
     let usedModel = models[0];
     let lastStatus = 500;
@@ -87,7 +89,7 @@ export default async function handler(req, res) {
       data = await response.json();
       lastStatus = response.status;
       if (response.ok) break;
-      if (response.status !== 404) {
+      if (!retryableStatuses.includes(response.status)) {
         return res.status(response.status).json({
           error: data?.error?.message || `Gemini API 오류 (${response.status})`
         });
