@@ -787,6 +787,22 @@
       }).join('\n');
     }
 
+    function getRecent3DayExercisesText() {
+      var allowedDates = [getLocalDateStr(-1), getLocalDateStr(-2), getLocalDateStr(-3)];
+      var names = [], seen = {};
+      db.records.forEach(function(r){
+        if (!r || allowedDates.indexOf(r.date) < 0 || !r.aiReply) return;
+        String(r.aiReply).split(/\r?\n/).forEach(function(line){
+          var card = extractExerciseCard(line);
+          if (card && card.hasVideo && !seen[card.name]) {
+            seen[card.name] = true;
+            names.push(card.name);
+          }
+        });
+      });
+      return names.length ? names.join(', ') : '최근 3일 수행 종목 기록 없음';
+    }
+
     function getRecent7DayScoreTrend() {
       var list = db.records.filter(function(r){ return r && r.checkType === 'morning' && typeof r.score === 'number'; }).slice(-7);
       if (!list.length) return '최근 7일 아침 점수 기록 없음(데이터 부족)';
@@ -839,7 +855,7 @@
       if (state.checkType === 'post') {
         return '[역할] EPL 1군 피지컬 코치가 선수에게 직접 말하는 구어체로 리뷰해줘. 보고서 말투(~합니다, 반영합니다) 금지. 통증 부위는 질환명 단정 금지.\n[선수 정보] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + getMdContextText() + ')\n[오늘 완료 내역] 휴식일:' + (state.isRestDay?'YES':'NO') + ' · 부위:' + partsTxt + ' · 체감:' + (state.feel||'-') + ' · RPE:' + (state.rpe||'-') + ' · 시간:' + (state.duration||'-') + '분\n[통증/근육통] 통증:' + formatPainMap(state.painLevels) + ' / 근육통:' + formatDomsMap(state.domsLevels) + '\n[제외/대체] ' + subTxt + '\n[최근 7일 추이] ' + getRecent7DayScoreTrend() + '\n\n판정: [적정/주의/과부하] - 코치 말투 한 줄\n다음 세션: [증량/유지/감량] - 조건 한 줄\n오늘 밤 액션: 핵심 2가지';
       }
-      return '[역할] 너는 EPL 1군 피지컬 코치야. 선수에게 직접 말하듯 자연스러운 구어체("오늘은 이렇게 가자", "~해", "~야")로 써줘. 보고서 말투 금지.\n[원칙] 1) 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. 2) 통증 부위 질환명 단정 금지. 3) ' + (hasWeight ? '기준 중량 기반 kg 표기 가능.' : '기준 중량이 없으니 kg를 절대 만들지 말고 RPE만 적어줘.') + ' 4) ' + offRule + ' 5) 점수가 낮을 때 왜 더 안 하는지(내일 점수 하락 등)와 컨디션 좋을 때 왜 강도를 올리는지 짧게 설명.\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + subTxt + '\n[기준 중량] ' + big3Txt + '\n[스타일 비중] ' + styleRule.focus + '\n[7일 추이] ' + getRecent7DayScoreTrend() + '\n\n### 오늘의 판단\n> 요약: 오늘은 이렇게 가자 + 점수와 통증·시즌 반영 이유 + 볼륨 상한/증량 이유\n### 세션 구성\n> 요약: 블록별 목적과 총 시간 배분\n### 종목별 처방\n> 요약: 휴식 시간과 진행 팁\n- **종목명** | N세트×횟수 | RPE | 실행 큐\n### 주의사항\n> 요약: 통증 부위 주의점과 대체 이유\n### 내일 체크 포인트\n> 요약: 내일 아침 볼 지표';
+      return '[역할] 너는 EPL 1군 피지컬 코치야. 선수에게 직접 말하듯 자연스러운 구어체("오늘은 이렇게 가자", "~해", "~야")로 써줘. 보고서 말투 금지.\n[원칙] 1) 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. 2) 통증 부위 질환명 단정 금지. 3) ' + (hasWeight ? '기준 중량 기반 kg 표기 가능.' : '기준 중량이 없으니 kg를 절대 만들지 말고 RPE만 적어줘.') + ' 4) ' + offRule + ' 5) 점수가 낮을 때 왜 더 안 하는지(내일 점수 하락 등)와 컨디션 좋을 때 왜 강도를 올리는지 짧게 설명.\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + subTxt + '\n[기준 중량] ' + big3Txt + '\n[스타일 비중] ' + styleRule.focus + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[7일 추이] ' + getRecent7DayScoreTrend() + '\n\n아래 5개 섹션 제목과 형식을 그대로 써줘:\n오늘의 판단\n요약: 오늘은 이렇게 가자 + 점수와 통증·시즌 반영 이유 + 볼륨 상한/증량 이유\n세션 구성\n요약: 블록별 목적과 총 시간 배분\n종목별 처방\n요약: 휴식 시간과 진행 팁\n- 종목명 | N세트×횟수 | RPE | 실행 큐\n근거: 왜 이 운동인지 한 줄 근거\n주의사항\n요약: 통증 부위 주의점과 대체 이유\n내일 체크 포인트\n요약: 내일 아침 볼 지표';
     }
 
     function buildNutritionPrompt() {
@@ -852,9 +868,9 @@
       var subs = getAllSubstitutions(), det = getUnifiedReadinessDetail(), sc = det.score, styleRule = getStyleProgramRule(state.style);
       var modeKo = state.seasonMode === 'inseason' ? '시즌 중' : (state.seasonMode === 'camp' ? '전지훈련' : '비시즌');
       var useMdFormat = (state.seasonMode === 'inseason' || Boolean(getTodayMdTag()));
-      var ruleLine = useMdFormat ? '반드시 MD-5, MD-4, MD-3, MD-2, MD-1, MD, MD+1, MD+2 순서대로 중복 없이 각 1개씩 "### MD-5: 한 줄 주제" 형식으로 작성해줘.' : '비시즌 주간은 강-강-약-강-강 파동이 되도록 월~금 강약 차이를 두고, 전지훈련/비시즌 중복 없이 "### 월요일: 한 줄 주제" 형식으로 작성해줘.';
+      var ruleLine = useMdFormat ? '반드시 MD-5, MD-4, MD-3, MD-2, MD-1, MD, MD+1, MD+2 순서대로 중복 없이 각 1개씩 "MD-5: 한 줄 주제" 형식으로 작성해줘.' : '비시즌 주간은 강-강-약-강-강 파동이 되도록 월~금 강약 차이를 두고, 전지훈련/비시즌 중복 없이 "월요일: 한 줄 주제" 형식으로 작성해줘.';
       var offRule = state.seasonMode === 'offseason' ? '비시즌 메인 종목은 바벨 스쿼트·데드리프트·벤치프레스·풀업 중심, 점프·착지는 보조, 세션 총 시간 75~90분, 저점수 시 세트 수만 소폭 감량.' : '';
-      return '[역할] EPL 1군 피지컬 코치 구어체. 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. ' + (hasAnyBaseWeight() ? '' : '기준 중량 미입력이므로 kg 생략, RPE만 표기. ') + offRule + '\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + '/' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[규칙] ' + ruleLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + (subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'없음') + '\n[스타일 비중] ' + styleRule.focus + '\n### ' + (useMdFormat ? 'MD-5' : '요일') + ': 한 줄 주제\n> 요약: 목적 · 휴식 · 주의사항\n- **종목명** | N세트×횟수 | RPE | 실행 큐';
+      return '[역할] EPL 1군 피지컬 코치 구어체. 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. ' + (hasAnyBaseWeight() ? '' : '기준 중량 미입력이므로 kg 생략, RPE만 표기. ') + offRule + '\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + '/' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[규칙] ' + ruleLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + (subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'없음') + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[스타일 비중] ' + styleRule.focus + '\n' + (useMdFormat ? 'MD-5' : '월요일') + ': 한 줄 주제\n요약: 목적 · 휴식 · 주의사항\n- 종목명 | N세트×횟수 | RPE | 실행 큐';
     }
 
     function isNonExerciseItem(name) {
@@ -890,12 +906,16 @@
     var isNutritionModeGuard = false;
     function renderBlockCards(lines, blockKey, isFirstBlock) {
       var prefSuffix = db.videoPrefs.length ? (' ' + db.videoPrefs[0]) : '', metaLines = [], exLines = [];
-      lines.forEach(function(raw){ var l = raw.trim(); if (/^>\s*/.test(l)) metaLines.push(l.replace(/^>\s*/,'')); else exLines.push(l); });
+      lines.forEach(function(raw){
+        var l = raw.trim();
+        if (/^(?:>\s*)?요약\s*:/.test(l)) metaLines.push(l.replace(/^(?:>\s*)?요약\s*:\s*/, ''));
+        else if (/^>\s*/.test(l)) metaLines.push(l.replace(/^>\s*/, ''));
+        else exLines.push(l);
+      });
       var det = getUnifiedReadinessDetail(), ctx = getSessionContextSummary(det), headParts = metaLines.slice();
       if (isFirstBlock && !isNutritionModeGuard) headParts.unshift(ctx.overview + ' ' + ctx.tradeOff);
       var headMeta = headParts.length ? '<div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 mb-2.5 leading-relaxed">' + escapeHtml(headParts.join(' · ')) + '</div>' : '';
 
-      // 종목 카드 + 바로 뒤따르는 근거/설명 줄을 카드 안으로 통합 (카드 밖 중복 불릿 제거)
       var items = [];
       var lastCardItem = null;
       exLines.forEach(function(line){
@@ -907,19 +927,19 @@
         } else {
           var cleanedNote = sanitizeCoachText(line.replace(/^\s*[-*•·]\s*/, '').replace(/^(?:근거|이유|왜\s*이\s*운동인지|포인트)\s*:\s*/, ''));
           if (!cleanedNote) return;
-          if (lastCardItem) {
-            lastCardItem.extraNotes.push(cleanedNote);
-          } else {
-            items.push({ type: 'bullet', text: cleanedNote });
-          }
+          if (lastCardItem) lastCardItem.extraNotes.push(cleanedNote);
+          else items.push({ type: 'bullet', text: cleanedNote });
         }
       });
 
+      var todayPrefix = getLocalDateStr(0);
       var hasMissingWeightNotice = false;
       var bodyHtml = items.map(function(item, exIdx){
         if (item.type === 'card') {
           var card = item.card;
-          var q = card.name + ' 자세 방법' + prefSuffix, exKey = blockKey + '_ex_' + exIdx, doneSets = db.blockSets[exKey] || 0;
+          var q = card.name + ' 자세 방법' + prefSuffix;
+          var exKey = todayPrefix + '_' + blockKey + '_ex_' + exIdx;
+          var doneSets = db.blockSets[exKey] || 0;
           var setCount = parseSetCountFromMeta(card.meta);
           var metaText = cleanExerciseMetaForWeight(card.meta);
           if (!hasAnyBaseWeight() && card.hasVideo) hasMissingWeightNotice = true;
