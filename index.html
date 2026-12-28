@@ -38,7 +38,7 @@
     .chip-pain-3 { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
     .chip-doms-1 { background: #fef9c3; border-color: #eab308; color: #854d0e; }
     .chip-doms-2 { background: #ffedd5; border-color: #f59e0b; color: #9a3412; }
-    .chip-doms-3 { background: #fee2e2; border-color: #ea580c; color: #9a3412; }
+    .chip-doms-3 { background: #fee2e2; border-color: #ea580c; color: #9a1b1b; }
     .chip-rest-active { background: #e0f2fe; border-color: #0ea5e9; color: #0369a1; }
     .ai-md h3 { font-size: 15px; font-weight: 800; color: #1d4ed8; margin: 0; }
     .ai-md strong { color: #0f172a; font-weight: 700; }
@@ -156,6 +156,10 @@
       camp: ['체력/기초 적응', '고강도 2탕', '전술/연습경기'],
       inseason: ['MD-5', 'MD-4', 'MD-3', 'MD-2', 'MD-1', 'MD(경기당일)', 'MD+1(다음날)']
     };
+    var DEFAULT_VIDEO_EXERCISES = [
+      '90/90 히프 모빌리티', '밴드 레그 컬', '버드 독', '글루트 브릿지',
+      '힙 쓰러스트', '노르딕 햄스트링', '사이드 플랭크', '데드 버그'
+    ];
 
     var toArr = function(v) { return Array.isArray(v) ? v : (typeof v === 'string' && v.trim() ? v.split(',').map(function(s){return s.trim();}).filter(Boolean) : []); };
     var escapeHtml = function(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
@@ -416,6 +420,28 @@
       return '[대상] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.position + '(' + state.role + '/' + state.style + ')\n[모드] ' + modeKo + ' (' + state.phase + ') · 규칙: ' + ruleLine + '\n[제외/대체] ' + (subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'없음') + '\n### 요일 - 세션 목표\n> 요약: 목적 · 휴식 · 진행팁\n- **종목명** | 세트×횟수 | 강도/RPE | 핵심 자세 큐';
     }
 
+    function extractExerciseCard(line) {
+      var raw = sanitizeCoachText(line).replace(/^[-*•·\d.)\s]+/, '').trim();
+      if (!raw || /^목적\s*:/.test(raw) || /^진행팁\s*:/.test(raw) || /^휴식\s*:/.test(raw) || /^오늘의 판단/.test(raw)) {
+        return null;
+      }
+      var m = raw.match(/^\*\*([^*|]+)\*\*\s*(?:\|\s*(.*))?$/);
+      if (m && m[1]) {
+        return { name: m[1].trim(), meta: (m[2] || '').trim() };
+      }
+      if (raw.indexOf('|') > 0) {
+        var parts = raw.split('|').map(function(x){ return x.trim(); });
+        if (parts[0] && parts[0].length <= 36) {
+          return { name: parts[0], meta: parts.slice(1).join(' · ') };
+        }
+      }
+      var known = DEFAULT_VIDEO_EXERCISES.find(function(k){ return raw.indexOf(k) >= 0; });
+      if (known) {
+        return { name: known, meta: raw === known ? '' : raw };
+      }
+      return null;
+    }
+
     function renderBlockCards(lines, blockKey) {
       var prefSuffix = db.videoPrefs.length ? (' ' + db.videoPrefs[0]) : '';
       var doneSets = db.blockSets[blockKey] || 0;
@@ -423,10 +449,10 @@
       lines.forEach(function(raw){ var l = raw.trim(); if (/^>\s*/.test(l)) metaLines.push(l.replace(/^>\s*/,'')); else exLines.push(l); });
       var headMeta = metaLines.length ? '<div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 mb-2.5 leading-relaxed">' + escapeHtml(metaLines.join(' · ')) + '</div>' : '';
       var cards = exLines.map(function(line){
-        var m = line.match(/^[-*•]\s*\*\*([^*|]+)\*\*\s*(?:\|\s*(.*))?$/);
-        if (m && m[1]) {
-          var name = m[1].trim(), meta = (m[2]||'').trim(), q = name + ' 자세 방법' + prefSuffix;
-          return '<div class="ex-card"><div class="min-w-0"><div class="text-[15px] font-bold text-slate-900">' + escapeHtml(name) + '</div>' + (meta?'<div class="text-xs text-slate-600 mt-1 leading-relaxed">' + escapeHtml(meta.replace(/\|/g,' · ')) + '</div>':'') + '</div><button type="button" data-action="openVideo" data-query="' + escapeHtml(q) + '" class="px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-600 shrink-0">영상</button></div>';
+        var card = extractExerciseCard(line);
+        if (card) {
+          var q = card.name + ' 자세 방법' + prefSuffix;
+          return '<div class="ex-card"><div class="min-w-0"><div class="text-[15px] font-bold text-slate-900">' + escapeHtml(card.name) + '</div>' + (card.meta?'<div class="text-xs text-slate-600 mt-1 leading-relaxed">' + escapeHtml(card.meta.replace(/\|/g,' · ')) + '</div>':'') + '</div><button type="button" data-action="openVideo" data-query="' + escapeHtml(q) + '" class="px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-600 shrink-0">영상</button></div>';
         }
         return '<div class="md-li"><span class="md-dot">•</span><span>' + escapeHtml(sanitizeCoachText(line.replace(/^[-*•]\s*/,''))) + '</span></div>';
       }).join('');
@@ -446,8 +472,19 @@
 
     function getRecommendedVideos() {
       var src = state.aiReply || db.weeklyProgramReply || '', pref = db.videoPrefs.length ? (' ' + db.videoPrefs[0]) : '';
-      var found = [], seen = {}, re = /[-*•]\s*\*\*([^*|]+)\*\*/g, m;
-      while ((m = re.exec(src)) !== null) { var n = m[1].trim(); if (n && !seen[n] && found.length < 8) { seen[n] = true; found.push({ title: n, query: n + ' 자세 방법' + pref }); } }
+      var found = [], seen = {};
+      src.split(/\r?\n/).forEach(function(line){
+        var card = extractExerciseCard(line);
+        if (card && !seen[card.name] && found.length < 8) {
+          seen[card.name] = true;
+          found.push({ title: card.name, query: card.name + ' 자세 방법' + pref });
+        }
+      });
+      if (!found.length) {
+        DEFAULT_VIDEO_EXERCISES.forEach(function(name){
+          found.push({ title: name, query: name + ' 자세 방법' + pref });
+        });
+      }
       return found;
     }
 
@@ -708,4 +745,3 @@
   <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');</script>
 </body>
 </html>
-
