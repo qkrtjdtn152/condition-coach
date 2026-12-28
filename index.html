@@ -205,7 +205,7 @@
       suppsMorning: toArr(db.lastPrefs.suppsMorning).slice(), customInput: '', memo: '', toast: '',
       calYear: nowObj.getFullYear(), calMonth: nowObj.getMonth(),
       aiReply: db.lastPhysicalReply || '', postReviewReply: db.lastPostReviewReply || '', nutritionReply: db.lastNutritionReply || '',
-      aiError: false, aiLoading: false, nutritionLoading: false, weeklyLoading: false,
+      aiError: '', aiLoading: false, nutritionLoading: false, weeklyLoading: false,
       user: null, authEmail: '', authPassword: ''
     };
 
@@ -416,14 +416,21 @@
       var isPostReview = (mode === 'physical' && state.checkType === 'post');
       var prompt = mode==='nutrition' ? buildNutritionPrompt() : (mode==='weekly' ? buildWeeklyPrompt() : buildPhysicalPrompt());
       if (mode==='nutrition') state.nutritionLoading = true; else if (mode==='weekly') state.weeklyLoading = true; else state.aiLoading = true;
-      state.aiError = false; render();
+      state.aiError = ''; render();
       fetch('/api/coach', {
         method: 'POST',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt: prompt, mode: isPostReview ? 'post_review' : mode })
       })
-        .then(function(r){return r.json();})
+        .then(function(r){
+          return r.text().then(function(txt){
+            var d = null;
+            try { d = JSON.parse(txt); } catch (e) {}
+            if (!r.ok) throw new Error((d && d.error) || ('HTTP ' + r.status));
+            return d;
+          });
+        })
         .then(function(d){
           state.aiLoading = state.nutritionLoading = state.weeklyLoading = false;
           if (d && d.reply) {
@@ -432,10 +439,18 @@
             else if (isPostReview) { state.postReviewReply = d.reply; db.lastPostReviewReply = d.reply; saveRecord('리뷰 완료'); }
             else { state.aiReply = d.reply; db.lastPhysicalReply = d.reply; saveRecord('코칭 완료'); }
             saveDB();
-          } else state.aiError = true;
+          } else {
+            state.aiError = '응답에 reply가 없습니다.';
+            showToast('리뷰 실패');
+          }
           render();
         })
-        .catch(function(){ state.aiLoading = state.nutritionLoading = state.weeklyLoading = false; state.aiError = true; render(); });
+        .catch(function(err){
+          state.aiLoading = state.nutritionLoading = state.weeklyLoading = false;
+          state.aiError = (err && err.message) || '요청 실패';
+          showToast('리뷰 실패: ' + state.aiError);
+          render();
+        });
     }
 
     function renderCompactRateRow(label, field, value) {
@@ -496,10 +511,15 @@
           var activeText = isPostMode ? state.postReviewReply : state.aiReply;
           var btnLabel = state.aiLoading ? '생성 중...' : (isPostMode ? '운동 후 리뷰 받기' : '피지컬 코칭 받기');
           html += '<div class="surface p-4 mb-3 flex gap-2"><button type="button" data-action="askPhysical" class="flex-1 py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">'+btnLabel+'</button>'+(activeText?'<button type="button" data-action="copyPhysical" class="px-4 py-3.5 rounded-xl bg-slate-100 border text-xs font-bold">평문 복사</button>':'')+'</div>';
+          if (state.aiError) {
+            html += '<div class="surface p-3.5 mb-3 border-rose-300 bg-rose-50 text-xs font-bold text-rose-700">리뷰 생성 실패 · '+escapeHtml(String(state.aiError))+'</div>';
+          }
           if (activeText) {
             html += isPostMode
               ? '<div class="surface p-4 mb-3 border-sky-200 bg-sky-50/60"><div class="text-xs font-extrabold text-sky-800 mb-2">운동 후 리뷰 · 부하 판정</div><div class="text-[13.5px] leading-relaxed whitespace-pre-line text-slate-800">'+escapeHtml(toPlainText(activeText))+'</div></div>'
               : formatCoachPlan(activeText,false);
+          } else if (!state.aiLoading && !state.aiError) {
+            html += '<div class="surface p-4 mb-3 text-xs text-slate-500 text-center">'+(isPostMode?'아직 오늘 운동 후 리뷰가 없습니다. 위 버튼을 눌러 생성하세요.':'아직 피지컬 코칭 결과가 없습니다. 위 버튼을 눌러 생성하세요.')+'</div>';
           }
         } else if (state.coachSub==='nutrition') {
           html += '<div class="surface p-4 mb-3"><button type="button" data-action="askNutrition" class="w-full py-3.5 rounded-xl bg-emerald-600 text-xs font-bold text-white">'+(state.nutritionLoading?'영양 분석 중...':'영양 코칭 받기')+'</button></div>'+(state.nutritionReply?formatCoachPlan(state.nutritionReply,true):'');
