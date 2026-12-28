@@ -137,8 +137,95 @@
       ]}
     ];
 
-    var ROLES = { GK: ['스위퍼형 GK', '샷스토퍼 GK', '빌드업 GK'], DF: ['센터백(CB)', '사이드백(FB)', '윙백(WB)'], MF: ['박스투박스(B2B)', '홀딩(CDM)', '공격형(CAM)'], FW: ['스트라이커(ST)', '윙어', '세컨드 스트라이커'] };
-    var STYLES = ['스피드형', '민첩형', '파워형', '지구력형'];
+    var ROLES = {
+      GK: ['GK'],
+      DF: ['센터백', '사이드백'],
+      MF: ['수비형 미드필더', '중앙 미드필더', '공격형 미드필더'],
+      FW: ['윙어', '스트라이커']
+    };
+    var ROLE_STYLES = {
+      'GK': [
+        { name: '민첩·잔스텝형', desc: '빠른 발놀림과 연쇄 리액션 세이브' },
+        { name: '파워·폭발형', desc: '강한 지면 반력과 넓은 다이빙 범위' },
+        { name: '스위퍼형', desc: '높은 수비 라인 커버와 뒷공간 차단' },
+        { name: '공중볼형', desc: '크로스·세트피스 안정적 장악' }
+      ],
+      '센터백': [
+        { name: '파이터형', desc: '강한 대인 경합과 적극적인 몸싸움' },
+        { name: '빌드업형', desc: '후방 패스 전개와 탈압박 주도' },
+        { name: '커버형', desc: '빠른 배후 공간 커버와 라인 조율' },
+        { name: '스토퍼형', desc: '전진 압박과 상대 공격수 밀착 차단' }
+      ],
+      '사이드백': [
+        { name: '활동량형', desc: '공수 끊임없는 오버래핑과 복귀' },
+        { name: '스피드형', desc: '뒷공간 침투와 1대1 돌파' },
+        { name: '연계형', desc: '인버티드 움직임과 중원 패스 연결' },
+        { name: '수비형', desc: '측면 1대1 봉쇄와 안정적 라인 유지' }
+      ],
+      '수비형 미드필더': [
+        { name: '홀딩형', desc: '포백 보호와 중앙 공간 차단' },
+        { name: '파괴형', desc: '강한 압박과 볼 탈취 중심 수비' },
+        { name: '딥라잉 플레이메이커형', desc: '후방 경기 조율과 롱패스 배급' },
+        { name: '박스투박스형', desc: '넓은 커버 범위와 공수 전환 가담' }
+      ],
+      '중앙 미드필더': [
+        { name: '박스투박스형', desc: '전 구간 왕복 활동량과 공수 연결' },
+        { name: '플레이메이커형', desc: '템포 조절과 창의적인 패스 전개' },
+        { name: '압박형', desc: '높은 에너지로 상대 빌드업 저지' },
+        { name: '침투형', desc: '하프스페이스와 박스 안 2선 침투' }
+      ],
+      '공격형 미드필더': [
+        { name: '플레이메이커형', desc: '결정적 킬패스와 공격 전개 조율' },
+        { name: '드리블형', desc: '좁은 공간 탈압박과 개인 돌파' },
+        { name: '침투·득점형', desc: '박스 안 타이밍 침투와 직접 마무리' },
+        { name: '압박형', desc: '전방 압박과 빠른 공수 전환 유도' }
+      ],
+      '윙어': [
+        { name: '스피드형', desc: '폭발적 가속과 측면 뒷공간 돌파' },
+        { name: '컷인형', desc: '안쪽으로 파고드는 드리블과 슈팅' },
+        { name: '크로스형', desc: '측면 벌리기와 정확한 크로스 공급' },
+        { name: '활동량·수비 가담형', desc: '측면 압박과 적극적인 수비 복귀' }
+      ],
+      '스트라이커': [
+        { name: '타깃형', desc: '피지컬 경합과 포스트플레이 버팀' },
+        { name: '침투형', desc: '수비 라인 깨는 뒷공간 스프린트' },
+        { name: '연계형', desc: '내려와 공을 받고 2선과 원투 연계' },
+        { name: '압박형', desc: '최전방 1차 압박과 활동량 중심' }
+      ]
+    };
+
+    function getStylesForRole(role) {
+      return ROLE_STYLES[role] || ROLE_STYLES['GK'];
+    }
+
+    function normalizePositionPrefs(prefs) {
+      var pos = ROLES[prefs.position] ? prefs.position : 'GK';
+      var role = prefs.role || '';
+      var style = prefs.style || '';
+
+      // 기존 스위퍼형 GK 등 구버전 값 자동 연동
+      if (role === '스위퍼형 GK') { pos = 'GK'; role = 'GK'; style = '스위퍼형'; }
+      else if (role === '샷스토퍼 GK') { pos = 'GK'; role = 'GK'; style = '민첩·잔스텝형'; }
+      else if (role === '빌드업 GK') { pos = 'GK'; role = 'GK'; style = '스위퍼형'; }
+      else if (role.indexOf('센터백') === 0) { pos = 'DF'; role = '센터백'; }
+      else if (role.indexOf('사이드백') === 0 || role.indexOf('윙백') === 0) { pos = 'DF'; role = '사이드백'; }
+      else if (role.indexOf('홀딩') === 0) { pos = 'MF'; role = '수비형 미드필더'; }
+      else if (role.indexOf('박스투박스') === 0) { pos = 'MF'; role = '중앙 미드필더'; }
+      else if (role.indexOf('공격형') === 0) { pos = 'MF'; role = '공격형 미드필더'; }
+      else if (role.indexOf('스트라이커') === 0 || role.indexOf('세컨드') === 0) { pos = 'FW'; role = '스트라이커'; }
+      else if (role.indexOf('윙어') === 0) { pos = 'FW'; role = '윙어'; }
+
+      if (ROLES[pos].indexOf(role) < 0) role = ROLES[pos][0];
+      var validStyles = getStylesForRole(role);
+      if (!validStyles.some(function(s){ return s.name === style; })) {
+        style = validStyles[0].name;
+      }
+      prefs.position = pos;
+      prefs.role = role;
+      prefs.style = style;
+      return prefs;
+    }
+
     var PAIN_SITES = {
       '하체/관절': ['발가락/발바닥', '발목(외측/내측)', '아킬레스건', '무릎(전방/슬개건)', '무릎(내측/외측)', '사타구니(내전근 건)', '고관절'],
       '상체/코어·GK': ['허리(요추)', '골반/천장관절', '어깨(회전근개)', '팔꿈치', '손목', '손가락']
@@ -264,7 +351,7 @@
         records: [], customMorningSupps: [],
         lastPhysicalReply: '', lastPostReviewReply: '', lastNutritionReply: '', weeklyProgramReply: '',
         videoPrefs: [], blockSets: {},
-        lastPrefs: { playerLevel: 'pro', seasonMode: 'offseason', phase: '기초 근력/체력', nextMatchDate: '', position: 'GK', role: ROLES.GK[0], style: STYLES[0], squatKg: '', deadliftKg: '', benchKg: '', stackNote: '', dietNote: '', suppsMorning: [] }
+        lastPrefs: { playerLevel: 'pro', seasonMode: 'offseason', phase: '기초 근력/체력', nextMatchDate: '', position: 'GK', role: 'GK', style: '스위퍼형', squatKg: '', deadliftKg: '', benchKg: '', stackNote: '', dietNote: '', suppsMorning: [] }
       };
     }
     function loadDB() {
@@ -279,6 +366,7 @@
           d.lastPrefs = Object.assign(d.lastPrefs, p.lastPrefs || {});
         }
       } catch (e) {}
+      d.lastPrefs = normalizePositionPrefs(d.lastPrefs);
       return d;
     }
     function saveDB() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {} }
@@ -529,7 +617,6 @@
     }
 
     function extractExerciseCard(line) {
-      // 목록 기호(-, *, •, 1., 2))만 제거하고 "90/90 ..." 같은 종목명 앞 숫자는 보존
       var raw = sanitizeCoachText(line).replace(/^\s*(?:[-*•·]\s*|\d+[.)]\s+)/, '').trim();
       if (!raw || /^목적\s*:/.test(raw) || /^진행팁\s*:/.test(raw) || /^휴식\s*:/.test(raw) || /^요약\s*:/.test(raw) || /^오늘의 판단/.test(raw)) {
         return null;
@@ -792,7 +879,8 @@
     function render() {
       var app = document.getElementById('app'), det = getUnifiedReadinessDetail(), sc = det.score, info = getReadinessInfo(sc), subs = getAllSubstitutions();
       var todayMorning = findTodayRecord('morning'), todayPost = findTodayRecord('post');
-      var html = '<div class="flex items-center justify-between mb-3"><div><h1 class="text-xl font-extrabold text-slate-900">컨디션 코치</h1><div class="text-xs text-slate-500 font-medium">'+(isYouth()?'유소년·대학':'프로')+' · '+state.position+' · '+state.role+' · '+state.phase+'</div></div><button type="button" data-action="tab" data-val="settings" class="px-3 py-1.5 rounded-full border bg-white text-xs font-bold text-slate-600 flex items-center gap-1">'+ICONS.cloud+'<span>'+(state.user?'동기화됨':'로그인')+'</span></button></div>';
+      var profileLine = (isYouth()?'유소년·대학':'프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + state.phase;
+      var html = '<div class="flex items-center justify-between mb-3"><div><h1 class="text-xl font-extrabold text-slate-900">컨디션 코치</h1><div class="text-xs text-slate-500 font-medium">'+escapeHtml(profileLine)+'</div></div><button type="button" data-action="tab" data-val="settings" class="px-3 py-1.5 rounded-full border bg-white text-xs font-bold text-slate-600 flex items-center gap-1">'+ICONS.cloud+'<span>'+(state.user?'동기화됨':'로그인')+'</span></button></div>';
 
       if (state.timerSec > 0) html += '<div class="surface p-3 mb-3 flex items-center justify-between border-blue-300 bg-blue-50"><span class="text-xs font-bold text-blue-800">휴식 타이머 · '+state.timerSec+'초 남음</span><button type="button" data-action="stopTimer" class="px-3 py-1 rounded-lg bg-blue-600 text-xs font-bold text-white">중지</button></div>';
 
@@ -863,8 +951,16 @@
         }
       } else {
         var phases = SEASON_PHASES[state.seasonMode] || SEASON_PHASES.offseason;
+        var subRoles = ROLES[state.position] || ROLES.GK;
+        var styleOpts = getStylesForRole(state.role);
         html += '<div class="surface p-4 mb-3"><div class="text-sm font-bold mb-2">선수 구분 · 시즌</div><div class="grid grid-cols-2 gap-1.5 mb-2"><button type="button" data-action="playerLevel" data-val="pro" class="py-2 rounded-xl text-xs font-bold border '+(!isYouth()?'chip-active':'chip-inactive')+'">프로·세미프로</button><button type="button" data-action="playerLevel" data-val="youth" class="py-2 rounded-xl text-xs font-bold border '+(isYouth()?'chip-active':'chip-inactive')+'">유소년·대학</button></div><div class="grid grid-cols-3 gap-1.5 mb-2">'+['offseason:비시즌','camp:전지훈련','inseason:시즌 중'].map(function(p){var x=p.split(':');return '<button type="button" data-action="seasonMode" data-val="'+x[0]+'" class="py-2 rounded-xl text-xs font-bold border '+(state.seasonMode===x[0]?'chip-active':'chip-inactive')+'">'+x[1]+'</button>';}).join('')+'</div><div class="flex flex-wrap gap-1.5 mb-2">'+phases.map(function(ph){return '<button type="button" data-action="phase" data-val="'+ph+'" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border '+(state.phase===ph?'chip-active':'chip-inactive')+'">'+ph+'</button>';}).join('')+'</div><input id="nextMatchInput" type="date" value="'+escapeHtml(state.nextMatchDate)+'" class="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs" /></div>'
-          + '<div class="surface p-4 mb-3"><div class="text-sm font-bold mb-2">포지션'+(!isYouth()?' · 3대 기준 중량':' · 안전 상한 적용')+'</div><div class="grid grid-cols-4 gap-1.5 '+(!isYouth()?'mb-3':'')+'">'+Object.keys(ROLES).map(function(p){return '<button type="button" data-action="position" data-val="'+p+'" class="py-2 rounded-xl text-xs font-bold border '+(state.position===p?'chip-active':'chip-inactive')+'">'+p+'</button>';}).join('')+'</div>'+(!isYouth()?'<div class="grid grid-cols-3 gap-2"><input id="squatKgInput" type="number" placeholder="스쿼트kg" value="'+escapeHtml(state.squatKg)+'" class="bg-slate-50 border rounded-xl px-2.5 py-2 text-xs" /><input id="deadliftKgInput" type="number" placeholder="데드kg" value="'+escapeHtml(state.deadliftKg)+'" class="bg-slate-50 border rounded-xl px-2.5 py-2 text-xs" /><input id="benchKgInput" type="number" placeholder="벤치kg" value="'+escapeHtml(state.benchKg)+'" class="bg-slate-50 border rounded-xl px-2.5 py-2 text-xs" /></div>':'')+'</div>'
+          + '<div class="surface p-4 mb-3"><div class="text-sm font-bold mb-2">포지션 · 플레이 스타일'+(!isYouth()?' · 3대 기준 중량':' · 안전 상한 적용')+'</div>'
+          + '<div class="grid grid-cols-4 gap-1.5 mb-3">'+Object.keys(ROLES).map(function(p){return '<button type="button" data-action="position" data-val="'+p+'" class="py-2 rounded-xl text-xs font-bold border '+(state.position===p?'chip-active':'chip-inactive')+'">'+p+'</button>';}).join('')+'</div>'
+          + '<div class="text-xs font-bold text-slate-500 mb-1.5">세부 포지션</div>'
+          + '<div class="flex flex-wrap gap-1.5 mb-3">'+subRoles.map(function(r){return '<button type="button" data-action="role" data-val="'+escapeHtml(r)+'" class="px-3 py-2 rounded-xl text-xs font-bold border chip '+(state.role===r?'chip-active':'chip-inactive')+'">'+escapeHtml(r)+'</button>';}).join('')+'</div>'
+          + '<div class="text-xs font-bold text-slate-500 mb-1.5">플레이 스타일</div>'
+          + '<div class="grid grid-cols-2 gap-1.5 '+(!isYouth()?'mb-3':'')+'">'+styleOpts.map(function(st){var on=(state.style===st.name);return '<button type="button" data-action="style" data-val="'+escapeHtml(st.name)+'" class="p-2.5 rounded-xl border text-left chip '+(on?'chip-active':'chip-inactive')+'"><div class="text-xs font-bold">'+escapeHtml(st.name)+'</div><div class="text-[10.5px] mt-0.5 leading-snug '+(on?'text-blue-100':'text-slate-500')+'">'+escapeHtml(st.desc)+'</div></button>';}).join('')+'</div>'
+          + (!isYouth()?'<div class="grid grid-cols-3 gap-2"><input id="squatKgInput" type="number" placeholder="스쿼트kg" value="'+escapeHtml(state.squatKg)+'" class="bg-slate-50 border rounded-xl px-2.5 py-2 text-xs" /><input id="deadliftKgInput" type="number" placeholder="데드kg" value="'+escapeHtml(state.deadliftKg)+'" class="bg-slate-50 border rounded-xl px-2.5 py-2 text-xs" /><input id="benchKgInput" type="number" placeholder="벤치kg" value="'+escapeHtml(state.benchKg)+'" class="bg-slate-50 border rounded-xl px-2.5 py-2 text-xs" /></div>':'')+'</div>'
           + '<div class="surface p-4 mb-3"><div class="text-sm font-bold mb-2">내 고정 스택 · 식단 메모</div><input id="stackNoteInput" type="text" placeholder="복용 중인 영양제(중복 추천 방지)" value="'+escapeHtml(state.stackNote)+'" class="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs mb-2" /><input id="dietNoteInput" type="text" placeholder="식단 선호/제외(예: 저유당, 식물성)" value="'+escapeHtml(state.dietNote)+'" class="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs" /></div>'
           + '<div class="surface p-4">'+(state.user?'<div class="text-xs font-bold text-emerald-700 mb-2">'+escapeHtml(state.user.email)+'</div><button type="button" data-action="signOut" class="w-full py-2.5 rounded-xl bg-slate-100 text-xs font-bold">로그아웃</button>':'<input id="authEmail" type="email" placeholder="이메일" value="'+escapeHtml(state.authEmail)+'" class="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs mb-2" /><input id="authPassword" type="password" placeholder="비밀번호" value="'+escapeHtml(state.authPassword)+'" class="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs mb-2" /><div class="grid grid-cols-2 gap-2"><button type="button" data-action="signIn" class="py-2.5 rounded-xl bg-blue-600 text-xs font-bold text-white">로그인</button><button type="button" data-action="signUp" class="py-2.5 rounded-xl bg-slate-100 text-xs font-bold">회원가입</button></div>')+'</div>';
       }
@@ -930,7 +1026,9 @@
       else if(a==='playerLevel'){state.playerLevel=v;syncPrefs();render();}
       else if(a==='seasonMode'){state.seasonMode=v;state.phase=SEASON_PHASES[v][0];syncPrefs();render();}
       else if(a==='phase'){state.phase=v;syncPrefs();render();}
-      else if(a==='position'){state.position=v;state.role=ROLES[v][0];syncPrefs();render();}
+      else if(a==='position'){state.position=v;state.role=ROLES[v][0];state.style=getStylesForRole(state.role)[0].name;syncPrefs();render();}
+      else if(a==='role'){state.role=v;state.style=getStylesForRole(state.role)[0].name;syncPrefs();render();}
+      else if(a==='style'){state.style=v;syncPrefs();render();}
       else if(a==='save'){await saveRecord();}
       else if(a==='saveAndCoach'){await saveRecord();state.tab='coach';state.coachSub='physical';runCoach('physical');}
       else if(a==='askPhysical'){runCoach('physical');}
