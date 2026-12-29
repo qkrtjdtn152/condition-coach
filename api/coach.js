@@ -71,15 +71,18 @@ export default async function handler(req, res) {
     }
 
     const draft = cleanCoachText(rawReply);
-    const auditedReply =
-      mode === 'physical' || mode === 'weekly'
-        ? await postProcessPainSafety({ apiKey, models, mode, prompt, draft, temperature })
-        : draft;
+    const auditedReply = isPrescriptionMode(mode)
+      ? await postProcessPrescriptionSafety({ apiKey, models, mode, prompt, draft, temperature })
+      : draft;
 
     return res.status(200).json({ reply: auditedReply, usedModel });
   } catch (err) {
     return res.status(500).json({ error: '코칭 생성 중 오류가 발생했습니다.', detail: String(err) });
   }
+}
+
+function isPrescriptionMode(mode) {
+  return mode === 'physical' || mode === 'weekly' || mode === 'daily' || mode === 'program';
 }
 
 const PAIN_LOAD_RULES = [
@@ -189,6 +192,32 @@ function reconcileClaimsWithPrescription(text, conflicts) {
   return cleanCoachText(out);
 }
 
+function isWeeklySectionHeader(line) {
+  return /^(?:MD(?:[+-]\d+)?(?:\([^)]*\))?\s*(?:[-–—:·]|$)|월요일|화요일|수요일|목요일|금요일|토요일|일요일|[월화수목금토일]\s*[-–—:·(])/.test(line);
+}
+
+function findUnderMinWeeklySections(text, minCount = 3) {
+  const lines = String(text || '').split(/\r?\n/);
+  const sections = [];
+  let current = null;
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    if (isWeeklySectionHeader(trimmed)) {
+      if (current) sections.push(current);
+      current = { header: trimmed, exerciseCount: 0 };
+      continue;
+    }
+    if (current && (/^[-*•·]\s*/.test(trimmed) || /^\d+[.)]\s+/.test(trimmed))) {
+      current.exerciseCount += 1;
+    }
+  }
+  if (current) sections.push(current);
+
+  return sections.filter((s) => s.exerciseCount < minCount);
+}
+
 async function callGeminiText({ apiKey, models, systemInstruction, userText, temperature, timeoutMs }) {
   for (const model of models) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -222,7 +251,7 @@ async function callGeminiText({ apiKey, models, systemInstruction, userText, tem
   return null;
 }
 
-async function postProcessPainSafety({ apiKey, models, mode, prompt, draft, temperature }) {
+async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, draft, temperature }) {
   let current = draft;
   const conflicts = detectPainConflicts(prompt, current);
 
@@ -235,7 +264,7 @@ async function postProcessPainSafety({ apiKey, models, mode, prompt, draft, temp
 너는 EPL 1군 수석 피지컬 코치다.
 처방 목록에서 통증 부위 하중 운동과 겹치는 항목을 빼고 대체 운동으로 다시 작성해.
 - '배제했다', '부담 없다'는 표현은 실제 처방 목록에 해당 종목·하중이 없을 때만 써.
-- 기존 블록 형식과 말투를 유지해.
+${mode === 'weekly' ? '- 주간 가이드의 모든 요일/MD 항목은 최소 3종목 이상으로 구성해.\n' : ''}- 기존 블록 형식과 말투를 유지해.
 `.trim();
 
     const regenerated = await callGeminiText({
@@ -258,6 +287,36 @@ async function postProcessPainSafety({ apiKey, models, mode, prompt, draft, temp
     current = reconcileClaimsWithPrescription(current, conflicts);
   }
 
+  if (mode === 'weekly') {
+    const underSections = findUnderMinWeeklySections(current, 3);
+    if (underSections.length) {
+      const expandInstruction = `
+너는 EPL 1군 수석 피지컬 코치다.
+주간 가이드에서 종목 수가 3개 미만인 요일/MD 항목을 보강해 모든 요일/MD가 최소 3종목 이상이 되게 다시 작성해.
+- 통증 부위 하중 운동은 절대 넣지 말고, '배제했다'/'부담 없다' 문구는 실제 처방과 일치시켜.
+- 기존 블록 형식과 말투를 유지해.
+`.trim();
+
+      const expanded = await callGeminiText({
+        apiKey,
+        models,
+        systemInstruction: expandInstruction,
+        userText: `[mode:weekly]\n[보강 필요 항목]\n${underSections.map((s) => `${s.header} (현재 ${s.exerciseCount}종목)`).join(', ')}\n\n[입력 조건]\n${prompt.slice(0, 3000)}\n\n[기존 주간 가이드]\n${current.slice(0, 4800)}`,
+        temperature: Math.min(temperature, 0.3),
+        timeoutMs: 10000
+      });
+
+      if (expanded && expanded.length >= Math.min(80, current.length * 0.4)) {
+        current = expanded;
+        const postExpandConflicts = detectPainConflicts(prompt, current);
+        if (postExpandConflicts.length) {
+          current = stripConflictingExerciseLines(current, postExpandConflicts);
+          current = reconcileClaimsWithPrescription(current, postExpandConflicts);
+        }
+      }
+    }
+  }
+
   return await auditCoachReply({ apiKey, models, mode, prompt, draft: current });
 }
 
@@ -268,7 +327,7 @@ async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
 검수 항목:
 1. 통증/제외 부위에 하중·압박·지지 하중·그립 부담이 가는 종목이 섞여 있으면 안전한 대체 종목으로 교체해.
 2. '제외했다' 또는 '부담 없다'고 쓴 문장이 실제 처방과 다르면 해당 문장을 수정하거나 삭제해.
-3. mode가 weekly이고 [오늘 처방 기준]에 확정 처방이 있으면, 오늘 요일(또는 오늘 MD) 결론·강도·볼륨을 그와 맞춰.
+3. mode가 weekly이고 [오늘 처방 기준]에 확정 처방이 있으면, 오늘 요일(또는 오늘 MD) 결론·강도·볼륨을 그와 맞추고 모든 요일/MD가 최소 3종목 이상인지 확인해.
 4. 확정 점수 재계산 금지, 권장 총 시간 단일 통일, 동일 점수 주원인 단정 금지, 마크다운(*, **, #, \`, >) 금지.
 충돌이 없으면 초안의 형식과 내용을 유지해 그대로 반환해.
 `.trim();
@@ -350,6 +409,7 @@ ${SAFETY_LINES}
 [주간 주기화]
 - 오늘 요일(또는 오늘 MD)은 [오늘 처방 기준]과 같은 결론·강도·볼륨으로 맞춰.
 - 비시즌은 월~일 강-강-약-강-강 리듬, 시즌 중은 MD-5~MD+2 순서로 중복 없이 짜. [최근 3일 수행 종목]과 겹치지 않게 해.
+- 각 요일/MD 항목은 반드시 최소 3종목 이상으로 구성해.
 - 섹션 요약은 "요약: ..."으로 시작해.
 `.trim()
     };
