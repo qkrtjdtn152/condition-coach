@@ -926,9 +926,10 @@
 
     function calcReadinessDetail(src) {
       var s = src || state;
-      if (!isMorningComplete(s)) return { score: null, base: null, painPen: 0, domsPen: 0, items: [], reasonLine: '4개 항목을 선택하면 점수가 계산됩니다.' };
+      if (!isMorningComplete(s)) return { score: null, base: null, painPen: 0, domsPen: 0, items: [], rawScoresLine: '미입력', reasonLine: '4개 항목을 선택하면 점수가 계산됩니다.' };
       var w = SCORE_FORMULA.weights;
-      var sleepPts = Number(s.sleep) * w.sleep, fatiguePts = Number(s.fatigue) * w.fatigue, energyPts = Number(s.energy) * w.energy, stressPts = Number(s.stress) * w.stress;
+      var vSleep = Number(s.sleep), vFatigue = Number(s.fatigue), vEnergy = Number(s.energy), vStress = Number(s.stress);
+      var sleepPts = vSleep * w.sleep, fatiguePts = vFatigue * w.fatigue, energyPts = vEnergy * w.energy, stressPts = vStress * w.stress;
       var base = sleepPts + fatiguePts + energyPts + stressPts;
       var painMap = s.painLevels || {}, domsMap = s.domsLevels || {};
       var painPen = Math.min(SCORE_FORMULA.maxPainPenalty, Object.keys(painMap).reduce(function(a, k){ return a + (SCORE_FORMULA.painPenalty[painMap[k]] || 0); }, 0));
@@ -938,18 +939,25 @@
       if (whoopVal !== null) raw = raw * 0.65 + whoopVal * 0.35;
       var score = Math.max(0, Math.min(100, Math.round(raw)));
       var items = [
-        { label: '수면', val: s.sleep, pts: sleepPts, max: 5 * w.sleep, loss: (5 - s.sleep) * w.sleep, causeText: '수면 부족이 주원인' },
-        { label: '피로', val: s.fatigue, pts: fatiguePts, max: 5 * w.fatigue, loss: (5 - s.fatigue) * w.fatigue, causeText: '전신 피로가 주원인' },
-        { label: '근육통', val: s.energy, pts: energyPts, max: 5 * w.energy, loss: (5 - s.energy) * w.energy, causeText: '근육통 누적이 주원인' },
-        { label: '스트레스', val: s.stress, pts: stressPts, max: 5 * w.stress, loss: (5 - s.stress) * w.stress, causeText: '스트레스 상승이 주원인' }
+        { label: '수면', val: vSleep, pts: sleepPts, max: 5 * w.sleep, loss: (5 - vSleep) * w.sleep, causeText: '수면 부족이 주원인' },
+        { label: '피로', val: vFatigue, pts: fatiguePts, max: 5 * w.fatigue, loss: (5 - vFatigue) * w.fatigue, causeText: '전신 피로가 주원인' },
+        { label: '근육통', val: vEnergy, pts: energyPts, max: 5 * w.energy, loss: (5 - vEnergy) * w.energy, causeText: '근육통 누적이 주원인' },
+        { label: '스트레스', val: vStress, pts: stressPts, max: 5 * w.stress, loss: (5 - vStress) * w.stress, causeText: '스트레스 상승이 주원인' }
       ];
-      var worst = items.slice().sort(function(a, b){ return b.loss - a.loss; })[0];
+      var rawScoresLine = '수면 ' + vSleep + '/5 · 피로 ' + vFatigue + '/5 · 근육통 ' + vEnergy + '/5 · 스트레스 ' + vStress + '/5';
+      var allEqual = (vSleep === vFatigue && vFatigue === vEnergy && vEnergy === vStress);
+      var minVal = Math.min(vSleep, vFatigue, vEnergy, vStress);
+      var lowestItems = items.filter(function(it){ return it.val === minVal; });
       var parts = [];
-      if (worst && worst.loss > 0) parts.push(worst.causeText); else parts.push('전 항목 최상 컨디션');
+      if (minVal >= 5) parts.push('전 항목 최상 컨디션');
+      else if (allEqual) parts.push(minVal >= 4 ? ('네 항목 모두 양호(' + minVal + '/5 · 특정 항목 주원인 아님)') : ('네 항목 모두 ' + minVal + '/5 동일 (특정 항목 주원인 단정 불가)'));
+      else if (minVal >= 4) parts.push('전 항목 양호(최저 ' + minVal + '/5)');
+      else if (lowestItems.length === 1) parts.push(lowestItems[0].causeText);
+      else parts.push(lowestItems.map(function(it){ return it.label; }).join('·') + ' 공동 최저(' + minVal + '/5)');
       if (painPen > 0) parts.push('통증 -' + painPen);
       if (domsPen > 0) parts.push('세부 근육통 -' + domsPen);
       if (whoopVal !== null) parts.push('WHOOP ' + whoopVal + '% 반영');
-      return { score: score, base: base, painPen: painPen, domsPen: domsPen, whoopVal: whoopVal, items: items, reasonLine: parts.join(' · ') };
+      return { score: score, base: base, painPen: painPen, domsPen: domsPen, whoopVal: whoopVal, items: items, rawScoresLine: rawScoresLine, reasonLine: parts.join(' · ') };
     }
 
     // 단일 컨디션 점수 계산 소스 (메인 · 영양 탭 · 추이 그래프 · 달력 공통)
@@ -1143,7 +1151,7 @@
       if (state.checkType === 'post') {
         return '[역할] EPL 1군 피지컬 코치가 선수에게 직접 말하는 구어체로 리뷰해줘. 보고서 말투(~합니다, 반영합니다) 금지. 통증 부위는 질환명 단정 금지.\n[선수 정보] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + getMdContextText() + ')\n[오늘 완료 내역] 휴식일:' + (state.isRestDay?'YES':'NO') + ' · 부위:' + partsTxt + ' · 체감:' + (state.feel||'-') + ' · RPE:' + (state.rpe||'-') + ' · 시간:' + (state.duration||'-') + '분\n[오늘 이미 완료한 세션]\n' + completedSessTxt + '\n[통증/근육통] 통증:' + formatPainMap(state.painLevels) + ' / 근육통:' + formatDomsMap(state.domsLevels) + '\n[제외/대체] ' + subTxt + '\n[최근 7일 추이] ' + getRecent7DayScoreTrend() + '\n\n판정: [적정/주의/과부하] - 코치 말투 한 줄\n다음 세션: [증량/유지/감량] - 조건 한 줄\n오늘 밤 액션: 핵심 2가지';
       }
-      return '[역할] 너는 EPL 1군 피지컬 코치야. 선수에게 직접 말하듯 자연스러운 구어체("오늘은 이렇게 가자", "~해", "~야")로 써줘. 보고서 말투 금지.\n[원칙] 1) 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. 2) 통증 부위 질환명 단정 금지. 3) ' + (hasWeight ? '기준 중량 기반 kg 표기 가능.' : '기준 중량이 없으니 kg를 절대 만들지 말고 RPE만 적어줘.') + ' 4) ' + offRule + ' 5) 점수가 낮을 때 왜 더 안 하는지(내일 점수 하락 등)와 컨디션 좋을 때 왜 강도를 올리는지 짧게 설명.\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[전날 운동 후 RPE] ' + yestPostRpeTxt + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + subTxt + '\n[기준 중량] ' + big3Txt + '\n[스타일 비중] ' + styleRule.focus + '\n[오늘 이미 완료한 세션]\n' + completedSessTxt + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[7일 추이] ' + getRecent7DayScoreTrend() + '\n\n아래 블록 제목과 형식을 그대로 써줘:\n오늘의 판단\n요약: 오늘은 이렇게 가자 + 총 소요 시간(예: 80분) + 오늘 이미 완료한 세션/전날 RPE/점수/통증/시즌 반영 이유\n워밍업 블록\n요약: 1바퀴 · 가동성·활성화 목적과 순서 이유\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n메인 블록\n요약: 3바퀴 · 복합 운동 묶음 · 종목 사이 짧게, 바퀴 사이 길게 휴식\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n보조 블록\n요약: 3바퀴 · 움직임·코어·플라이오 보완 목적과 순서 이유\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n마무리 블록\n요약: 1바퀴 · 회복·스트레칭 목적\n- 종목명 | 1바퀴×시간/횟수 | RPE | 실행 큐\n주의사항\n요약: 통증 부위 주의점과 대체 이유\n내일 체크 포인트\n요약: 내일 아침 볼 지표';
+      return '[역할] 너는 EPL 1군 피지컬 코치야. 선수에게 직접 말하듯 자연스러운 구어체("오늘은 이렇게 가자", "~해", "~야")로 써줘. 보고서 말투 금지.\n[원칙] 1) 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. 2) 통증 부위 질환명 단정 금지. 3) ' + (hasWeight ? '기준 중량 기반 kg 표기 가능.' : '기준 중량이 없으니 kg를 절대 만들지 말고 RPE만 적어줘.') + ' 4) ' + offRule + ' 5) 점수가 낮을 때 왜 더 안 하는지(내일 점수 하락 등)와 컨디션 좋을 때 왜 강도를 올리는지 짧게 설명.\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[항목별 원점수] ' + (det.rawScoresLine || '미입력') + '\n[전날 운동 후 RPE] ' + yestPostRpeTxt + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + subTxt + '\n[기준 중량] ' + big3Txt + '\n[스타일 비중] ' + styleRule.focus + '\n[오늘 이미 완료한 세션]\n' + completedSessTxt + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[7일 추이] ' + getRecent7DayScoreTrend() + '\n\n아래 블록 제목과 형식을 그대로 써줘:\n오늘의 판단\n요약: 오늘은 이렇게 가자 + 총 소요 시간(예: 80분) + 오늘 이미 완료한 세션/전날 RPE/점수/통증/시즌 반영 이유\n워밍업 블록\n요약: 1바퀴 · 가동성·활성화 목적과 순서 이유\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n메인 블록\n요약: 3바퀴 · 복합 운동 묶음 · 종목 사이 짧게, 바퀴 사이 길게 휴식\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n보조 블록\n요약: 3바퀴 · 움직임·코어·플라이오 보완 목적과 순서 이유\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n마무리 블록\n요약: 1바퀴 · 회복·스트레칭 목적\n- 종목명 | 1바퀴×시간/횟수 | RPE | 실행 큐\n주의사항\n요약: 통증 부위 주의점과 대체 이유\n내일 체크 포인트\n요약: 내일 아침 볼 지표';
     }
 
     function buildNutritionPrompt() {
@@ -1158,7 +1166,11 @@
       var useMdFormat = (state.seasonMode === 'inseason' || Boolean(getTodayMdTag()));
       var ruleLine = useMdFormat ? '반드시 MD-5, MD-4, MD-3, MD-2, MD-1, MD, MD+1, MD+2 순서대로 중복 없이 각 1개씩 "MD-5: 한 줄 주제" 형식으로 작성해줘.' : '비시즌 주간은 강-강-약-강-강 파동이 되도록 월~금 강약 차이를 두고, 전지훈련/비시즌 중복 없이 "월요일: 한 줄 주제" 형식으로 작성해줘.';
       var offRule = state.seasonMode === 'offseason' ? '비시즌 메인 종목은 바벨 스쿼트·데드리프트·벤치프레스·풀업 중심, 점프·착지는 보조, 세션 총 시간 75~90분, 저점수 시 바퀴 수만 소폭 감량.' : '';
-      return '[역할] EPL 1군 피지컬 코치 구어체. 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. ' + (hasAnyBaseWeight() ? '' : '기준 중량 미입력이므로 kg 생략, RPE만 표기. ') + offRule + '\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + '/' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[전날 운동 후 RPE] ' + getYesterdayPostRpeText() + '\n[오늘 이미 완료한 세션]\n' + getTodayCompletedSessionsText() + '\n[규칙] ' + ruleLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + (subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'없음') + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[스타일 비중] ' + styleRule.focus + '\n' + (useMdFormat ? 'MD-5' : '월요일') + ': 한 줄 주제\n요약: 목적 · 휴식 · 주의사항\n- 종목명 | N바퀴×횟수 | RPE | 실행 큐';
+      var todayPlan = getValidTodayPlan();
+      var todayPlanTxt = todayPlan
+        ? ('아래 오늘 처방과 같은 결론·강도·볼륨을 오늘 요일(또는 오늘 MD 구간)의 기준으로 삼아 작성해:\n' + todayPlan)
+        : '오늘 확정된 처방 없음 (아래 완료 세션·점수·통증 기준으로 데일리 피지컬과 같은 결론 작성)';
+      return '[역할] EPL 1군 피지컬 코치 구어체. 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. ' + (hasAnyBaseWeight() ? '' : '기준 중량 미입력이므로 kg 생략, RPE만 표기. ') + offRule + '\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + '/' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[항목별 원점수] ' + (det.rawScoresLine || '미입력') + '\n[전날 운동 후 RPE] ' + getYesterdayPostRpeText() + '\n[오늘 이미 완료한 세션]\n' + getTodayCompletedSessionsText() + '\n[오늘 처방 기준]\n' + todayPlanTxt + '\n[규칙] ' + ruleLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + (subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'없음') + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[스타일 비중] ' + styleRule.focus + '\n' + (useMdFormat ? 'MD-5' : '월요일') + ': 한 줄 주제\n요약: 목적 · 휴식 · 주의사항\n- 종목명 | N바퀴×횟수 | RPE | 실행 큐';
     }
 
     function isNonExerciseItem(name) {
