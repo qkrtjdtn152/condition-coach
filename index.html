@@ -290,6 +290,7 @@
     var MD_ORDER = ['MD-5', 'MD-4', 'MD-3', 'MD-2', 'MD-1', 'MD', 'MD+1', 'MD+2'];
     var SESSION_TYPES_INSEASON = ['본운동', '웨이트', '보강운동', '회복운동'];
     var SESSION_TYPES_OFFSEASON = ['풋살', '피지컬센터', '11대11', '웨이트', '유산소운동', '회복운동'];
+    var SESSION_TYPES_GK = ['캐칭', '다이빙', '킥', '크로스 처리'];
     var FEEL_RPE_MAP = { '쉬웠음': 5, '적당했음': 7, '힘들었음': 9 };
     var RPE_OPTIONS = [
       { val: 1, label: '매우 쉬움' },
@@ -304,7 +305,8 @@
       { val: 10, label: '최대 한계' }
     ];
     function getSessionTypeOptions() {
-      return state.seasonMode === 'offseason' ? SESSION_TYPES_OFFSEASON : SESSION_TYPES_INSEASON;
+      var base = state.seasonMode === 'offseason' ? SESSION_TYPES_OFFSEASON : SESSION_TYPES_INSEASON;
+      return state.position === 'GK' ? base.concat(SESSION_TYPES_GK) : base;
     }
 
     var ICONS = {
@@ -1540,7 +1542,7 @@
     function renderBottomSheet() {
       if (!state.activeSheet) return '';
       var title = '', body = '', hideDefaultClose = false;
-      if (state.activeSheet==='pain') { title=isYouth()?'성장기·통증 부위':'통증 부위'; body = Object.keys(PAIN_SITES).map(function(g){ return '<div class="text-xs font-bold text-slate-500 mt-3 mb-1.5">'+g+'</div><div class="flex flex-wrap gap-1.5">'+PAIN_SITES[g].map(function(it){ var lv=state.painLevels[it]||0; return '<button type="button" data-action="cyclePain" data-val="'+it+'" class="px-3 py-2 rounded-full text-xs font-semibold border chip '+(lv===1?'chip-pain-1':lv===2?'chip-pain-2':lv===3?'chip-pain-3':'chip-inactive')+'">'+it+(lv?' '+lv+'단계':'')+'</button>'; }).join('')+'</div>'; }).join(''); }
+      if (state.activeSheet==='pain') { title=isYouth()?'성장기·통증 부위':'통증 부위'; body = '<div class="text-xs font-medium text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">한 번 더 누르면 단계가 올라가요 (1→2→3단계→해제)</div>' + Object.keys(PAIN_SITES).map(function(g){ return '<div class="text-xs font-bold text-slate-500 mt-3 mb-1.5">'+g+'</div><div class="flex flex-wrap gap-1.5">'+PAIN_SITES[g].map(function(it){ var lv=state.painLevels[it]||0; return '<button type="button" data-action="cyclePain" data-val="'+it+'" class="px-3 py-2 rounded-full text-xs font-semibold border chip '+(lv===1?'chip-pain-1':lv===2?'chip-pain-2':lv===3?'chip-pain-3':'chip-inactive')+'">'+it+(lv?' '+lv+'단계':'')+'</button>'; }).join('')+'</div>'; }).join(''); }
       else if (state.activeSheet==='doms') { title='근육통 부위'; body = Object.keys(DOMS_SITES).map(function(g){ return '<div class="text-xs font-bold text-slate-500 mt-3 mb-1.5">'+g+'</div><div class="flex flex-wrap gap-1.5">'+DOMS_SITES[g].map(function(it){ var lv=state.domsLevels[it]||0; return '<button type="button" data-action="cycleDoms" data-val="'+it+'" class="px-3 py-2 rounded-full text-xs font-semibold border chip '+(lv===1?'chip-doms-1':lv===2?'chip-doms-2':lv===3?'chip-doms-3':'chip-inactive')+'">'+it+(lv?' '+lv+'단계':'')+'</button>'; }).join('')+'</div>'; }).join(''); }
       else if (state.activeSheet==='supps') { var list = SUPPS_MORNING.COMMON.concat(isYouth()?[]:SUPPS_MORNING.GK, db.customMorningSupps); title='보충제 · 루틴'; body = '<div class="flex flex-wrap gap-1.5 mb-3">'+list.map(function(it){ var on=state.suppsMorning.indexOf(it)>=0; return '<button type="button" data-action="toggleSupp" data-val="'+it+'" class="px-3 py-1.5 rounded-full text-xs font-semibold border '+(on?'chip-active':'chip-inactive')+'">'+it+'</button>'; }).join('')+'</div><div class="flex gap-1.5"><input id="customSupp" type="text" placeholder="직접 추가" value="'+escapeHtml(state.customInput)+'" class="flex-1 bg-slate-50 border rounded-xl px-3 py-2 text-xs" /><button type="button" data-action="addSupp" class="px-3.5 py-2 rounded-xl bg-slate-900 text-xs font-bold text-white">추가</button></div>'; }
       else if (state.activeSheet==='wearable') { title='WHOOP 연동'; body = '<input id="whoopInput" type="number" placeholder="회복도(%)" value="'+escapeHtml(state.whoopRecovery)+'" class="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs" />'; }
