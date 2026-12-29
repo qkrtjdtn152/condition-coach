@@ -140,11 +140,27 @@ const PAIN_SITE_MATCHERS = [
   { key: 'ankle', pattern: /발목|아킬레스/ }
 ];
 
-const ZERO_LOAD_FALLBACK_EXERCISES = [
-  '- 글루트 브릿지 | 2바퀴×12회 | 맨몸 RPE 3 | 골반 중립 유지하며 엉덩이만 가볍게 들어 올려',
-  '- 데드 버그 | 2바퀴×8회 | 맨몸 RPE 3 | 허리가 뜨지 않게 호흡하며 반대 팔·다리만 천천히 뻗어',
-  '- 누운 호흡 | 2바퀴×5회 | 맨몸 RPE 2 | 갈비뼈가 옆으로 퍼지듯 들이마시고 길게 내쉬며 긴장을 낮춰'
-];
+const BLOCK_SAFE_CANDIDATES = {
+  warmup: [
+    '- 누운 호흡 | 1바퀴×5회 | 맨몸 RPE 2 | 갈비뼈 좌우 확장과 복식 호흡으로 긴장을 내려',
+    '- 골반 틸트 모빌리티 | 1바퀴×10회 | 맨몸 RPE 3 | 허리 과신전 없이 골반 앞뒤 기울기만 부드럽게 움직여',
+    '- 발목 서클·펌핑 | 1바퀴×10회 | 맨몸 RPE 3 | 앉거나 누운 자세에서 발목 가동 범위만 가볍게 열어'
+  ],
+  main: [
+    '- 글루트 브릿지 | 3바퀴×12회 | 맨몸 RPE 5 | 골반 중립 유지하며 둔근 힘으로만 천천히 들어 올려',
+    '- 데드 버그 | 3바퀴×8회 | 맨몸 RPE 5 | 허리가 뜨지 않게 복압을 잡고 반대 팔·다리만 제어해',
+    '- 힙 힌지 호흡 드릴 | 3바퀴×10회 | 맨몸 RPE 5 | 무릎 잠그지 말고 엉덩이 뒤쪽 텐션만 느끼며 펴'
+  ],
+  aux: [
+    '- 데드 버그 | 2바퀴×8회 | 맨몸 RPE 4 | 호흡을 끊지 않고 몸통 흔들림 없이 유지해',
+    '- 글루트 브릿지 | 2바퀴×12회 | 맨몸 RPE 4 | 상단 1초 멈춤으로 둔근 자극만 깔끔하게 챙겨',
+    '- 누운 고관절 외회전 스트레칭 | 2바퀴×30초 | 맨몸 RPE 3 | 통증 없는 범위에서 고관절 바깥쪽만 풀어'
+  ],
+  finish: [
+    '- 누운 호흡 | 1바퀴×5회 | 맨몸 RPE 2 | 날숨을 길게 가져가며 심박과 근육 긴장을 낮춰',
+    '- 햄스트링 가벼운 이완 | 1바퀴×30초 | 맨몸 RPE 3 | 반동 없이 당기는 느낌이 오기 직전까지만 유지해'
+  ]
+};
 
 function normalizeNoSpace(str) {
   return String(str || '').replace(/\s+/g, '').toLowerCase();
@@ -198,31 +214,109 @@ function isPhysicalBlockHeader(line) {
   return /^(?:(?:\d+[.)]\s*)?(?:워밍업\s*블록|메인\s*블록|보조\s*블록|마무리\s*블록)|오늘의 판단|세션 구성|종목별 처방|주의사항|내일 체크 포인트|[1-6]\.\s*[^\s|]{2,})/.test(line) && !line.includes('|');
 }
 
-function fillEmptyBlocksWithFallback(text, mode) {
+function isNonExerciseNoteSection(header) {
+  return /^(주의사항|내일 체크 포인트)/.test(String(header || '').trim());
+}
+
+function resolveBlockPoolKey(header, mode) {
+  const h = String(header || '').trim();
+  if (mode === 'weekly') return 'main';
+  if (/워밍업/.test(h)) return 'warmup';
+  if (/마무리/.test(h)) return 'finish';
+  if (/보조/.test(h)) return 'aux';
+  return 'main';
+}
+
+function sanitizeNonExerciseSections(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  const out = [];
+  let inNoteSection = false;
+  const seenNoteLines = new Set();
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      out.push(rawLine);
+      continue;
+    }
+
+    if (isPhysicalBlockHeader(trimmed) || isWeeklySectionHeader(trimmed)) {
+      inNoteSection = isNonExerciseNoteSection(trimmed);
+      seenNoteLines.clear();
+      out.push(rawLine);
+      continue;
+    }
+
+    if (inNoteSection) {
+      const normalized = trimmed
+        .replace(/^[-*•·]\s*/, '')
+        .replace(/\|/g, ' · ')
+        .trim();
+      const key = normalizeNoSpace(normalized);
+      if (!key || seenNoteLines.has(key)) continue;
+      seenNoteLines.add(key);
+      out.push(normalized.startsWith('요약:') ? normalized : `요약: ${normalized}`);
+      continue;
+    }
+
+    out.push(rawLine);
+  }
+
+  return out.join('\n');
+}
+
+function fillEmptyBlocksWithFallback(text, mode, blockedList, minCountForBlock = 2) {
   const lines = String(text || '').split(/\r?\n/);
   const result = [];
   let currentHeader = '';
   let currentBody = [];
   let inExerciseBlock = false;
+  const usedGlobalNames = new Set();
 
   const flushSection = () => {
     if (!currentHeader && !currentBody.length) return;
     if (currentHeader) result.push(currentHeader);
 
-    const hasExercise = currentBody.some((l) => isExerciseCardLine(l));
+    const existingCards = currentBody.filter((l) => isExerciseCardLine(l));
+    existingCards.forEach((l) => {
+      const namePart = normalizeNoSpace(l.split('|')[0].replace(/^[-*•·]\s*/, ''));
+      if (namePart) usedGlobalNames.add(namePart);
+    });
+
     const isTargetBlock = mode === 'weekly'
       ? isWeeklySectionHeader(currentHeader)
       : /(워밍업|메인|보조|마무리)\s*블록|종목별 처방|세션 구성/.test(currentHeader);
 
-    if (inExerciseBlock && isTargetBlock && !hasExercise) {
-      let fallbackIdx = 0;
-      for (const line of currentBody) {
-        if (/^요약\s*:/.test(line.trim())) result.push(line);
+    const targetMin = mode === 'weekly' ? 3 : minCountForBlock;
+
+    if (inExerciseBlock && isTargetBlock && existingCards.length < targetMin) {
+      const nonCards = currentBody.filter((l) => !isExerciseCardLine(l));
+      result.push(...nonCards);
+      result.push(...existingCards);
+
+      const poolKey = resolveBlockPoolKey(currentHeader, mode);
+      const poolOrder = [
+        ...(BLOCK_SAFE_CANDIDATES[poolKey] || []),
+        ...BLOCK_SAFE_CANDIDATES.main,
+        ...BLOCK_SAFE_CANDIDATES.aux,
+        ...BLOCK_SAFE_CANDIDATES.warmup,
+        ...BLOCK_SAFE_CANDIDATES.finish
+      ];
+
+      let needed = targetMin - existingCards.length;
+      for (const candidate of poolOrder) {
+        if (needed <= 0) break;
+        if (containsBlockedExercise(candidate, blockedList).length > 0) continue;
+        const candName = normalizeNoSpace(candidate.split('|')[0].replace(/^[-*•·]\s*/, ''));
+        if (!candName || usedGlobalNames.has(candName)) continue;
+        usedGlobalNames.add(candName);
+        result.push(candidate);
+        needed -= 1;
       }
-      result.push(ZERO_LOAD_FALLBACK_EXERCISES[fallbackIdx % ZERO_LOAD_FALLBACK_EXERCISES.length]);
     } else {
       result.push(...currentBody);
     }
+
     currentHeader = '';
     currentBody = [];
     inExerciseBlock = false;
@@ -288,7 +382,8 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
     filteredLines.push(line);
   }
 
-  let out = fillEmptyBlocksWithFallback(filteredLines.join('\n'), mode);
+  let out = fillEmptyBlocksWithFallback(filteredLines.join('\n'), mode, blockedList, mode === 'weekly' ? 3 : 2);
+  out = sanitizeNonExerciseSections(out);
 
   const remainingHits = containsBlockedExercise(out, blockedList);
   const hasAnyBlockedRemaining = remainingHits.length > 0;
