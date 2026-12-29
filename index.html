@@ -290,7 +290,6 @@
     var MD_ORDER = ['MD-5', 'MD-4', 'MD-3', 'MD-2', 'MD-1', 'MD', 'MD+1', 'MD+2'];
     var SESSION_TYPES_INSEASON = ['본운동', '웨이트', '보강운동', '회복운동'];
     var SESSION_TYPES_OFFSEASON = ['풋살', '피지컬센터', '11대11', '웨이트', '유산소운동', '회복운동'];
-    var SESSION_TYPES_GK = ['캐칭', '다이빙', '킥', '크로스 처리'];
     var FEEL_RPE_MAP = { '쉬웠음': 5, '적당했음': 7, '힘들었음': 9 };
     var RPE_OPTIONS = [
       { val: 1, label: '매우 쉬움' },
@@ -305,8 +304,7 @@
       { val: 10, label: '최대 한계' }
     ];
     function getSessionTypeOptions() {
-      var base = state.seasonMode === 'offseason' ? SESSION_TYPES_OFFSEASON : SESSION_TYPES_INSEASON;
-      return state.position === 'GK' ? base.concat(SESSION_TYPES_GK) : base;
+      return state.seasonMode === 'offseason' ? SESSION_TYPES_OFFSEASON : SESSION_TYPES_INSEASON;
     }
 
     var ICONS = {
