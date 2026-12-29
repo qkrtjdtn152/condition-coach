@@ -71,11 +71,15 @@ export default async function handler(req, res) {
     }
 
     const draft = cleanCoachText(rawReply);
-    const auditedReply = isPrescriptionMode(mode)
+    const processedDraft = isPrescriptionMode(mode)
       ? await postProcessPrescriptionSafety({ apiKey, models, mode, prompt, draft, temperature })
       : draft;
 
-    return res.status(200).json({ reply: auditedReply, usedModel });
+    const finalReply = isPrescriptionMode(mode)
+      ? enforcePainSafetyPostProcess(prompt, processedDraft, mode)
+      : cleanCoachText(processedDraft);
+
+    return res.status(200).json({ reply: finalReply, usedModel });
   } catch (err) {
     return res.status(500).json({ error: '코칭 생성 중 오류가 발생했습니다.', detail: String(err) });
   }
@@ -85,115 +89,231 @@ function isPrescriptionMode(mode) {
   return mode === 'physical' || mode === 'weekly' || mode === 'daily' || mode === 'program';
 }
 
-const PAIN_LOAD_RULES = [
-  {
-    key: 'shoulder',
-    sitePattern: /어깨|회전근개/,
-    blocked: [
-      '플랭크',
-      '사이드 플랭크',
-      '밴드 외회전',
-      '벤치프레스',
-      '오버헤드 프레스',
-      '딥스',
-      '푸시업'
-    ],
-    safeHint: '데드 버그, 크런치, 누운 호흡, 하체 머신/이완'
-  },
-  {
-    key: 'knee',
-    sitePattern: /무릎|슬개건/,
-    blocked: ['월 싯', '레그프레스', '레그 프레스', '스쿼트', '런지', '점프'],
-    safeHint: '상체 머신, 누운 코어, 호흡/이완'
-  },
-  {
-    key: 'handWrist',
-    sitePattern: /손가락|손목/,
-    blocked: ['덤벨', '그립', '베어크롤', '베어 크롤', '플랭크'],
-    safeHint: '하체/코어 머신, 맨몸 누운 동작'
-  }
+const PAIN_BLOCKED_EXERCISES = {
+  shoulder: [
+    '플랭크',
+    '사이드 플랭크',
+    '밴드 외회전',
+    '외회전',
+    '벤치프레스',
+    '오버헤드 프레스',
+    '숄더프레스',
+    '딥스',
+    '푸시업',
+    '랫풀다운',
+    '밴드 로우',
+    '밴드 풀아파트',
+    '버드 독',
+    '캣 카우',
+    '베어크롤'
+  ],
+  knee: [
+    '월 싯',
+    '레그프레스',
+    '스쿼트',
+    '런지',
+    '점프',
+    '착지',
+    '레그 익스텐션',
+    '스텝업',
+    '불가리안 스플릿 스쿼트'
+  ],
+  handWrist: [
+    '덤벨',
+    '베어크롤',
+    '플랭크',
+    '푸시업',
+    '그립'
+  ],
+  ankle: [
+    '점프',
+    '착지',
+    '카프 레이즈',
+    '런지'
+  ]
+};
+
+const PAIN_SITE_MATCHERS = [
+  { key: 'shoulder', pattern: /어깨|회전근개/ },
+  { key: 'knee', pattern: /무릎|슬개건/ },
+  { key: 'handWrist', pattern: /손가락|손목/ },
+  { key: 'ankle', pattern: /발목|아킬레스/ }
 ];
 
-function extractPainTextFromPrompt(prompt) {
+const ZERO_LOAD_FALLBACK_EXERCISES = [
+  '- 글루트 브릿지 | 2바퀴×12회 | 맨몸 RPE 3 | 골반 중립 유지하며 엉덩이만 가볍게 들어 올려',
+  '- 데드 버그 | 2바퀴×8회 | 맨몸 RPE 3 | 허리가 뜨지 않게 호흡하며 반대 팔·다리만 천천히 뻗어',
+  '- 누운 호흡 | 2바퀴×5회 | 맨몸 RPE 2 | 갈비뼈가 옆으로 퍼지듯 들이마시고 길게 내쉬며 긴장을 낮춰'
+];
+
+function normalizeNoSpace(str) {
+  return String(str || '').replace(/\s+/g, '').toLowerCase();
+}
+
+function getActivePainKeys(prompt) {
   const lines = String(prompt || '').split(/\r?\n/);
-  const matchedLines = lines.filter((l) => /통증|제외/.test(l));
-  return matchedLines.length ? matchedLines.join(' ') : String(prompt || '');
+  const painContext = lines.filter((l) => /통증|제외/.test(l)).join(' ') || String(prompt || '');
+  const active = [];
+  for (const matcher of PAIN_SITE_MATCHERS) {
+    if (matcher.pattern.test(painContext)) active.push(matcher.key);
+  }
+  return active;
 }
 
-function detectPainConflicts(prompt, text) {
-  const painContext = extractPainTextFromPrompt(prompt);
-  const normalizedText = String(text || '').replace(/\s+/g, ' ');
-  const conflicts = [];
-
-  for (const rule of PAIN_LOAD_RULES) {
-    if (!rule.sitePattern.test(painContext)) continue;
-    const hits = rule.blocked.filter((ex) => {
-      const escaped = ex.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
-      return new RegExp(escaped, 'i').test(normalizedText);
-    });
-    if (hits.length) {
-      conflicts.push({ ...rule, hits });
+function getBlockedListForPrompt(prompt) {
+  const activeKeys = getActivePainKeys(prompt);
+  const merged = [];
+  for (const key of activeKeys) {
+    for (const ex of PAIN_BLOCKED_EXERCISES[key] || []) {
+      const norm = normalizeNoSpace(ex);
+      if (!merged.some((item) => item.norm === norm)) {
+        merged.push({ key, label: ex, norm });
+      }
     }
   }
-  return conflicts;
+  return merged;
 }
 
-function stripConflictingExerciseLines(text, conflicts) {
-  const blockedAll = conflicts.flatMap((c) => c.hits);
-  const lines = String(text || '').split(/\r?\n/);
-  const out = [];
-  let skipNextReason = false;
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-    const isExerciseLine = /^[-*•·]\s*/.test(trimmed) || /^\d+[.)]\s+/.test(trimmed);
-    const hasBlocked = blockedAll.some((ex) => {
-      const escaped = ex.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
-      return new RegExp(escaped, 'i').test(trimmed);
-    });
-
-    if (isExerciseLine && hasBlocked) {
-      skipNextReason = true;
-      continue;
-    }
-    if (skipNextReason && /^(근거|이유|왜|설명)\s*:/.test(trimmed)) {
-      skipNextReason = false;
-      continue;
-    }
-    skipNextReason = false;
-    out.push(line);
-  }
-  return cleanCoachText(out.join('\n'));
+function containsBlockedExercise(lineOrText, blockedList) {
+  const normText = normalizeNoSpace(lineOrText);
+  if (!normText) return [];
+  return blockedList.filter((b) => normText.includes(b.norm));
 }
 
-function reconcileClaimsWithPrescription(text, conflicts) {
-  const stillHasBlocked = conflicts.some((c) =>
-    c.hits.some((ex) => {
-      const escaped = ex.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
-      return new RegExp(escaped, 'i').test(text);
-    })
-  );
+function isExerciseCardLine(line) {
+  const trimmed = String(line || '').trim();
+  if (/^[-*•·]\s*/.test(trimmed) || /^\d+[.)]\s+/.test(trimmed)) return true;
+  return trimmed.includes('|') && !/^(요약|주의사항|내일 체크 포인트)\s*:/.test(trimmed);
+}
 
-  let out = String(text || '');
-  if (stillHasBlocked) {
-    out = out
-      .replace(/[^\n.]*(?:배제했|제외했|부담\s*없|안전하)[^\n.]*[.!]?/g, (sentence) => {
-        if (/통증\s*부위\s*주의점|주의사항/.test(sentence)) return sentence;
-        return '';
-      });
-  } else {
-    const blockedNames = conflicts.flatMap((c) => c.hits);
-    if (blockedNames.length) {
-      out = out.replace(/[^\n.]*부담\s*없[^\n.]*[.!]?/g, (sentence) =>
-        blockedNames.some((b) => sentence.includes(b)) ? '' : sentence
-      );
-    }
-  }
-  return cleanCoachText(out);
+function isReasonLine(line) {
+  return /^(근거|이유|왜|설명|큐)\s*:/.test(String(line || '').trim());
 }
 
 function isWeeklySectionHeader(line) {
   return /^(?:MD(?:[+-]\d+)?(?:\([^)]*\))?\s*(?:[-–—:·]|$)|월요일|화요일|수요일|목요일|금요일|토요일|일요일|[월화수목금토일]\s*[-–—:·(])/.test(line);
+}
+
+function isPhysicalBlockHeader(line) {
+  return /^(?:(?:\d+[.)]\s*)?(?:워밍업\s*블록|메인\s*블록|보조\s*블록|마무리\s*블록)|오늘의 판단|세션 구성|종목별 처방|주의사항|내일 체크 포인트|[1-6]\.\s*[^\s|]{2,})/.test(line) && !line.includes('|');
+}
+
+function fillEmptyBlocksWithFallback(text, mode) {
+  const lines = String(text || '').split(/\r?\n/);
+  const result = [];
+  let currentHeader = '';
+  let currentBody = [];
+  let inExerciseBlock = false;
+
+  const flushSection = () => {
+    if (!currentHeader && !currentBody.length) return;
+    if (currentHeader) result.push(currentHeader);
+
+    const hasExercise = currentBody.some((l) => isExerciseCardLine(l));
+    const isTargetBlock = mode === 'weekly'
+      ? isWeeklySectionHeader(currentHeader)
+      : /(워밍업|메인|보조|마무리)\s*블록|종목별 처방|세션 구성/.test(currentHeader);
+
+    if (inExerciseBlock && isTargetBlock && !hasExercise) {
+      let fallbackIdx = 0;
+      for (const line of currentBody) {
+        if (/^요약\s*:/.test(line.trim())) result.push(line);
+      }
+      result.push(ZERO_LOAD_FALLBACK_EXERCISES[fallbackIdx % ZERO_LOAD_FALLBACK_EXERCISES.length]);
+    } else {
+      result.push(...currentBody);
+    }
+    currentHeader = '';
+    currentBody = [];
+    inExerciseBlock = false;
+  };
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    const isHeader = trimmed && (
+      (mode === 'weekly' && isWeeklySectionHeader(trimmed)) ||
+      isPhysicalBlockHeader(trimmed)
+    );
+
+    if (isHeader) {
+      flushSection();
+      currentHeader = rawLine;
+      inExerciseBlock = mode === 'weekly'
+        ? isWeeklySectionHeader(trimmed)
+        : /(워밍업|메인|보조|마무리)\s*블록|종목별 처방|세션 구성/.test(trimmed);
+    } else {
+      currentBody.push(rawLine);
+    }
+  }
+  flushSection();
+
+  return result.join('\n');
+}
+
+function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
+  const blockedList = getBlockedListForPrompt(prompt);
+  const rawLines = String(text || '').split(/\r?\n/);
+  const filteredLines = [];
+  let skipFollowingReason = false;
+
+  for (const line of rawLines) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      filteredLines.push(line);
+      continue;
+    }
+
+    if (isExerciseCardLine(trimmed)) {
+      const hits = containsBlockedExercise(trimmed, blockedList);
+      if (hits.length > 0) {
+        skipFollowingReason = true;
+        continue;
+      }
+      skipFollowingReason = false;
+      filteredLines.push(line);
+      continue;
+    }
+
+    if (skipFollowingReason && isReasonLine(trimmed)) {
+      skipFollowingReason = false;
+      continue;
+    }
+    skipFollowingReason = false;
+
+    const hitsInDesc = containsBlockedExercise(trimmed, blockedList);
+    if (hitsInDesc.length > 0 && !/^(요약|주의사항|내일 체크 포인트)\s*:/.test(trimmed)) {
+      continue;
+    }
+
+    filteredLines.push(line);
+  }
+
+  let out = fillEmptyBlocksWithFallback(filteredLines.join('\n'), mode);
+
+  const remainingHits = containsBlockedExercise(out, blockedList);
+  const hasAnyBlockedRemaining = remainingHits.length > 0;
+
+  out = out
+    .split(/\r?\n/)
+    .map((line) => {
+      const claimRegex = /(배제했|제외했|부담\s*없|안전하)/;
+      if (!claimRegex.test(line)) return line;
+
+      const sentences = line.split(/(?<=[.!?])\s+/);
+      const safeSentences = sentences.filter((sentence) => {
+        if (!claimRegex.test(sentence)) return true;
+        if (hasAnyBlockedRemaining) return false;
+        return containsBlockedExercise(sentence, blockedList).length === 0;
+      });
+      return safeSentences.join(' ').trim();
+    })
+    .filter((line, idx, arr) => {
+      if (line.trim()) return true;
+      return idx > 0 && idx < arr.length - 1 && arr[idx - 1].trim() && arr[idx + 1].trim();
+    })
+    .join('\n');
+
+  return cleanCoachText(out);
 }
 
 function findUnderMinWeeklySections(text, minCount = 3) {
@@ -209,7 +329,7 @@ function findUnderMinWeeklySections(text, minCount = 3) {
       current = { header: trimmed, exerciseCount: 0 };
       continue;
     }
-    if (current && (/^[-*•·]\s*/.test(trimmed) || /^\d+[.)]\s+/.test(trimmed))) {
+    if (current && isExerciseCardLine(trimmed)) {
       current.exerciseCount += 1;
     }
   }
@@ -252,17 +372,15 @@ async function callGeminiText({ apiKey, models, systemInstruction, userText, tem
 }
 
 async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, draft, temperature }) {
-  let current = draft;
-  const conflicts = detectPainConflicts(prompt, current);
+  let current = enforcePainSafetyPostProcess(prompt, draft, mode);
+  const blockedList = getBlockedListForPrompt(prompt);
+  const conflicts = containsBlockedExercise(current, blockedList);
 
   if (conflicts.length) {
-    const conflictSummary = conflicts
-      .map((c) => `${c.key} 충돌 종목: ${c.hits.join(', ')} (대체 힌트: ${c.safeHint})`)
-      .join(' / ');
-
+    const conflictSummary = `충돌 종목: ${conflicts.map((c) => c.label).join(', ')}`;
     const regenInstruction = `
 너는 EPL 1군 수석 피지컬 코치다.
-처방 목록에서 통증 부위 하중 운동과 겹치는 항목을 빼고 대체 운동으로 다시 작성해.
+처방 목록에서 통증 부위 금지 운동과 겹치는 항목을 빼고 대체 운동으로 다시 작성해.
 - '배제했다', '부담 없다'는 표현은 실제 처방 목록에 해당 종목·하중이 없을 때만 써.
 ${mode === 'weekly' ? '- 주간 가이드의 모든 요일/MD 항목은 최소 3종목 이상으로 구성해.\n' : ''}- 기존 블록 형식과 말투를 유지해.
 `.trim();
@@ -277,14 +395,8 @@ ${mode === 'weekly' ? '- 주간 가이드의 모든 요일/MD 항목은 최소 3
     });
 
     if (regenerated && regenerated.length >= Math.min(80, current.length * 0.4)) {
-      current = regenerated;
+      current = enforcePainSafetyPostProcess(prompt, regenerated, mode);
     }
-
-    const secondConflicts = detectPainConflicts(prompt, current);
-    if (secondConflicts.length) {
-      current = stripConflictingExerciseLines(current, secondConflicts);
-    }
-    current = reconcileClaimsWithPrescription(current, conflicts);
   }
 
   if (mode === 'weekly') {
@@ -293,7 +405,7 @@ ${mode === 'weekly' ? '- 주간 가이드의 모든 요일/MD 항목은 최소 3
       const expandInstruction = `
 너는 EPL 1군 수석 피지컬 코치다.
 주간 가이드에서 종목 수가 3개 미만인 요일/MD 항목을 보강해 모든 요일/MD가 최소 3종목 이상이 되게 다시 작성해.
-- 통증 부위 하중 운동은 절대 넣지 말고, '배제했다'/'부담 없다' 문구는 실제 처방과 일치시켜.
+- 통증 부위 금지 운동은 절대 넣지 말고, '배제했다'/'부담 없다' 문구는 실제 처방과 일치시켜.
 - 기존 블록 형식과 말투를 유지해.
 `.trim();
 
@@ -307,17 +419,13 @@ ${mode === 'weekly' ? '- 주간 가이드의 모든 요일/MD 항목은 최소 3
       });
 
       if (expanded && expanded.length >= Math.min(80, current.length * 0.4)) {
-        current = expanded;
-        const postExpandConflicts = detectPainConflicts(prompt, current);
-        if (postExpandConflicts.length) {
-          current = stripConflictingExerciseLines(current, postExpandConflicts);
-          current = reconcileClaimsWithPrescription(current, postExpandConflicts);
-        }
+        current = enforcePainSafetyPostProcess(prompt, expanded, mode);
       }
     }
   }
 
-  return await auditCoachReply({ apiKey, models, mode, prompt, draft: current });
+  const audited = await auditCoachReply({ apiKey, models, mode, prompt, draft: current });
+  return enforcePainSafetyPostProcess(prompt, audited, mode);
 }
 
 async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
