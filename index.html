@@ -194,53 +194,33 @@
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
     }
 
-    html.dark-theme {
-      --bg: #0b1120; --surface: #131c2e; --surface-sub: #1a253a; --surface-muted: #1e293b;
-      --border: rgba(255, 255, 255, 0.09); --border-strong: rgba(255, 255, 255, 0.16);
-      --text-main: #f1f5f9; --text-sub: #cbd5e1; --text-muted: #94a3b8;
-      --accent: #60a5fa; --accent-soft: rgba(96, 165, 250, 0.18); --mint: #5eead4;
-      --mint-soft: rgba(94, 234, 212, 0.16); --mint-border: rgba(94, 234, 212, 0.34);
-      --card-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
-      --nav-bg: rgba(11, 17, 32, 0.9);
+    html.dark-theme, html:not(.light-theme) {
+      --dark-bg: #0b1120; --dark-surface: #131c2e; --dark-sub: #1a253a;
+      --dark-border: rgba(255, 255, 255, 0.09); --dark-border-strong: rgba(255, 255, 255, 0.16);
+      --dark-accent: #60a5fa; --dark-mint: #5eead4;
+      --dark-mint-soft: rgba(94, 234, 212, 0.16); --dark-mint-border: rgba(94, 234, 212, 0.34);
     }
 
     @media (prefers-color-scheme: dark) {
       html:not(.light-theme) {
-        --bg: #0b1120; --surface: #131c2e; --surface-sub: #1a253a; --surface-muted: #1e293b;
-        --border: rgba(255, 255, 255, 0.09); --border-strong: rgba(255, 255, 255, 0.16);
+        --bg: var(--dark-bg); --surface: var(--dark-surface); --surface-sub: var(--dark-sub); --surface-muted: #1e293b;
+        --border: var(--dark-border); --border-strong: var(--dark-border-strong);
         --text-main: #f1f5f9; --text-sub: #cbd5e1; --text-muted: #94a3b8;
-        --accent: #60a5fa; --accent-soft: rgba(96, 165, 250, 0.18); --mint: #5eead4;
-        --mint-soft: rgba(94, 234, 212, 0.16); --mint-border: rgba(94, 234, 212, 0.34);
+        --accent: var(--dark-accent); --accent-soft: rgba(96, 165, 250, 0.18); --mint: var(--dark-mint);
+        --mint-soft: var(--dark-mint-soft); --mint-border: var(--dark-mint-border);
         --card-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
         --nav-bg: rgba(11, 17, 32, 0.9);
       }
-      html:not(.light-theme) .bg-white, html:not(.light-theme) .bg-slate-50, html:not(.light-theme) .bg-slate-100, html:not(.light-theme) .bg-slate-200, html:not(.light-theme) .bg-slate-200\/80 { background-color: var(--surface) !important; }
-      html:not(.light-theme) .bg-slate-50 { background-color: var(--surface-sub) !important; }
-      html:not(.light-theme) .bg-slate-200\/80 { background-color: #172033 !important; }
-      html:not(.light-theme) .text-slate-900 { color: #f8fafc !important; }
-      html:not(.light-theme) .text-slate-800 { color: #e2e8f0 !important; }
-      html:not(.light-theme) .text-slate-700 { color: #cbd5e1 !important; }
-      html:not(.light-theme) .text-slate-600, html:not(.light-theme) .text-slate-500 { color: #94a3b8 !important; }
-      html:not(.light-theme) .border, html:not(.light-theme) .border-slate-100, html:not(.light-theme) .border-slate-200, html:not(.light-theme) .border-slate-300, html:not(.light-theme) .border-slate-200\/70 { border-color: var(--border) !important; }
-      html:not(.light-theme) .bg-blue-50, html:not(.light-theme) .bg-blue-50\/70 { background-color: var(--accent-soft) !important; }
-      html:not(.light-theme) .border-blue-100, html:not(.light-theme) .border-blue-200, html:not(.light-theme) .border-blue-300 { border-color: rgba(96, 165, 250, 0.34) !important; }
-      html:not(.light-theme) .text-blue-700, html:not(.light-theme) .text-blue-800, html:not(.light-theme) .text-blue-900, html:not(.light-theme) .text-blue-600 { color: #93c5fd !important; }
-      html:not(.light-theme) .bg-emerald-50, html:not(.light-theme) .bg-emerald-100 { background-color: var(--mint-soft) !important; }
-      html:not(.light-theme) .border-emerald-100, html:not(.light-theme) .border-emerald-200 { border-color: var(--mint-border) !important; }
-      html:not(.light-theme) .text-emerald-700, html:not(.light-theme) .text-emerald-800, html:not(.light-theme) .text-emerald-950, html:not(.light-theme) .text-emerald-600 { color: var(--mint) !important; }
-      html:not(.light-theme) .bg-amber-50, html:not(.light-theme) .border-amber-200, html:not(.light-theme) .border-amber-300, html:not(.light-theme) .text-amber-700, html:not(.light-theme) .text-amber-800, html:not(.light-theme) .text-amber-900 { color: #fcd34d !important; }
-      html:not(.light-theme) .bg-rose-50, html:not(.light-theme) .bg-rose-100 { background-color: rgba(244, 63, 94, 0.16) !important; }
-      html:not(.light-theme) .text-rose-600, html:not(.light-theme) .text-rose-700, html:not(.light-theme) .text-rose-800 { color: #fda4af !important; }
-      html:not(.light-theme) .bg-sky-50\/70 { background-color: rgba(14, 165, 233, 0.14) !important; }
-      html:not(.light-theme) .text-sky-800, html:not(.light-theme) .text-sky-900 { color: #7dd3fc !important; }
-      html:not(.light-theme) .nutrition-box { background: rgba(13, 148, 136, 0.12); border-color: var(--mint-border); }
-      html:not(.light-theme) .nutrition-box h3 { color: var(--mint); }
-      html:not(.light-theme) .coach-changed-banner { background: linear-gradient(90deg, rgba(245, 158, 11, 0.22) 0%, rgba(96, 165, 250, 0.2) 100%) !important; border-color: rgba(251, 191, 36, 0.65) !important; }
-      html:not(.light-theme) .coach-changed-btn { background-color: #f59e0b !important; color: #0f172a !important; }
-      html:not(.light-theme) .chip-active { background: var(--mint); border-color: var(--mint); color: #062825; }
-      html:not(.light-theme) .bg-blue-600 { background-color: #3b82f6 !important; color: #ffffff !important; }
-      html:not(.light-theme) input, html:not(.light-theme) textarea { color: #f8fafc !important; }
-      html:not(.light-theme) input::placeholder, html:not(.light-theme) textarea::placeholder { color: #64748b !important; }
+    }
+
+    html.dark-theme {
+      --bg: var(--dark-bg); --surface: var(--dark-surface); --surface-sub: var(--dark-sub); --surface-muted: #1e293b;
+      --border: var(--dark-border); --border-strong: var(--dark-border-strong);
+      --text-main: #f1f5f9; --text-sub: #cbd5e1; --text-muted: #94a3b8;
+      --accent: var(--dark-accent); --accent-soft: rgba(96, 165, 250, 0.18); --mint: var(--dark-mint);
+      --mint-soft: var(--dark-mint-soft); --mint-border: var(--dark-mint-border);
+      --card-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+      --nav-bg: rgba(11, 17, 32, 0.9);
     }
 
     html.dark-theme .bg-white, html.dark-theme .bg-slate-50, html.dark-theme .bg-slate-100, html.dark-theme .bg-slate-200, html.dark-theme .bg-slate-200\/80 { background-color: var(--surface) !important; }
@@ -950,15 +930,16 @@
     }
     function extractPlanSummary(reply) {
       var cleaned = sanitizeCoachText(reply);
-      var recMatch = cleaned.match(/(?:권장\s*시간|총\s*(?:권장\s*)?시간|세션\s*시간)\s*[:：]?\s*(\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*분|\d{2,3}\s*분)/);
-      var durMatch = recMatch || cleaned.match(/(\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*분|\d{2,3}\s*분)/);
-      var duration = durMatch ? durMatch[1].replace(/\s+/g, '') : (state.seasonMode === 'offseason' ? '75~90분' : (state.seasonMode === 'inseason' ? '10~15분' : '45분'));
+      var bodyOnly = cleaned.replace(/훈련\s*전\s*보강\s*메뉴[\s\S]*?(?=\n(?:저녁\s*웨이트\s*메뉴|선택\s*회복\s*메뉴|워밍업\s*블록|메인\s*블록|주의사항))/i, '');
+      var recMatch = bodyOnly.match(/(?:권장\s*시간|총\s*(?:권장\s*)?시간|세션\s*시간)\s*[:：]?\s*(\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*분|\d{2,3}\s*분)/);
+      var durMatch = recMatch || bodyOnly.match(/(\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*분|\d{2,3}\s*분)/);
+      var duration = durMatch ? durMatch[1].replace(/\s+/g, '') : (state.seasonMode === 'offseason' ? '75~90분' : (state.seasonMode === 'inseason' ? '45~60분' : '45분'));
       var title = '';
       var lines = cleaned.split(/\r?\n/).map(function(l){ return l.trim(); }).filter(Boolean);
       var inMain = false, mainNames = [];
       for (var i = 0; i < lines.length; i++) {
         var ln = lines[i];
-        if (/^(?:\d+[.)]\s*)?(?:훈련\s*전\s*보강|메인\s*블록)/.test(ln)) { inMain = true; continue; }
+        if (/^(?:\d+[.)]\s*)?메인\s*블록/.test(ln)) { inMain = true; continue; }
         if (inMain && isPhysicalSectionHeading(ln)) { inMain = false; break; }
         if (inMain) {
           var card = extractExerciseCard(ln);
@@ -970,8 +951,7 @@
       var hasUpper = /(벤치프레스|풀업|친업|로우|프레스)/.test(joined);
       var hasPower = /(클린|점프|메디신볼|플라이오|스프린트)/.test(joined);
       var hasRecovery = /(회복|이완|모빌리티|스트레칭)/.test(cleaned.slice(0, 140)) && !hasLower && !hasUpper;
-      if (state.seasonMode === 'inseason') title = '훈련 전 보강';
-      else if (hasRecovery) title = '회복·모빌리티';
+      if (hasRecovery) title = '회복·모빌리티';
       else if (hasLower && hasUpper) title = '전신 복합 근력';
       else if (hasLower && hasPower) title = '하체 근력·파워';
       else if (hasLower) title = '하체 근력';
@@ -1229,13 +1209,13 @@
       var offRule = state.seasonMode === 'offseason'
         ? '비시즌은 근력·파워를 쌓는 시기야. 메인 블록은 바벨 스쿼트, 데드리프트, 벤치프레스, 풀업 같은 복합 운동 중심으로, 보조 블록에 움직임·코어·플라이오로 짜. 세션 총 시간은 75~90분 수준으로 맞추고, 점수가 낮아도 강도는 유지한 채 바퀴 수만 1바퀴 정도 살짝 줄여.'
         : (state.seasonMode === 'inseason'
-          ? '시즌 중(' + state.phase + ')에는 "비시즌"이라는 표현을 절대 쓰지 마. 본운동과 충돌하지 않게 훈련 전 보강 메뉴(10~15분)와 선택형 저녁 웨이트 메뉴로만 구성해.'
+          ? '시즌 중(' + state.phase + ')에는 "비시즌"이라는 표현을 절대 쓰지 마. 워밍업·메인·보조·마무리 본체를 유지하되 훈련 전 보강 메뉴(10~15분)와 선택형 저녁 웨이트 메뉴를 분리해.'
           : '전지훈련 주기에 맞춰 강도와 볼륨을 조절해.');
       if (state.checkType === 'post') {
         return '[역할] EPL 1군 피지컬 코치가 선수에게 직접 말하는 구어체로 리뷰해줘. 보고서 말투(~합니다, 반영합니다) 금지. 통증 부위는 질환명 단정 금지.\n[선수 정보] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + getMdContextText() + ')\n[오늘 완료 내역] 휴식일:' + (state.isRestDay?'YES':'NO') + ' · 부위:' + partsTxt + ' · 체감:' + (state.feel||'-') + ' · RPE:' + (state.rpe||'-') + ' · 시간:' + (state.duration||'-') + '분\n[오늘 이미 완료한 세션]\n' + completedSessTxt + '\n[통증/근육통] 통증:' + formatPainMap(state.painLevels) + ' / 근육통:' + formatDomsMap(state.domsLevels) + '\n[제외/대체] ' + subTxt + '\n[최근 7일 추이] ' + getRecent7DayScoreTrend() + '\n\n판정: [적정/주의/과부하] - 코치 말투 한 줄\n다음 세션: [증량/유지/감량] - 조건 한 줄\n오늘 밤 액션: 핵심 2가지';
       }
       var seasonBodySpec = state.seasonMode === 'inseason'
-        ? '오늘의 판단\n요약: 오늘은 이렇게 가자 + ' + state.phase + ' 기준 설명 + 오늘 이미 완료한 세션/전날 RPE/점수/통증 반영 이유\n훈련 전 보강 메뉴\n요약: 10~15분 · 활성화·예방 큐\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n저녁 웨이트 메뉴\n요약: 선택형 · MD/부하/통증 기준 또는 회복 전환 사유\n- 종목명 | 바퀴×횟수 | RPE | 실행 큐\n주의사항\n요약: 통증 부위 주의점과 중단 기준\n내일 체크 포인트\n요약: 내일 아침 볼 지표'
+        ? '오늘의 판단\n요약: 오늘은 이렇게 가자 + ' + state.phase + ' 기준 설명 + 오늘 이미 완료한 세션/전날 RPE/점수/통증 반영 이유\n워밍업 블록\n요약: 1바퀴 · 가동성·활성화 목적\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동인지 한 줄\n메인 블록\n요약: 부하·MD 기준 본체 볼륨\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동인지 한 줄\n보조 블록\n요약: 보완·예방 목적\n- 종목명 | 2~3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동인지 한 줄\n마무리 블록\n요약: 1바퀴 · 회복·이완 목적\n- 종목명 | 1바퀴×시간/횟수 | RPE | 실행 큐\n훈련 전 보강 메뉴\n요약: 실제 볼륨 기반 시간 · 활성화·예방 큐\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n저녁 웨이트 메뉴\n요약: 선택형 · MD/부하/통증 기준 또는 회복 전환 사유\n- 종목명 | 바퀴×횟수 | RPE | 실행 큐\n주의사항\n요약: 통증 부위 주의점과 중단 기준\n내일 체크 포인트\n요약: 내일 아침 볼 지표'
         : '오늘의 판단\n요약: 오늘은 이렇게 가자 + 총 소요 시간(예: 80분) + 오늘 이미 완료한 세션/전날 RPE/점수/통증/시즌 반영 이유\n워밍업 블록\n요약: 1바퀴 · 가동성·활성화 목적과 순서 이유\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n메인 블록\n요약: 3바퀴 · 복합 운동 묶음 · 종목 사이 짧게, 바퀴 사이 길게 휴식\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n보조 블록\n요약: 3바퀴 · 움직임·코어·플라이오 보완 목적과 순서 이유\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n마무리 블록\n요약: 1바퀴 · 회복·스트레칭 목적\n- 종목명 | 1바퀴×시간/횟수 | RPE | 실행 큐\n주의사항\n요약: 통증 부위 주의점과 대체 이유\n내일 체크 포인트\n요약: 내일 아침 볼 지표';
       return '[역할] 너는 EPL 1군 피지컬 코치야. 선수에게 직접 말하듯 자연스러운 구어체("오늘은 이렇게 가자", "~해", "~야")로 써줘. 보고서 말투 금지.\n[원칙] 1) 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. 2) 통증 부위 질환명 단정 금지. 3) ' + (hasWeight ? '기준 중량 기반 kg 표기 가능.' : '기준 중량이 없으니 kg를 절대 만들지 말고 RPE만 적어줘.') + ' 4) ' + offRule + ' 5) 점수가 낮을 때 왜 더 안 하는지(내일 점수 하락 등)와 컨디션 좋을 때 왜 강도를 올리는지 짧게 설명.\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[항목별 원점수] ' + (det.rawScoresLine || '미입력') + '\n[전날 운동 후 RPE] ' + yestPostRpeTxt + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + subTxt + '\n[기준 중량] ' + big3Txt + '\n[스타일 비중] ' + styleRule.focus + '\n[오늘 이미 완료한 세션]\n' + completedSessTxt + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[7일 추이] ' + getRecent7DayScoreTrend() + '\n\n아래 블록 제목과 형식을 그대로 써줘:\n' + seasonBodySpec;
     }
@@ -1256,7 +1236,7 @@
       var todayPlanTxt = todayPlan
         ? ('아래 오늘 처방과 같은 결론·강도·볼륨을 오늘 요일(또는 오늘 MD 구간)의 기준으로 삼아 작성해:\n' + todayPlan)
         : '오늘 확정된 처방 없음 (아래 완료 세션·점수·통증 기준으로 데일리 피지컬과 같은 결론 작성)';
-      return '[역할] EPL 1군 피지컬 코치 구어체. 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. ' + (hasAnyBaseWeight() ? '' : '기준 중량 미입력이므로 kg 생략, RPE만 표기. ') + offRule + '\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + '/' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[항목별 원점수] ' + (det.rawScoresLine || '미입력') + '\n[전날 운동 후 RPE] ' + getYesterdayPostRpeText() + '\n[오늘 이미 완료한 세션]\n' + getTodayCompletedSessionsText() + '\n[오늘 처방 기준]\n' + todayPlanTxt + '\n[규칙] ' + ruleLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + (subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'없음') + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[스타일 비중] ' + styleRule.focus + '\n' + (useMdFormat ? 'MD-5' : '월요일') + ': 한 줄 주제\n요약: 목적 · 휴식 · 주의사항\n- 종목명 | N바퀴×횟수 | RPE | 실행 큐';
+      return '[역할] EPL 1군 피지컬 코치 구어체. 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. ' + (hasAnyBaseWeight() ? '' : '기준 중량 미입력이므로 kg 생략, RPE만 표기. ') + offRule + '\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + '/' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[항목별 원점수] ' + (det.rawScoresLine || '미입력') + '\n[전날 운동 후 RPE] ' + getYesterdayPostRpeText() + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + (subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'없음') + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[스타일 비중] ' + styleRule.focus + '\n' + (useMdFormat ? 'MD-5' : '월요일') + ': 한 줄 주제\n요약: 목적 · 휴식 · 주의사항\n- 종목명 | N바퀴×횟수 | RPE | 실행 큐';
     }
 
     function isNonExerciseItem(name) {
@@ -1301,7 +1281,6 @@
       return null;
     }
 
-    var isNutritionModeGuard = false;
     function renderBlockCards(lines, blockKey, isFirstBlock, blockHeading) {
       var prefSuffix = db.videoPrefs.length ? (' ' + db.videoPrefs[0]) : '', metaLines = [], exLines = [];
       lines.forEach(function(raw){
@@ -1382,7 +1361,6 @@
 
     function formatCoachPlan(text, isNutritionMode, isWeeklyMode, isStale) {
       if (!text) return '';
-      isNutritionModeGuard = Boolean(isNutritionMode);
       if (isNutritionMode) return '<div class="ai-md' + (isStale ? ' stale-coach-body' : '') + '">' + renderNutritionCards(text) + '</div>';
       var parts = sanitizeCoachText(text).split(/\r?\n/), sections = [], cur = { heading: '', lines: [] };
       parts.forEach(function(raw){
@@ -1433,16 +1411,7 @@
       }
 
       var isInSeasonView = (state.seasonMode === 'inseason');
-      var preSec = isInSeasonView ? sections.find(function(s){ return isPreTrainingMenuHeading(s.heading); }) : null;
       var eveSec = isInSeasonView ? sections.find(function(s){ return isEveningWeightMenuHeading(s.heading); }) : null;
-      var fallbackPreLines = [];
-      if (isInSeasonView && !preSec) {
-        sections.forEach(function(s){
-          if (/(워밍업|메인|보조|마무리)\s*블록/.test(s.heading || '')) {
-            fallbackPreLines = fallbackPreLines.concat(s.lines || []);
-          }
-        });
-      }
       var renderedPreCard = false;
       var renderedEveCard = false;
 
@@ -1457,7 +1426,7 @@
         if (isInSeasonView && isPreTrainingMenuHeading(sec.heading)) {
           renderedPreCard = true;
           var preLines = (sec.lines && sec.lines.length) ? sec.lines : ['요약: 본운동 전 10~15분 활성화·부상 예방 큐로 진행해.'];
-          return '<div class="block-box"><div class="flex items-center justify-between gap-2 mb-2.5"><h3>훈련 전 보강 메뉴</h3><span class="text-xs font-bold mint-chip px-2.5 py-0.5 rounded-full shrink-0">10~15분</span></div>' + renderBlockCards(preLines, 'blk_pre_' + idx, true, '훈련 전 보강 메뉴') + '</div>';
+          return '<div class="block-box"><div class="flex items-center justify-between gap-2 mb-2.5"><h3>훈련 전 보강 메뉴</h3><span class="text-xs font-bold mint-chip px-2.5 py-0.5 rounded-full shrink-0">분리 메뉴</span></div>' + renderBlockCards(preLines, 'blk_pre_' + idx, true, '훈련 전 보강 메뉴') + '</div>';
         }
 
         if (isInSeasonView && isEveningWeightMenuHeading(sec.heading)) {
@@ -1471,19 +1440,14 @@
           return '<div class="block-box"><div class="flex items-center justify-between gap-2 mb-2.5"><h3>저녁 웨이트 메뉴</h3><button type="button" data-action="toggleEveningWeight" class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 shrink-0">저녁 웨이트 접기</button></div>' + renderBlockCards(sec.lines, 'blk_eve_' + idx, false, '저녁 웨이트 메뉴') + '</div>';
         }
 
-        if (isInSeasonView && /(워밍업|메인|보조|마무리)\s*블록/.test(sec.heading || '')) {
-          return '';
-        }
-
         return '<div class="block-box"><div class="mb-2.5"><h3>' + escapeHtml(sec.heading || '세션 가이드') + '</h3></div>' + renderBlockCards(sec.lines, 'blk_' + idx, idx === 0, sec.heading) + '</div>';
       }).filter(Boolean);
 
       if (isInSeasonView && !renderedPreCard) {
-        var preFallback = fallbackPreLines.length ? fallbackPreLines : ['요약: 본운동 전 10~15분 활성화·부상 예방 큐로 진행해.'];
-        var preCardHtml = '<div class="block-box"><div class="flex items-center justify-between gap-2 mb-2.5"><h3>훈련 전 보강 메뉴</h3><span class="text-xs font-bold mint-chip px-2.5 py-0.5 rounded-full shrink-0">10~15분</span></div>' + renderBlockCards(preFallback, 'blk_pre_auto', true, '훈련 전 보강 메뉴') + '</div>';
-        var judgeIdx = cardsHtml.findIndex(function(h){ return h.indexOf('오늘의 판단') >= 0; });
-        if (judgeIdx >= 0) cardsHtml.splice(judgeIdx + 1, 0, preCardHtml);
-        else cardsHtml.unshift(preCardHtml);
+        var preCardHtml = '<div class="block-box"><div class="flex items-center justify-between gap-2 mb-2.5"><h3>훈련 전 보강 메뉴</h3><span class="text-xs font-bold mint-chip px-2.5 py-0.5 rounded-full shrink-0">분리 메뉴</span></div>' + renderBlockCards(['요약: 본운동 전 활성화·예방 큐로 진행해.'], 'blk_pre_auto', true, '훈련 전 보강 메뉴') + '</div>';
+        var noteIdxPre = cardsHtml.findIndex(function(h){ return h.indexOf('주의사항') >= 0; });
+        if (noteIdxPre >= 0) cardsHtml.splice(noteIdxPre, 0, preCardHtml);
+        else cardsHtml.push(preCardHtml);
       }
 
       if (isInSeasonView && !renderedEveCard) {
