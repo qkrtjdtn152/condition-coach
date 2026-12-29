@@ -132,7 +132,7 @@ function buildSeasonAwarePrompt(prompt, mode) {
     `- MD 판단 근거: ${mdRationale}`,
     shouldSwitchEveningToRecovery
       ? '- 오늘은 추가 운동 없이 휴식/회복 우선 판단이면 섹션 제목을 "선택 회복 메뉴"로 통일하고 "저녁 웨이트 메뉴"는 쓰지 마. 쉬라고 하면서 운동을 강요하는 표현 금지.'
-      : '- 1. 훈련 전 보강 메뉴: 본운동 전 10~15분 활성화·부상 예방 운동(최소 3종목, 저강도 RPE 2~4). 2. 저녁 웨이트 메뉴: 저녁에 웨이트를 하고 싶은 선수만 하는 선택 메뉴.',
+      : '- 1. 훈련 전 보강 메뉴: 본운동 전 10~15분 활성화·부상 예방 운동(종목 수는 세트·통증 조건에 맞춰 코치가 결정, 저강도 RPE 2~4). 2. 저녁 웨이트 메뉴: 저녁에 웨이트를 하고 싶은 선수만 하는 선택 메뉴.',
     `- 포지션·스타일 큐: 훈련 전 보강에 "${roleCue}".`,
     policy.active ? `- 안전 상한: ${policy.durationRange}, RPE ${policy.maxRpe} 이하(${policy.reasons.join(' · ')})` : ''
   ].filter(Boolean).join('\n');
@@ -517,8 +517,7 @@ function fillEmptyBlocksWithFallback(text, mode, blockedList, minCountForBlock =
       ? isWeeklySectionHeader(currentHeader)
       : /(훈련\s*전\s*보강|선택\s*회복|저녁\s*웨이트|워밍업|메인|보조|마무리)\s*블록|종목별 처방|세션 구성/.test(currentHeader);
 
-    const isPreWarmup = /훈련\s*전\s*보강\s*메뉴/.test(currentHeader);
-    const targetMin = mode === 'weekly' ? 3 : (isPreWarmup ? Math.max(3, minCountForBlock) : minCountForBlock);
+    const targetMin = mode === 'weekly' ? 3 : minCountForBlock;
 
     if (inExerciseBlock && isTargetBlock && existingCards.length < targetMin) {
       const nonCards = currentBody.filter((l) => !isExerciseCardLine(l));
@@ -738,7 +737,7 @@ async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, dra
     const regenInstruction = `
 너는 EPL 1군 수석 피지컬 코치다.
 처방 목록에서 통증 부위 금지 운동과 겹치는 항목을 빼고 대체 운동으로 다시 작성해.
-- 메인 블록과 보조 블록은 각각 최소 2종목 이상, 시즌 중 훈련 전 보강 메뉴는 최소 3종목(10~15분)으로 구성해.
+- 메인 블록과 보조 블록은 각각 최소 2종목 이상으로 구성하고, 훈련 전 보강 메뉴는 세트·통증 조건에 맞춰 판단해.
 - 주의사항에는 허용 범위와 중단 신호(날카로운 통증·붓기·저림 시 즉시 중단 및 의료진 확인)를 구분해 적어.
 - 권장 시간은 본문·요약·주간 소개문에서 하나의 값으로 통일해.
 ${policyNote ? `${policyNote}\n` : ''}- '배제했다', '부담 없다'는 표현은 실제 처방 목록에 해당 종목·하중이 없을 때만 써.
@@ -798,7 +797,7 @@ async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
 2. '제외했다' 또는 '부담 없다'고 쓴 문장이 실제 처방과 다르면 해당 문장을 수정하거나 삭제해.
 3. mode가 weekly이고 [오늘 처방 기준]에 확정 처방이 있으면, 오늘 요일(또는 오늘 MD) 결론·강도·볼륨을 그와 맞추고 모든 요일/MD가 최소 3종목 이상인지 확인해.
 ${policy.active ? `4. 누적 부하·통증 상한(${policy.durationRange}, RPE ${policy.maxRpe} 이하)을 넘지 않게 맞추고 왜 이만큼만 하는지 이유를 남겨.\n` : ''}5. 시즌 맥락과 어긋나는 '비시즌 전체 근력 균형' 문구는 시즌 중/회복 맥락에 맞게 고쳐.
-6. 완전 휴식/추가 운동 금지인데 운동 메뉴를 주면 '선택 회복'으로 통일하고, 훈련 전 보강은 최소 3종목(10~15분)을 유지해.
+6. 완전 휴식/추가 운동 금지인데 운동 메뉴를 주면 '선택 회복'으로 통일하고, 훈련 전 보강은 세트·통증 조건에 맞춰 자연스럽게 유지해.
 7. 확정 점수 재계산 금지, 권장 총 시간 단일 통일, 동일 점수 주원인 단정 금지, 마크다운(*, **, #, \`, >) 금지.
 충돌이 없으면 초안의 형식과 내용을 유지해 그대로 반환해.
 `.trim();
@@ -833,7 +832,7 @@ function getModeConfig(mode) {
 [안전선·일관성]
 - MD-5~4: 메인 75~85%, RPE≤8, 60~75분 / MD-3: 메인 65~75%, RPE≤7, 50~60분 / MD-2: 메인 60~70%, RPE≤6.5, 40~50분 / MD-1: 가동성·활성화, RPE≤5, 25~35분 / MD+1: 회복, RPE≤5 / 비시즌: 메인 75~90%, RPE≤8.5, 75~90분(MD 언급 금지).
 - 누적 부하 800 이상 또는 세션 3회 이상: 추가 세션 20~30분, RPE≤4 회복·가동성만 / 500~800: 30~40분, RPE≤5 / 500 미만: 기존 MD 곡선. 전날 RPE 9+ & 수면 부족 시 1단계 하향, 통증 2단계 2곳 이상 시 RPE≤5.
-- 시즌 중에는 '훈련 전 보강 메뉴(10~15분 활성화·예방, 최소 3종목)'와 '저녁 웨이트 메뉴(선택형·부하 과다 시 선택 회복)'로 분리해.
+- 시즌 중에는 '훈련 전 보강 메뉴(10~15분 활성화·예방, 종목 수는 코치 판단)'와 '저녁 웨이트 메뉴(선택형·부하 과다 시 선택 회복)'로 분리해.
 - 통증·제외 부위에 하중/지지가 가는 종목은 빼고 대체해. 실제 제외한 것만 "제외했다"고 말해.
 - 이미 완료한 세션의 종류·시간·RPE·누적 부하를 먼저 반영해 추가 세션을 줄이거나 쉬게 해.
 - 기준 중량이 없는 종목은 kg를 만들지 말고 RPE나 맨몸만 써.
@@ -899,7 +898,7 @@ ${SAFETY_LINES}
 오늘의 판단
 요약: ...
 훈련 전 보강 메뉴
-요약: 10~15분 · 활성화·예방 큐(최소 3종목)
+요약: 10~15분 · 활성화·예방 큐
 - 종목명 | 1바퀴×횟수 | RPE | 실행 큐
 저녁 웨이트 메뉴
 요약: 선택형 · MD/부하/통증 기준 또는 선택 회복 전환 사유
