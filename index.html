@@ -654,6 +654,7 @@
       morningEditMode: false, postEditMode: false, nightEditMode: false,
       styleNeedsRegen: false, recordChangedForCoach: false,
       nutritionChangedForCoach: false, weeklyChangedForCoach: false,
+      eveningWeightOpen: false,
       painSide: '왼쪽',
       scoreReasonOpen: false, postDetailOpen: false, rpePromptSessionId: null,
       caffeineCutoffOk: true, includeMemoInReport: false, videoPrefInput: '',
@@ -964,6 +965,7 @@
         state.nightModalOpen = false;
         state.sessionModalOpen = false;
         state.rpePromptSessionId = null;
+        state.eveningWeightOpen = false;
         state.suppsMorning = [];
         db.lastPhysicalSig = '';
         db.lastNutritionSig = '';
@@ -1233,6 +1235,14 @@
       return /^(?:주의사항|내일\s*체크\s*포인트)/.test(String(heading || '').trim());
     }
 
+    function isPreTrainingMenuHeading(heading) {
+      return /^(?:\d+[.)]\s*)?훈련\s*전\s*보강(?:\s*메뉴)?/.test(String(heading || '').trim());
+    }
+
+    function isEveningWeightMenuHeading(heading) {
+      return /^(?:\d+[.)]\s*)?저녁\s*웨이트(?:\s*메뉴)?/.test(String(heading || '').trim());
+    }
+
     function extractExerciseCard(line) {
       var raw = sanitizeCoachText(line).replace(/^\s*(?:[-*•·]\s*|\d+[.)]\s+)/, '').trim();
       if (!raw || /^(?:목적|진행팁|휴식|요약|근거|이유|왜|팁|포인트)\s*:/.test(raw) || /^오늘의 판단/.test(raw)) return null;
@@ -1333,7 +1343,7 @@
       return s;
     }
     function isPhysicalSectionHeading(line) {
-      return /^(?:(?:\d+[.)]\s*)?(?:워밍업\s*블록|메인\s*블록|보조\s*블록|마무리\s*블록)|오늘의 판단|세션 구성|종목별 처방|주의사항|내일 체크 포인트|[1-6]\.\s*[^\s|]{2,})/.test(line) && line.indexOf('|') < 0;
+      return /^(?:(?:\d+[.)]\s*)?(?:훈련\s*전\s*보강\s*메뉴|저녁\s*웨이트\s*메뉴|워밍업\s*블록|메인\s*블록|보조\s*블록|마무리\s*블록)|오늘의 판단|세션 구성|종목별 처방|주의사항|내일 체크 포인트|[1-6]\.\s*[^\s|]{2,})/.test(line) && line.indexOf('|') < 0;
     }
 
     function formatCoachPlan(text, isNutritionMode, isWeeklyMode) {
@@ -1387,6 +1397,11 @@
           return '<details class="block-box"' + (isToday ? ' open' : '') + '><summary class="cursor-pointer list-none flex items-center justify-between gap-2"><h3 class="truncate">' + escapeHtml(displayHeading) + '</h3>' + badge + '</summary>' + bodyContent + '</details>';
         }).join('') + '</div>';
       }
+
+      var isInSeasonView = (state.seasonMode === 'inseason');
+      var hasPreMenu = isInSeasonView && sections.some(function(s){ return isPreTrainingMenuHeading(s.heading); });
+      var hasEveningMenu = isInSeasonView && sections.some(function(s){ return isEveningWeightMenuHeading(s.heading); });
+
       return '<div class="ai-md">' + sections.map(function(sec, idx){
         if (isNonExerciseNoteSection(sec.heading)) {
           var meaningful = (sec.lines || []).map(function(l){
@@ -1394,6 +1409,22 @@
           }).filter(Boolean);
           if (!meaningful.length) return '';
         }
+
+        if (isInSeasonView && isPreTrainingMenuHeading(sec.heading)) {
+          return '<div class="block-box"><div class="flex items-center justify-between gap-2 mb-2.5"><h3>훈련 전 보강 메뉴</h3><span class="text-xs font-bold mint-chip px-2.5 py-0.5 rounded-full shrink-0">10~15분</span></div>' + renderBlockCards(sec.lines, 'blk_pre_' + idx, true, sec.heading) + '</div>';
+        }
+
+        if (isInSeasonView && isEveningWeightMenuHeading(sec.heading)) {
+          if (!state.eveningWeightOpen) {
+            return '<div class="block-box"><div class="flex items-center justify-between gap-2"><div><h3>저녁 웨이트 메뉴</h3><div class="text-xs text-slate-500 mt-0.5">선택 메뉴 · 원할 때만 펼쳐서 확인하세요.</div></div><button type="button" data-action="toggleEveningWeight" class="px-3.5 py-2 rounded-xl bg-blue-600 text-xs font-bold text-white shrink-0">저녁 웨이트 할래요</button></div></div>';
+          }
+          return '<div class="block-box"><div class="flex items-center justify-between gap-2 mb-2.5"><h3>저녁 웨이트 메뉴</h3><button type="button" data-action="toggleEveningWeight" class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 shrink-0">저녁 웨이트 접기</button></div>' + renderBlockCards(sec.lines, 'blk_eve_' + idx, false, sec.heading) + '</div>';
+        }
+
+        if (isInSeasonView && (hasPreMenu || hasEveningMenu) && /(워밍업|메인|보조|마무리)\s*블록/.test(sec.heading || '')) {
+          return '';
+        }
+
         return '<div class="block-box"><div class="mb-2.5"><h3>' + escapeHtml(sec.heading || '세션 가이드') + '</h3></div>' + renderBlockCards(sec.lines, 'blk_' + idx, idx === 0, sec.heading) + '</div>';
       }).filter(Boolean).join('') + '</div>';
     }
@@ -1789,6 +1820,7 @@
       if(a==='tab'){state.tab=v;state.activeSheet=null;render();}
       else if(a==='themeMode'){db.themeMode=v;saveDB();applyThemeMode();render();}
       else if(a==='coachSub'){state.coachSub=v;render();}
+      else if(a==='toggleEveningWeight'){state.eveningWeightOpen=!state.eveningWeightOpen;render();}
       else if(a==='editMorning'){e.stopPropagation();hydrateToday('morning');state.morningEditMode=true;state.quickStep=0;state.quickDir='next';state.quickPicked={};state.quickModalOpen=true;render();}
       else if(a==='openNightCheck'){
         e.stopPropagation();
