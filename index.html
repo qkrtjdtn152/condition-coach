@@ -1208,6 +1208,10 @@
       return /(수면|취침|기상|낮잠|영양|식단|식사|섭취|단백질|탄수화물|수분|전해질|보충제|카페인|산책|가벼운\s*걷기|완전\s*휴식|휴식\s*및|샤워|반신욕|냉온욕|아이싱|명상|컨디션\s*체크|일기|모니터링)/.test(s);
     }
 
+    function isNonExerciseNoteSection(heading) {
+      return /^(?:주의사항|내일\s*체크\s*포인트)/.test(String(heading || '').trim());
+    }
+
     function extractExerciseCard(line) {
       var raw = sanitizeCoachText(line).replace(/^\s*(?:[-*•·]\s*|\d+[.)]\s+)/, '').trim();
       if (!raw || /^(?:목적|진행팁|휴식|요약|근거|이유|왜|팁|포인트)\s*:/.test(raw) || /^오늘의 판단/.test(raw)) return null;
@@ -1243,6 +1247,14 @@
       });
       var headParts = metaLines.filter(Boolean);
       var headMeta = headParts.length ? '<div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 mb-2.5 leading-relaxed">' + headParts.map(function(p){ return escapeHtml(p); }).join('<br>') + '</div>' : '';
+
+      if (isNonExerciseNoteSection(blockHeading)) {
+        var noteLines = exLines.map(function(l){
+          return sanitizeCoachText(l.replace(/^\s*[-*•·]\s*/, '').replace(/^(?:근거|이유|왜\s*이\s*운동인지|포인트)\s*:\s*/, '').replace(/\|/g, ' · '));
+        }).filter(Boolean);
+        var notesHtml = noteLines.map(function(t){ return '<div class="md-li"><span class="md-dot">•</span><span>' + escapeHtml(t) + '</span></div>'; }).join('');
+        return headMeta + notesHtml;
+      }
 
       var items = [];
       var lastCardItem = null;
@@ -1338,7 +1350,7 @@
         var todaySummary = latestTodayPlan ? extractPlanSummary(latestTodayPlan) : null;
         var introHtml = introLines.length ? '<div class="surface p-4 bg-slate-50 border-slate-200"><div class="text-xs font-extrabold text-slate-700 mb-1.5 flex items-center gap-1.5">' + ICONS.calendar + '<span>주간 가이드 안내</span></div>' + introLines.map(function(l){ return '<p class="!mb-1 text-xs text-slate-600">' + escapeHtml(l) + '</p>'; }).join('') + '</div>' : '';
         return '<div class="ai-md">' + introHtml + daySections.map(function(sec, idx){
-          var isToday = hasMatch ? ((hasMdSections && todayMd) ? (sec.mdKey === todayMd) : (sec.heading.indexOf(todayKo + '요일') >= 0 || todayRegex.test(sec.heading))) : (idx === 0);
+          var isToday = hasMatch ? ((hasMdSections && todayMd) ? (sec.mdKey === todayMd) : (s.heading.indexOf(todayKo + '요일') >= 0 || todayRegex.test(sec.heading))) : (idx === 0);
           var displayHeading = sec.heading;
           var bodyContent = '';
           if (isToday && latestTodayPlan) {
