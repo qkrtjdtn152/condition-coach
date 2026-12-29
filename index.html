@@ -568,7 +568,7 @@
         records: [], customMorningSupps: [],
         lastPhysicalReply: '', lastPostReviewReply: '', lastNutritionReply: '', weeklyProgramReply: '',
         videoPrefs: [], blockSets: {}, themeMode: 'auto',
-        lastPrefs: { playerLevel: 'pro', seasonMode: 'offseason', phase: '기초 근력/체력', nextMatchDate: '', position: 'GK', role: 'GK', style: '스위퍼형', squatKg: '', deadliftKg: '', benchKg: '', stackNote: '', dietNote: '', suppsMorning: [] }
+        lastPrefs: { playerLevel: 'pro', seasonMode: 'offseason', phase: '기초 근력/체력', nextMatchDate: '', position: 'GK', role: 'GK', style: '스위퍼형', squatKg: '', deadliftKg: '', benchKg: '', stackNote: '', dietNote: '', suppsMorning: [], suppsMorningDate: '' }
       };
     }
     function loadDB() {
@@ -600,6 +600,7 @@
 
     var nowObj = new Date();
     var lastActiveDate = getLocalDateStr(0);
+    var initialSuppsMorning = (db.lastPrefs.suppsMorningDate === lastActiveDate) ? toArr(db.lastPrefs.suppsMorning).slice() : [];
     var state = {
       tab: 'check', activeSheet: null, selectedRecordId: null, checkType: 'morning', coachSub: 'physical',
       quickModalOpen: false, quickDismissed: false, quickStep: 0, quickDir: 'next', quickPicked: {},
@@ -615,7 +616,7 @@
       stackNote: db.lastPrefs.stackNote || '', dietNote: db.lastPrefs.dietNote || '',
       sleep: null, fatigue: null, energy: null, stress: null, isRestDay: false, feel: '', rpe: null, duration: null,
       workoutParts: [], painLevels: {}, domsLevels: {}, treatments: [], whoopRecovery: '',
-      suppsMorning: toArr(db.lastPrefs.suppsMorning).slice(), customInput: '', memo: '', toast: '',
+      suppsMorning: initialSuppsMorning, customInput: '', memo: '', toast: '',
       calYear: nowObj.getFullYear(), calMonth: nowObj.getMonth(),
       aiReply: db.lastPhysicalReply || '', postReviewReply: db.lastPostReviewReply || '', nutritionReply: db.lastNutritionReply || '',
       aiError: '', aiLoading: false, nutritionLoading: false, weeklyLoading: false,
@@ -652,7 +653,7 @@
     }
 
     function showToast(msg) { state.toast = msg; render(); setTimeout(function(){ state.toast = ''; render(); }, 2200); }
-    function syncPrefs() { db.lastPrefs = { playerLevel: state.playerLevel, seasonMode: state.seasonMode, phase: state.phase, nextMatchDate: state.nextMatchDate, position: state.position, role: state.role, style: state.style, squatKg: state.squatKg, deadliftKg: state.deadliftKg, benchKg: state.benchKg, stackNote: state.stackNote, dietNote: state.dietNote, suppsMorning: state.suppsMorning.slice() }; saveDB(); }
+    function syncPrefs() { db.lastPrefs = { playerLevel: state.playerLevel, seasonMode: state.seasonMode, phase: state.phase, nextMatchDate: state.nextMatchDate, position: state.position, role: state.role, style: state.style, squatKg: state.squatKg, deadliftKg: state.deadliftKg, benchKg: state.benchKg, stackNote: state.stackNote, dietNote: state.dietNote, suppsMorning: state.suppsMorning.slice(), suppsMorningDate: getLocalDateStr(0) }; saveDB(); }
     function findTodayRecord(ct) { var t = getLocalDateStr(0); for (var i=db.records.length-1;i>=0;i--) if (db.records[i] && db.records[i].date===t && db.records[i].checkType===ct) return db.records[i]; return null; }
     function getYesterdayMorningScore() { var yest = getLocalDateStr(-1); for (var i=db.records.length-1;i>=0;i--) { var r = db.records[i]; if (r && r.date===yest && r.checkType==='morning' && typeof r.score==='number') return r.score; } return null; }
     function resetCheckInputs() { state.sleep=null; state.fatigue=null; state.energy=null; state.stress=null; state.painLevels={}; state.domsLevels={}; state.memo=''; state.feel=''; state.rpe=null; state.duration=null; state.workoutParts=[]; state.isRestDay=false; }
@@ -674,6 +675,8 @@
         state.postEditMode = false;
         state.nightEditMode = false;
         state.quickDismissed = false;
+        state.suppsMorning = [];
+        syncPrefs();
         var hadToday = hydrateToday('morning');
         state.quickModalOpen = !hadToday;
         state.quickPicked = {};
