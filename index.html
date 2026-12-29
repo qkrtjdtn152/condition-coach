@@ -610,7 +610,7 @@
       quickModalOpen: false, quickDismissed: false, quickStep: 0, quickDir: 'next', quickPicked: {},
       morningEditMode: false, postEditMode: false, nightEditMode: false,
       styleNeedsRegen: false, recordChangedForCoach: false,
-      scoreReasonOpen: false, postDetailOpen: false,
+      scoreReasonOpen: false, postDetailOpen: false, rpePromptSessionId: null,
       caffeineCutoffOk: true, includeMemoInReport: false, videoPrefInput: '',
       timerSec: 0, timerTotal: 0,
       newSession: { type: '본운동', time: new Date().toTimeString().slice(0,5), duration: '60', rpe: '7', completed: true },
@@ -729,15 +729,24 @@
       var totalLoad = list.reduce(function(acc, s){ return acc + (s.completed ? ((Number(s.duration)||0) * (Number(s.rpe)||0)) : 0); }, 0);
       var rowsHtml = list.length ? list.map(function(s){
         var load = (Number(s.duration)||0) * (Number(s.rpe)||0);
-        return '<div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5">'
+        var showRpePrompt = s.completed && String(state.rpePromptSessionId) === String(s.id);
+        var promptHtml = showRpePrompt
+          ? '<div class="mt-2 pt-2.5 border-t border-slate-200"><div class="flex items-center justify-between mb-2"><span class="text-[11px] font-extrabold text-blue-700">방금 완료한 세션, 어땠어? (RPE 바로 기록)</span><button type="button" data-action="closeSessionRpePrompt" class="text-[11px] font-bold text-slate-400">닫기</button></div><div class="grid grid-cols-3 gap-1.5">'
+            + [{ label: '쉬웠음', rpe: 5 }, { label: '적당했음', rpe: 7 }, { label: '힘들었음', rpe: 9 }].map(function(opt){
+                return '<button type="button" data-action="setSessionFeel" data-id="' + s.id + '" data-val="' + opt.label + '" class="py-2 rounded-xl border text-xs font-bold ' + (s.feel === opt.label ? 'chip-active' : 'bg-white border-slate-200 text-slate-800') + '">' + opt.label + '<div class="text-[10px] font-semibold opacity-80">RPE ' + opt.rpe + '</div></button>';
+              }).join('')
+            + '</div></div>'
+          : '';
+        return '<div class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5">'
+          + '<div class="flex items-center justify-between gap-2">'
           + '<button type="button" data-action="toggleSessionDone" data-val="' + s.id + '" class="flex items-center gap-2.5 text-left min-w-0 flex-1">'
           + '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold border shrink-0 ' + (s.completed ? 'chip-active' : 'bg-white border-slate-300 text-slate-500') + '">' + (s.completed ? '완료' : '예정') + '</span>'
           + '<div class="min-w-0">'
-          + '<div class="text-xs font-extrabold text-slate-900 truncate">' + escapeHtml(s.time || '--:--') + ' · ' + escapeHtml(s.type) + '</div>'
+          + '<div class="text-xs font-extrabold text-slate-900 truncate">' + escapeHtml(s.time || '--:--') + ' · ' + escapeHtml(s.type) + (s.feel ? (' (' + escapeHtml(s.feel) + ')') : '') + '</div>'
           + '<div class="text-[11px] text-slate-500">' + (s.duration ? s.duration + '분' : '시간 미입력') + ' · ' + (s.rpe ? 'RPE ' + s.rpe : 'RPE 미입력') + (load ? ' · 부하 ' + load : '') + '</div>'
           + '</div></button>'
           + '<button type="button" data-action="deleteSession" data-val="' + s.id + '" class="text-[11px] font-bold text-rose-500 px-1.5 py-1 shrink-0">삭제</button>'
-          + '</div>';
+          + '</div>' + promptHtml + '</div>';
       }).join('') : '<div class="text-xs text-slate-400 text-center py-3">아직 등록된 세션이 없어요. 오전 본운동·저녁 웨이트를 따로 추가해 보세요.</div>';
       return '<div class="surface p-4"><div class="flex items-center justify-between gap-2 mb-2.5"><div><div class="text-sm font-extrabold text-slate-900">오늘의 운동 세션</div><div class="text-[11px] text-slate-500">완료 ' + doneCount + '/' + list.length + '회' + (totalLoad ? ' · 누적 부하 ' + totalLoad : '') + '</div></div><button type="button" data-action="openAddSession" class="px-3 py-1.5 rounded-xl bg-blue-600 text-xs font-bold text-white shrink-0">+ 세션 추가</button></div><div class="space-y-2">' + rowsHtml + '</div></div>';
     }
@@ -830,6 +839,7 @@
         state.postEditMode = false;
         state.nightEditMode = false;
         state.quickDismissed = false;
+        state.rpePromptSessionId = null;
         state.suppsMorning = [];
         db.lastPhysicalSig = '';
         syncPrefs();
@@ -1491,18 +1501,43 @@
         var ns = state.newSession;
         var dur = Number(ns.duration) || 0;
         var rpe = Math.max(0, Math.min(10, Number(ns.rpe) || 0));
-        db.sessions.push({ id: Date.now(), date: getLocalDateStr(0), time: ns.time || new Date().toTimeString().slice(0,5), type: ns.type || '본운동', duration: dur, rpe: rpe, completed: Boolean(ns.completed) });
+        var newId = Date.now();
+        var isComp = Boolean(ns.completed);
+        db.sessions.push({ id: newId, date: getLocalDateStr(0), time: ns.time || new Date().toTimeString().slice(0,5), type: ns.type || '본운동', duration: dur, rpe: rpe, completed: isComp });
         state.activeSheet = null;
+        if (isComp) state.rpePromptSessionId = newId;
         invalidateTodayPlan();
         saveDB();
         showToast('세션 추가 완료');
       }
       else if(a==='toggleSessionDone'){
         var targetSess = (db.sessions || []).find(function(s){ return String(s.id) === String(v); });
-        if (targetSess) { targetSess.completed = !targetSess.completed; invalidateTodayPlan(); saveDB(); render(); }
+        if (targetSess) {
+          targetSess.completed = !targetSess.completed;
+          if (targetSess.completed) state.rpePromptSessionId = targetSess.id;
+          else if (String(state.rpePromptSessionId) === String(targetSess.id)) state.rpePromptSessionId = null;
+          invalidateTodayPlan();
+          saveDB();
+          render();
+        }
       }
+      else if(a==='setSessionFeel'){
+        var sessId = btn.dataset.id;
+        var targetSess = (db.sessions || []).find(function(s){ return String(s.id) === String(sessId); });
+        if (targetSess) {
+          var mappedRpe = FEEL_RPE_MAP[v] || 7;
+          targetSess.feel = v;
+          targetSess.rpe = mappedRpe;
+          state.rpePromptSessionId = null;
+          invalidateTodayPlan();
+          saveDB();
+          showToast(targetSess.type + ' · ' + v + ' (RPE ' + mappedRpe + ') 기록 완료');
+        }
+      }
+      else if(a==='closeSessionRpePrompt'){state.rpePromptSessionId=null;render();}
       else if(a==='deleteSession'){
         db.sessions = (db.sessions || []).filter(function(s){ return String(s.id) !== String(v); });
+        if (String(state.rpePromptSessionId) === String(v)) state.rpePromptSessionId = null;
         invalidateTodayPlan();
         saveDB();
         showToast('세션 삭제 완료');
