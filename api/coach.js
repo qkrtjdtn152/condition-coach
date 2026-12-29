@@ -96,20 +96,44 @@ function isInSeasonPrompt(prompt) {
   return /시즌\s*중|인시즌|inseason|MD[-+]/i.test(text);
 }
 
+function extractMdRationale(prompt) {
+  const text = String(prompt || '');
+  const m = text.match(/MD([+-]\d+)?/i);
+  const tag = m ? `MD${m[1] || ''}` : '';
+  if (/MD-1/.test(tag)) return 'MD-1은 경기 직전 신경계 피로와 근육 긴장을 피해야 해서 고부하·추가 운동을 제한해.';
+  if (/MD\+1/.test(tag)) return 'MD+1은 경기 직후 손상·염증 회복이 우선이라 강도를 낮추고 회복 위주로 제한해.';
+  if (/MD\b/.test(tag)) return 'MD(경기 당일)는 실전 에너지 보존이 최우선이라 추가 웨이트를 제한해.';
+  if (/MD-2/.test(tag)) return 'MD-2는 스피드·반응 유지 수준만 남기고 과도한 볼륨을 줄여.';
+  if (/MD-(?:3|4|5)/.test(tag)) return `${tag}는 경기까지 여유가 있어 통증·부하가 안전할 때만 선택적 보강을 허용해.`;
+  return '시즌 중 일정에 맞춰 경기력 유지와 피로 누적 균형으로 강도를 조절해.';
+}
+
+function buildRoleStyleCue(prompt) {
+  const text = String(prompt || '');
+  if (/스위퍼/.test(text)) return '뒷공간 커버 스텝 전환과 발밑 패스 준비 자세를 한 번 더 점검해';
+  if (/민첩|잔스텝/.test(text)) return '짧은 리액션 스텝 후 중심 흔들림 없이 멈추는 큐를 넣어';
+  if (/공중볼/.test(text)) return '도약 전 시선 고정과 공중 균형 유지 큐를 넣어';
+  if (/센터백|스토퍼|파이터/.test(text)) return '대인 경합 직전 골반 각도와 첫 스텝 브레이킹 큐를 넣어';
+  if (/사이드백|윙어/.test(text)) return '공수 전환 첫 3보 가속과 감속 밸런스 큐를 넣어';
+  return '포지션 특성에 맞는 첫 스텝·중심 이동 큐를 1개 넣어';
+}
+
 function buildSeasonAwarePrompt(prompt, mode) {
   if (!isInSeasonPrompt(prompt)) return prompt;
   const policy = computeLoadCapPolicy(prompt);
   const sig = parseLoadSignals(prompt);
-  const shouldSwitchEveningToRecovery = sig.totalLoad >= 800 || sig.sessionCount >= 3 || sig.pain2Count >= 2;
+  const shouldSwitchEveningToRecovery = sig.totalLoad >= 800 || sig.sessionCount >= 3 || sig.pain2Count >= 2 || /MD-1|MD\+1|MD\b/.test(prompt);
+  const mdRationale = extractMdRationale(prompt);
+  const roleCue = buildRoleStyleCue(prompt);
 
   const menuGuide = [
     '[시즌 중 처방 메뉴 분리 지침]',
-    '- 비시즌과 전지훈련 구조는 건드리지 말고 시즌 중 처방만 아래 두 가지 메뉴로 나눠 작성해.',
-    '1. 훈련 전 보강 메뉴: 본운동 전 10~15분 활성화·부상 예방 운동. 포지션·스타일에 맞는 큐를 넣고 본운동을 방해하지 않게 저강도(RPE 2~4)로 구성해.',
-    '2. 저녁 웨이트 메뉴: 저녁에 웨이트를 하고 싶은 선수만 하는 선택 메뉴. MD 일정·누적 부하·통증으로 강도를 정해.',
+    '- 비시즌과 전지훈련 구조는 건드리지 말고 시즌 중 처방만 구성해.',
+    `- MD 판단 근거: ${mdRationale}`,
     shouldSwitchEveningToRecovery
-      ? `- 현재 누적 부하(${sig.totalLoad})·세션 수(${sig.sessionCount})·통증 조건상 저녁 웨이트 대신 회복 메뉴로 전환하거나 휴식을 권고하고 그 이유를 명확히 설명해.`
-      : '- 누적 부하가 과도하지 않으면 MD 구간(MD-4~3 유지·보강, MD-2~1 축소/생략, MD+1~2 회복)에 맞춰 선택형 웨이트 강도를 제시해.',
+      ? '- 오늘은 추가 운동 없이 휴식/회복 우선 판단이면 섹션 제목을 "선택 회복 메뉴"로 통일하고 "저녁 웨이트 메뉴"는 쓰지 마. 쉬라고 하면서 운동을 강요하는 표현 금지.'
+      : '- 1. 훈련 전 보강 메뉴: 본운동 전 10~15분 활성화·부상 예방 운동(최소 3종목, 저강도 RPE 2~4). 2. 저녁 웨이트 메뉴: 저녁에 웨이트를 하고 싶은 선수만 하는 선택 메뉴.',
+    `- 포지션·스타일 큐: 훈련 전 보강에 "${roleCue}".`,
     policy.active ? `- 안전 상한: ${policy.durationRange}, RPE ${policy.maxRpe} 이하(${policy.reasons.join(' · ')})` : ''
   ].filter(Boolean).join('\n');
 
@@ -171,7 +195,7 @@ const BLOCK_SAFE_CANDIDATES = {
   warmup: [
     '- 누운 호흡 | 1바퀴×5회 | 맨몸 RPE 2 | 갈비뼈 좌우 확장과 복식 호흡으로 긴장을 내려',
     '- 골반 틸트 모빌리티 | 1바퀴×10회 | 맨몸 RPE 3 | 허리 과신전 없이 골반 앞뒤 기울기만 부드럽게 움직여',
-    '- 발목 서클·펌핑 | 1바퀴×10회 | 맨몸 RPE 3 | 앉거나 누운 자세에서 발목 가동 범위만 가볍게 열어'
+    '- 발목 서클·펌핑 | 1바퀴×10회 | 맨몸 RPE 3 | 뒷공간 커버 스텝·발밑 패스 준비를 염두에 두고 가동 범위를 열어'
   ],
   main: [
     '- 글루트 브릿지 | 3바퀴×12회 | 맨몸 RPE 4 | 골반 중립 유지하며 둔근 힘으로만 천천히 들어 올려',
@@ -304,7 +328,7 @@ function isWeeklySectionHeader(line) {
 }
 
 function isPhysicalBlockHeader(line) {
-  return /^(?:(?:\d+[.)]\s*)?(?:훈련\s*전\s*보강\s*메뉴|저녁\s*웨이트\s*메뉴|워밍업\s*블록|메인\s*블록|보조\s*블록|마무리\s*블록)|오늘의 판단|세션 구성|종목별 처방|주의사항|내일 체크 포인트|[1-6]\.\s*[^\s|]{2,})/.test(line) && !line.includes('|');
+  return /^(?:(?:\d+[.)]\s*)?(?:훈련\s*전\s*보강\s*메뉴|선택\s*회복\s*메뉴|저녁\s*웨이트\s*메뉴|워밍업\s*블록|메인\s*블록|보조\s*블록|마무리\s*블록)|오늘의 판단|세션 구성|종목별 처방|주의사항|내일 체크 포인트|[1-6]\.\s*[^\s|]{2,})/.test(line) && !line.includes('|');
 }
 
 function isNonExerciseNoteSection(header) {
@@ -315,7 +339,7 @@ function resolveBlockPoolKey(header, mode) {
   const h = String(header || '').trim();
   if (mode === 'weekly') return 'main';
   if (/훈련\s*전\s*보강|워밍업/.test(h)) return 'warmup';
-  if (/마무리/.test(h)) return 'finish';
+  if (/선택\s*회복|마무리/.test(h)) return 'finish';
   if (/보조/.test(h)) return 'aux';
   return 'main';
 }
@@ -359,13 +383,27 @@ function sanitizeSeasonMismatchText(text, prompt) {
 
 function buildFallbackCautionLine(prompt) {
   const activeKeys = getActivePainKeys(prompt);
+  const allowed = [];
   const stopRules = [];
-  if (activeKeys.includes('shoulder')) stopRules.push('어깨 통증 2단계 이상 시 즉시 중단, 다이빙 착지·오버헤드 지지 금지');
-  if (activeKeys.includes('knee')) stopRules.push('무릎 통증 2단계 이상 시 즉시 중단, 다이빙 착지·스쿼트/런지 금지');
-  if (activeKeys.includes('handWrist')) stopRules.push('손목·손가락 통증 2단계 이상 시 즉시 중단, 지면 지지·그립 부하 금지');
-  if (activeKeys.includes('ankle')) stopRules.push('발목 통증 2단계 이상 시 즉시 중단, 점프·착지 금지');
-  if (!stopRules.length) stopRules.push('통증 2단계 이상 시 즉시 중단');
-  return `요약: ${stopRules.join(' · ')}. 날카로운 통증·붓기·저림이 있으면 즉시 중단하고 팀 의료진 확인을 받아.`;
+  if (activeKeys.includes('shoulder')) {
+    allowed.push('어깨 무통증 가동성·호흡');
+    stopRules.push('어깨 2단계 이상 시 즉시 중단·다이빙 착지/오버헤드 지지 금지');
+  }
+  if (activeKeys.includes('knee')) {
+    allowed.push('무릎 비체중 브릿지·호흡');
+    stopRules.push('무릎 2단계 이상 시 즉시 중단·다이빙 착지/스쿼트·런지 금지');
+  }
+  if (activeKeys.includes('handWrist')) {
+    allowed.push('비지지 하체·코어');
+    stopRules.push('손목·손가락 2단계 이상 시 즉시 중단·지면 지지 금지');
+  }
+  if (activeKeys.includes('ankle')) {
+    allowed.push('착지 없는 가동성');
+    stopRules.push('발목 2단계 이상 시 즉시 중단·점프/착지 금지');
+  }
+  const allowText = allowed.length ? `허용 범위: ${allowed.join(', ')}` : '허용 범위: 통증 1단계 이하 가동성·저강도 유지';
+  const stopText = stopRules.length ? stopRules.join(' · ') : '통증 2단계 이상 시 즉시 중단';
+  return `요약: ${allowText} | 중단 신호: ${stopText}. 날카로운 통증·붓기·저림이 있으면 즉시 중단하고 의료진 확인을 받아.`;
 }
 
 function sanitizeNonExerciseSections(text, prompt) {
@@ -394,7 +432,7 @@ function sanitizeNonExerciseSections(text, prompt) {
           : '요약: 내일 아침 수면·피로·근육통·통증 단계와 세션 완료 상태를 함께 확인해.');
       } else if (/주의사항/.test(currentHeader)) {
         const joined = cleaned.join(' ');
-        if (!/(날카로운\s*통증|붓기|저림)/.test(joined) || !/의료진/.test(joined)) {
+        if (!/허용\s*범위/.test(joined) || !/중단\s*신호/.test(joined) || !/(날카로운\s*통증|붓기|저림)/.test(joined) || !/의료진/.test(joined)) {
           cleaned.push(buildFallbackCautionLine(prompt));
         }
       }
@@ -428,6 +466,35 @@ function sanitizeNonExerciseSections(text, prompt) {
   return out.join('\n');
 }
 
+function reconcileRestAndMenuContradiction(text, prompt) {
+  const isCompleteRest = /(추가\s*운동\s*없이\s*완전\s*휴식|완전\s*휴식)/.test(text) || /완전\s*휴식/.test(prompt);
+  if (!isCompleteRest) return text;
+
+  const lines = String(text || '').split(/\r?\n/);
+  const out = [];
+  let inEveningWeight = false;
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (/저녁\s*웨이트\s*메뉴/.test(trimmed)) {
+      inEveningWeight = true;
+      out.push('선택 회복 메뉴');
+      out.push('요약: 오늘은 추가 웨이트 대신 선택 회복만 가져가.');
+      continue;
+    }
+    if (isPhysicalBlockHeader(trimmed) || isWeeklySectionHeader(trimmed)) {
+      inEveningWeight = false;
+      out.push(rawLine);
+      continue;
+    }
+    if (inEveningWeight && isExerciseCardLine(trimmed)) {
+      continue;
+    }
+    out.push(rawLine);
+  }
+  return out.join('\n');
+}
+
 function fillEmptyBlocksWithFallback(text, mode, blockedList, minCountForBlock = 2, maxRpe = null) {
   const lines = String(text || '').split(/\r?\n/);
   const result = [];
@@ -448,9 +515,10 @@ function fillEmptyBlocksWithFallback(text, mode, blockedList, minCountForBlock =
 
     const isTargetBlock = mode === 'weekly'
       ? isWeeklySectionHeader(currentHeader)
-      : /(훈련\s*전\s*보강|저녁\s*웨이트|워밍업|메인|보조|마무리)\s*블록|종목별 처방|세션 구성/.test(currentHeader);
+      : /(훈련\s*전\s*보강|선택\s*회복|저녁\s*웨이트|워밍업|메인|보조|마무리)\s*블록|종목별 처방|세션 구성/.test(currentHeader);
 
-    const targetMin = mode === 'weekly' ? 3 : minCountForBlock;
+    const isPreWarmup = /훈련\s*전\s*보강\s*메뉴/.test(currentHeader);
+    const targetMin = mode === 'weekly' ? 3 : (isPreWarmup ? Math.max(3, minCountForBlock) : minCountForBlock);
 
     if (inExerciseBlock && isTargetBlock && existingCards.length < targetMin) {
       const nonCards = currentBody.filter((l) => !isExerciseCardLine(l));
@@ -497,7 +565,7 @@ function fillEmptyBlocksWithFallback(text, mode, blockedList, minCountForBlock =
       currentHeader = rawLine;
       inExerciseBlock = mode === 'weekly'
         ? isWeeklySectionHeader(trimmed)
-        : /(훈련\s*전\s*보강|저녁\s*웨이트|워밍업|메인|보조|마무리)\s*블록|종목별 처방|세션 구성/.test(trimmed);
+        : /(훈련\s*전\s*보강|선택\s*회복|저녁\s*웨이트|워밍업|메인|보조|마무리)\s*블록|종목별 처방|세션 구성/.test(trimmed);
     } else {
       currentBody.push(rawLine);
     }
@@ -546,8 +614,9 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
     filteredLines.push(line);
   }
 
-  let out = fillEmptyBlocksWithFallback(
-    filteredLines.join('\n'),
+  let out = reconcileRestAndMenuContradiction(filteredLines.join('\n'), prompt);
+  out = fillEmptyBlocksWithFallback(
+    out,
     mode,
     blockedList,
     mode === 'weekly' ? 3 : 2,
@@ -586,6 +655,11 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
   if (policy.active && policy.reasons.length && !/오늘의 판단[\s\S]*?(?:누적 부하|전날 RPE|통증)/.test(out)) {
     const rationale = `상한 반영 이유: ${policy.reasons.join(' · ')}라서 ${policy.durationRange} · RPE ${policy.maxRpe} 이하 ${policy.focusMode}으로 조율했어.`;
     out = out.replace(/(오늘의 판단[^\n]*\n(?:요약\s*:\s*[^\n]*))/i, `$1 ${rationale}`);
+  }
+
+  if (isInSeasonPrompt(prompt) && !/오늘의 판단[\s\S]*?MD/.test(out)) {
+    const mdNote = ` ${extractMdRationale(prompt)}`;
+    out = out.replace(/(오늘의 판단[^\n]*\n(?:요약\s*:\s*[^\n]*))/i, `$1${mdNote}`);
   }
 
   out = sanitizeNonExerciseSections(out, prompt);
@@ -664,8 +738,8 @@ async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, dra
     const regenInstruction = `
 너는 EPL 1군 수석 피지컬 코치다.
 처방 목록에서 통증 부위 금지 운동과 겹치는 항목을 빼고 대체 운동으로 다시 작성해.
-- 메인 블록과 보조 블록은 각각 최소 2종목 이상으로 구성해.
-- 주의사항에는 통증 중단 기준(날카로운 통증·붓기·저림 시 즉시 중단 및 의료진 확인)과 착지 제한을 반드시 포함해.
+- 메인 블록과 보조 블록은 각각 최소 2종목 이상, 시즌 중 훈련 전 보강 메뉴는 최소 3종목(10~15분)으로 구성해.
+- 주의사항에는 허용 범위와 중단 신호(날카로운 통증·붓기·저림 시 즉시 중단 및 의료진 확인)를 구분해 적어.
 - 권장 시간은 본문·요약·주간 소개문에서 하나의 값으로 통일해.
 ${policyNote ? `${policyNote}\n` : ''}- '배제했다', '부담 없다'는 표현은 실제 처방 목록에 해당 종목·하중이 없을 때만 써.
 ${mode === 'weekly' ? '- 주간 가이드의 모든 요일/MD 항목은 최소 3종목 이상으로 구성해.\n' : ''}- 기존 블록 형식과 말투를 유지해.
@@ -724,7 +798,8 @@ async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
 2. '제외했다' 또는 '부담 없다'고 쓴 문장이 실제 처방과 다르면 해당 문장을 수정하거나 삭제해.
 3. mode가 weekly이고 [오늘 처방 기준]에 확정 처방이 있으면, 오늘 요일(또는 오늘 MD) 결론·강도·볼륨을 그와 맞추고 모든 요일/MD가 최소 3종목 이상인지 확인해.
 ${policy.active ? `4. 누적 부하·통증 상한(${policy.durationRange}, RPE ${policy.maxRpe} 이하)을 넘지 않게 맞추고 왜 이만큼만 하는지 이유를 남겨.\n` : ''}5. 시즌 맥락과 어긋나는 '비시즌 전체 근력 균형' 문구는 시즌 중/회복 맥락에 맞게 고쳐.
-6. 확정 점수 재계산 금지, 권장 총 시간 단일 통일, 동일 점수 주원인 단정 금지, 마크다운(*, **, #, \`, >) 금지.
+6. 완전 휴식/추가 운동 금지인데 운동 메뉴를 주면 '선택 회복'으로 통일하고, 훈련 전 보강은 최소 3종목(10~15분)을 유지해.
+7. 확정 점수 재계산 금지, 권장 총 시간 단일 통일, 동일 점수 주원인 단정 금지, 마크다운(*, **, #, \`, >) 금지.
 충돌이 없으면 초안의 형식과 내용을 유지해 그대로 반환해.
 `.trim();
 
@@ -758,7 +833,7 @@ function getModeConfig(mode) {
 [안전선·일관성]
 - MD-5~4: 메인 75~85%, RPE≤8, 60~75분 / MD-3: 메인 65~75%, RPE≤7, 50~60분 / MD-2: 메인 60~70%, RPE≤6.5, 40~50분 / MD-1: 가동성·활성화, RPE≤5, 25~35분 / MD+1: 회복, RPE≤5 / 비시즌: 메인 75~90%, RPE≤8.5, 75~90분(MD 언급 금지).
 - 누적 부하 800 이상 또는 세션 3회 이상: 추가 세션 20~30분, RPE≤4 회복·가동성만 / 500~800: 30~40분, RPE≤5 / 500 미만: 기존 MD 곡선. 전날 RPE 9+ & 수면 부족 시 1단계 하향, 통증 2단계 2곳 이상 시 RPE≤5.
-- 시즌 중에는 '훈련 전 보강 메뉴(10~15분 활성화·예방)'와 '저녁 웨이트 메뉴(선택형·부하 과다 시 회복 전환)'로 분리해.
+- 시즌 중에는 '훈련 전 보강 메뉴(10~15분 활성화·예방, 최소 3종목)'와 '저녁 웨이트 메뉴(선택형·부하 과다 시 선택 회복)'로 분리해.
 - 통증·제외 부위에 하중/지지가 가는 종목은 빼고 대체해. 실제 제외한 것만 "제외했다"고 말해.
 - 이미 완료한 세션의 종류·시간·RPE·누적 부하를 먼저 반영해 추가 세션을 줄이거나 쉬게 해.
 - 기준 중량이 없는 종목은 kg를 만들지 말고 RPE나 맨몸만 써.
@@ -824,10 +899,10 @@ ${SAFETY_LINES}
 오늘의 판단
 요약: ...
 훈련 전 보강 메뉴
-요약: 10~15분 · 활성화·예방 큐
+요약: 10~15분 · 활성화·예방 큐(최소 3종목)
 - 종목명 | 1바퀴×횟수 | RPE | 실행 큐
 저녁 웨이트 메뉴
-요약: 선택형 · MD/부하/통증 기준 또는 회복 전환 사유
+요약: 선택형 · MD/부하/통증 기준 또는 선택 회복 전환 사유
 - 종목명 | 바퀴×횟수 | RPE | 실행 큐
 워밍업 블록
 요약: ...
