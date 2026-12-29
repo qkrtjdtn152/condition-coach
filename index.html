@@ -480,13 +480,26 @@
     }
     var toPlainText = function(md) { return sanitizeCoachText(md); };
 
-    function parseSetCountFromMeta(meta) {
+    function parseRoundOrSetInfo(meta, blockHeading, metaLinesText) {
       var s = String(meta || '');
-      var m1 = s.match(/(\d+)\s*세트/);
-      if (m1) return Math.max(1, Math.min(8, Number(m1[1])));
-      var m2 = s.match(/(\d+)\s*[x×*]\s*\d+/i);
-      if (m2) return Math.max(1, Math.min(8, Number(m2[1])));
-      return 3;
+      var b = String(blockHeading || '') + ' ' + String(metaLinesText || '');
+      var isCircuitBlock = /(워밍업|메인|보조|마무리)\s*블록/.test(b) || /\d+\s*바퀴/.test(s) || /\d+\s*바퀴/.test(b);
+
+      var mRoundCard = s.match(/(\d+)\s*바퀴/);
+      if (mRoundCard) return { count: Math.max(1, Math.min(8, Number(mRoundCard[1]))), unit: '바퀴' };
+
+      var mSetCard = s.match(/(\d+)\s*세트/);
+      if (mSetCard) return { count: Math.max(1, Math.min(8, Number(mSetCard[1]))), unit: isCircuitBlock ? '바퀴' : '세트' };
+
+      var mMulCard = s.match(/(\d+)\s*[x×*]\s*\d+/i);
+      if (mMulCard) return { count: Math.max(1, Math.min(8, Number(mMulCard[1]))), unit: isCircuitBlock ? '바퀴' : '세트' };
+
+      var mRoundBlock = b.match(/(\d+)\s*바퀴/);
+      if (mRoundBlock) return { count: Math.max(1, Math.min(8, Number(mRoundBlock[1]))), unit: '바퀴' };
+
+      if (/(워밍업|마무리)\s*블록/.test(b)) return { count: 1, unit: '바퀴' };
+      if (/(메인|보조)\s*블록/.test(b)) return { count: 3, unit: '바퀴' };
+      return { count: 3, unit: '세트' };
     }
 
     function cleanExerciseMetaForWeight(meta) {
@@ -719,7 +732,7 @@
       var phase = state.phase || '기본';
       var isOff = state.seasonMode === 'offseason';
       if (isOff) {
-        if (score !== null && score < 60) return '비시즌 근력 유지 · 75~85분 (세트 수만 소폭 감량) · ' + phase;
+        if (score !== null && score < 60) return '비시즌 근력 유지 · 75~85분 (바퀴 수만 소폭 감량) · ' + phase;
         return '비시즌 복합 근력·파워 · 75~90분 · ' + phase;
       }
       var focus = state.position === 'GK' ? 'GK 순발력·코어' : '하체 파워·코어';
@@ -738,8 +751,8 @@
       var isOff = state.seasonMode === 'offseason';
       var tradeOff = isOff
         ? ((sc !== null && sc < 60)
-          ? '비시즌이라 강도는 유지하고 세트 수만 살짝 줄였어. 여기서 무리하면 다음 복합 운동 출력이 떨어져.'
-          : '비시즌은 복합 근력·파워를 쌓는 구간이라 강도를 올렸어. 고중량 자극이 신경계 적응을 끌어올리지만 세트 간 휴식은 지켜줘.')
+          ? '비시즌이라 강도는 유지하고 바퀴 수만 살짝 줄였어. 여기서 무리하면 다음 복합 운동 출력이 떨어져.'
+          : '비시즌은 복합 근력·파워를 쌓는 구간이라 강도를 올렸어. 고중량 자극이 신경계 적응을 끌어올리지만 바퀴 간 휴식은 지켜줘.')
         : ((sc !== null && sc < 65)
           ? '전신 피로나 통증 신호가 있어서 볼륨을 줄였어. 오늘 더 하면 내일 점수가 더 떨어져.'
           : '컨디션이 받쳐줘서 강도를 올렸어. 고강도 자극이 신경계·근력 적응을 끌어올리지만, 무리하면 피로가 쌓이니 RPE 상한만 지켜.');
@@ -850,12 +863,12 @@
       var hasWeight = hasAnyBaseWeight();
       var big3Txt = hasWeight ? ('스쿼트 ' + (state.squatKg||'-') + 'kg / 데드 ' + (state.deadliftKg||'-') + 'kg / 벤치 ' + (state.benchKg||'-') + 'kg') : '기준 중량 미입력(임의 kg 생성 금지, RPE만 제시)';
       var offRule = state.seasonMode === 'offseason'
-        ? '비시즌은 근력·파워를 쌓는 시기야. 메인 종목은 바벨 스쿼트, 데드리프트, 벤치프레스, 풀업 같은 복합 운동 중심으로 짜고, 점프·착지는 보조로 넣어. 세션 총 시간은 75~90분 수준으로 맞추고, 컨디션 점수가 낮아도 볼륨을 확 줄이지 말고 강도는 유지한 채 세트 수만 조금 줄여.'
+        ? '비시즌은 근력·파워를 쌓는 시기야. 메인 블록은 바벨 스쿼트, 데드리프트, 벤치프레스, 풀업 같은 복합 운동 3개 중심으로 3바퀴, 보조 블록에 움직임·코어·플라이오 2~3개 3바퀴로 짜. 세션 총 시간은 75~90분 수준으로 맞추고, 점수가 낮아도 강도는 유지한 채 바퀴 수만 1바퀴 정도 살짝 줄여.'
         : '시즌/캠프 주기에 맞춰 강도와 볼륨을 조절해.';
       if (state.checkType === 'post') {
         return '[역할] EPL 1군 피지컬 코치가 선수에게 직접 말하는 구어체로 리뷰해줘. 보고서 말투(~합니다, 반영합니다) 금지. 통증 부위는 질환명 단정 금지.\n[선수 정보] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + getMdContextText() + ')\n[오늘 완료 내역] 휴식일:' + (state.isRestDay?'YES':'NO') + ' · 부위:' + partsTxt + ' · 체감:' + (state.feel||'-') + ' · RPE:' + (state.rpe||'-') + ' · 시간:' + (state.duration||'-') + '분\n[통증/근육통] 통증:' + formatPainMap(state.painLevels) + ' / 근육통:' + formatDomsMap(state.domsLevels) + '\n[제외/대체] ' + subTxt + '\n[최근 7일 추이] ' + getRecent7DayScoreTrend() + '\n\n판정: [적정/주의/과부하] - 코치 말투 한 줄\n다음 세션: [증량/유지/감량] - 조건 한 줄\n오늘 밤 액션: 핵심 2가지';
       }
-      return '[역할] 너는 EPL 1군 피지컬 코치야. 선수에게 직접 말하듯 자연스러운 구어체("오늘은 이렇게 가자", "~해", "~야")로 써줘. 보고서 말투 금지.\n[원칙] 1) 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. 2) 통증 부위 질환명 단정 금지. 3) ' + (hasWeight ? '기준 중량 기반 kg 표기 가능.' : '기준 중량이 없으니 kg를 절대 만들지 말고 RPE만 적어줘.') + ' 4) ' + offRule + ' 5) 점수가 낮을 때 왜 더 안 하는지(내일 점수 하락 등)와 컨디션 좋을 때 왜 강도를 올리는지 짧게 설명.\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + subTxt + '\n[기준 중량] ' + big3Txt + '\n[스타일 비중] ' + styleRule.focus + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[7일 추이] ' + getRecent7DayScoreTrend() + '\n\n아래 5개 섹션 제목과 형식을 그대로 써줘:\n오늘의 판단\n요약: 오늘은 이렇게 가자 + 점수와 통증·시즌 반영 이유 + 볼륨 상한/증량 이유\n세션 구성\n요약: 블록별 목적과 총 시간 배분\n종목별 처방\n요약: 휴식 시간과 진행 팁\n- 종목명 | N세트×횟수 | RPE | 실행 큐\n근거: 왜 이 운동인지 한 줄 근거\n주의사항\n요약: 통증 부위 주의점과 대체 이유\n내일 체크 포인트\n요약: 내일 아침 볼 지표';
+      return '[역할] 너는 EPL 1군 피지컬 코치야. 선수에게 직접 말하듯 자연스러운 구어체("오늘은 이렇게 가자", "~해", "~야")로 써줘. 보고서 말투 금지.\n[원칙] 1) 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. 2) 통증 부위 질환명 단정 금지. 3) ' + (hasWeight ? '기준 중량 기반 kg 표기 가능.' : '기준 중량이 없으니 kg를 절대 만들지 말고 RPE만 적어줘.') + ' 4) ' + offRule + ' 5) 점수가 낮을 때 왜 더 안 하는지(내일 점수 하락 등)와 컨디션 좋을 때 왜 강도를 올리는지 짧게 설명.\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + subTxt + '\n[기준 중량] ' + big3Txt + '\n[스타일 비중] ' + styleRule.focus + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[7일 추이] ' + getRecent7DayScoreTrend() + '\n\n아래 블록 제목과 형식을 그대로 써줘:\n오늘의 판단\n요약: 오늘은 이렇게 가자 + 점수와 통증·시즌 반영 이유 + 볼륨 상한/증량 이유\n워밍업 블록\n요약: 1바퀴 · 가동성·활성화 목적과 순서 이유\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n메인 블록\n요약: 3바퀴 · 복합 운동 3개 묶음 · 종목 사이 짧게, 바퀴 사이 길게 휴식\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n보조 블록\n요약: 3바퀴 · 움직임·코어·플라이오 보완 목적과 순서 이유\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n마무리 블록\n요약: 1바퀴 · 회복·스트레칭 목적\n- 종목명 | 1바퀴×시간/횟수 | RPE | 실행 큐\n주의사항\n요약: 통증 부위 주의점과 대체 이유\n내일 체크 포인트\n요약: 내일 아침 볼 지표';
     }
 
     function buildNutritionPrompt() {
@@ -869,8 +882,8 @@
       var modeKo = state.seasonMode === 'inseason' ? '시즌 중' : (state.seasonMode === 'camp' ? '전지훈련' : '비시즌');
       var useMdFormat = (state.seasonMode === 'inseason' || Boolean(getTodayMdTag()));
       var ruleLine = useMdFormat ? '반드시 MD-5, MD-4, MD-3, MD-2, MD-1, MD, MD+1, MD+2 순서대로 중복 없이 각 1개씩 "MD-5: 한 줄 주제" 형식으로 작성해줘.' : '비시즌 주간은 강-강-약-강-강 파동이 되도록 월~금 강약 차이를 두고, 전지훈련/비시즌 중복 없이 "월요일: 한 줄 주제" 형식으로 작성해줘.';
-      var offRule = state.seasonMode === 'offseason' ? '비시즌 메인 종목은 바벨 스쿼트·데드리프트·벤치프레스·풀업 중심, 점프·착지는 보조, 세션 총 시간 75~90분, 저점수 시 세트 수만 소폭 감량.' : '';
-      return '[역할] EPL 1군 피지컬 코치 구어체. 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. ' + (hasAnyBaseWeight() ? '' : '기준 중량 미입력이므로 kg 생략, RPE만 표기. ') + offRule + '\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + '/' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[규칙] ' + ruleLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + (subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'없음') + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[스타일 비중] ' + styleRule.focus + '\n' + (useMdFormat ? 'MD-5' : '월요일') + ': 한 줄 주제\n요약: 목적 · 휴식 · 주의사항\n- 종목명 | N세트×횟수 | RPE | 실행 큐';
+      var offRule = state.seasonMode === 'offseason' ? '비시즌 메인 종목은 바벨 스쿼트·데드리프트·벤치프레스·풀업 중심, 점프·착지는 보조, 세션 총 시간 75~90분, 저점수 시 바퀴 수만 소폭 감량.' : '';
+      return '[역할] EPL 1군 피지컬 코치 구어체. 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. ' + (hasAnyBaseWeight() ? '' : '기준 중량 미입력이므로 kg 생략, RPE만 표기. ') + offRule + '\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + '/' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[규칙] ' + ruleLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + (subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'없음') + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[스타일 비중] ' + styleRule.focus + '\n' + (useMdFormat ? 'MD-5' : '월요일') + ': 한 줄 주제\n요약: 목적 · 휴식 · 주의사항\n- 종목명 | N바퀴×횟수 | RPE | 실행 큐';
     }
 
     function isNonExerciseItem(name) {
@@ -889,11 +902,11 @@
         if (parts[0] && parts[0].length <= 48) return { name: parts[0], meta: parts.slice(1).join(' · '), hasVideo: !isNonExerciseItem(parts[0]) };
       }
       var colonIdx = raw.indexOf(':');
-      if (colonIdx > 1 && colonIdx <= 36 && /(\d+\s*세트|\d+\s*[x×*]\s*\d+|RPE)/i.test(raw.slice(colonIdx + 1))) {
+      if (colonIdx > 1 && colonIdx <= 36 && /(\d+\s*(?:세트|바퀴)|\d+\s*[x×*]\s*\d+|RPE)/i.test(raw.slice(colonIdx + 1))) {
         var n2 = raw.slice(0, colonIdx).trim();
         return { name: n2, meta: raw.slice(colonIdx + 1).trim(), hasVideo: !isNonExerciseItem(n2) };
       }
-      var setMatch = raw.match(/^(.+?)\s+(\d+\s*세트.*|\d+\s*[x×*]\s*\d+.*)$/i);
+      var setMatch = raw.match(/^(.+?)\s+(\d+\s*(?:세트|바퀴).*|\d+\s*[x×*]\s*\d+.*)$/i);
       if (setMatch && setMatch[1].trim().length <= 36) {
         var n3 = setMatch[1].trim();
         return { name: n3, meta: setMatch[2].trim(), hasVideo: !isNonExerciseItem(n3) };
@@ -904,7 +917,7 @@
     }
 
     var isNutritionModeGuard = false;
-    function renderBlockCards(lines, blockKey, isFirstBlock) {
+    function renderBlockCards(lines, blockKey, isFirstBlock, blockHeading) {
       var prefSuffix = db.videoPrefs.length ? (' ' + db.videoPrefs[0]) : '', metaLines = [], exLines = [];
       lines.forEach(function(raw){
         var l = raw.trim();
@@ -933,6 +946,7 @@
       });
 
       var todayPrefix = getLocalDateStr(0);
+      var metaLinesText = metaLines.join(' ');
       var hasMissingWeightNotice = false;
       var bodyHtml = items.map(function(item, exIdx){
         if (item.type === 'card') {
@@ -940,13 +954,15 @@
           var q = card.name + ' 자세 방법' + prefSuffix;
           var exKey = todayPrefix + '_' + blockKey + '_ex_' + exIdx;
           var doneSets = db.blockSets[exKey] || 0;
-          var setCount = parseSetCountFromMeta(card.meta);
+          var roundInfo = parseRoundOrSetInfo(card.meta, blockHeading, metaLinesText);
           var metaText = cleanExerciseMetaForWeight(card.meta);
           if (!hasAnyBaseWeight() && card.hasVideo) hasMissingWeightNotice = true;
           var whyText = item.extraNotes.length ? item.extraNotes.join(' ') : getExerciseWhy(card.name);
           var videoBtn = card.hasVideo ? '<a href="' + escapeHtml(getYoutubeSearchUrl(q)) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl video-btn-neutral text-xs font-bold shrink-0">' + ICONS.film + '<span>영상</span></a>' : '';
           var setBtns = [];
-          for (var n = 1; n <= setCount; n++) setBtns.push('<button type="button" data-action="toggleBlockSet" data-key="' + escapeHtml(exKey) + '" data-val="' + n + '" class="px-2.5 py-1 rounded-lg text-xs font-bold border ' + (doneSets>=n?'chip-active':'bg-white border-slate-300 text-slate-600') + '">' + n + '세트</button>');
+          for (var n = 1; n <= roundInfo.count; n++) {
+            setBtns.push('<button type="button" data-action="toggleBlockSet" data-key="' + escapeHtml(exKey) + '" data-val="' + n + '" class="px-2.5 py-1 rounded-lg text-xs font-bold border ' + (doneSets>=n?'chip-active':'bg-white border-slate-300 text-slate-600') + '">' + n + roundInfo.unit + '</button>');
+          }
           var controlsRow = card.hasVideo
             ? '<div class="text-[11px] text-slate-500 mt-2 leading-relaxed">' + escapeHtml(whyText) + '</div><div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2 border-t border-slate-200/70"><div class="flex flex-wrap gap-1">' + setBtns.join('') + '</div><div class="flex gap-1"><button type="button" data-action="startTimer" data-val="60" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">60초</button><button type="button" data-action="startTimer" data-val="90" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">90초</button></div></div>'
             : (item.extraNotes.length ? '<div class="text-[11px] text-slate-500 mt-2 leading-relaxed">' + escapeHtml(whyText) + '</div>' : '');
@@ -968,7 +984,9 @@
       if (m) return m[1] + '요일: ' + m[2].trim();
       return s;
     }
-    function isPhysicalSectionHeading(line) { return /^(?:오늘의 판단|세션 구성|종목별 처방|주의사항|내일 체크 포인트|[1-5]\.\s*[^\s|]{2,})/.test(line) && line.indexOf('|') < 0; }
+    function isPhysicalSectionHeading(line) {
+      return /^(?:(?:\d+[.)]\s*)?(?:워밍업\s*블록|메인\s*블록|보조\s*블록|마무리\s*블록)|오늘의 판단|세션 구성|종목별 처방|주의사항|내일 체크 포인트|[1-6]\.\s*[^\s|]{2,})/.test(line) && line.indexOf('|') < 0;
+    }
 
     function formatCoachPlan(text, isNutritionMode, isWeeklyMode) {
       if (!text) return '';
@@ -1005,10 +1023,10 @@
         return '<div class="ai-md">' + introHtml + daySections.map(function(sec, idx){
           var isToday = hasMatch ? ((hasMdSections && todayMd) ? (sec.mdKey === todayMd) : (sec.heading.indexOf(todayKo + '요일') >= 0 || todayRegex.test(sec.heading))) : (idx === 0);
           var badge = isToday ? '<span class="text-xs font-bold bg-blue-600 text-white px-2.5 py-0.5 rounded-full shrink-0">오늘</span>' : '<span class="text-xs font-bold mint-chip px-2.5 py-0.5 rounded-full shrink-0">펼치기</span>';
-          return '<details class="block-box"' + (isToday ? ' open' : '') + '><summary class="cursor-pointer list-none flex items-center justify-between gap-2"><h3 class="truncate">' + escapeHtml(sec.heading) + '</h3>' + badge + '</summary><div class="mt-3">' + renderBlockCards(sec.lines, 'wk_' + idx, idx === 0) + '</div></details>';
+          return '<details class="block-box"' + (isToday ? ' open' : '') + '><summary class="cursor-pointer list-none flex items-center justify-between gap-2"><h3 class="truncate">' + escapeHtml(sec.heading) + '</h3>' + badge + '</summary><div class="mt-3">' + renderBlockCards(sec.lines, 'wk_' + idx, idx === 0, sec.heading) + '</div></details>';
         }).join('') + '</div>';
       }
-      return '<div class="ai-md">' + sections.map(function(sec, idx){ return '<div class="block-box"><div class="mb-2.5"><h3>' + escapeHtml(sec.heading || '세션 가이드') + '</h3></div>' + renderBlockCards(sec.lines, 'blk_' + idx, idx === 0) + '</div>'; }).join('') + '</div>';
+      return '<div class="ai-md">' + sections.map(function(sec, idx){ return '<div class="block-box"><div class="mb-2.5"><h3>' + escapeHtml(sec.heading || '세션 가이드') + '</h3></div>' + renderBlockCards(sec.lines, 'blk_' + idx, idx === 0, sec.heading) + '</div>'; }).join('') + '</div>';
     }
 
     function getRecommendedVideos() {
