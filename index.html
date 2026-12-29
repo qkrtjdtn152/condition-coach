@@ -664,7 +664,7 @@
       state.sleep=r.sleep; state.fatigue=r.fatigue; state.energy=r.energy; state.stress=r.stress;
       state.painLevels=Object.assign({},r.painLevels||{}); state.domsLevels=Object.assign({},r.domsLevels||{}); state.memo=r.memo||'';
       if(r.checkType==='post'){state.feel=r.feel||'';state.rpe=r.rpe||null;state.duration=r.duration||null;state.workoutParts=toArr(r.workoutParts).slice();state.isRestDay=Boolean(r.isRestDay);if(r.postReviewReply)state.postReviewReply=r.postReviewReply;}
-      else if(r.aiReply){state.aiReply=r.aiReply;}
+      else if(r.aiReply){state.aiReply=r.aiReply;if(!db.lastPhysicalDate){db.lastPhysicalDate=r.date;}}
       return true;
     }
 
@@ -675,11 +675,17 @@
       var painSig = painKeys.map(function(k){ return k + ':' + state.painLevels[k]; }).join(',');
       return [getLocalDateStr(0), state.seasonMode, state.phase, state.nextMatchDate || '', sc !== null ? sc : 'null', painSig].join('|');
     }
+    function getLatestTodayPlan() {
+      var plan = state.aiReply || db.lastPhysicalReply || '';
+      if (!plan) return '';
+      if (db.lastPhysicalDate && db.lastPhysicalDate !== getLocalDateStr(0)) return '';
+      return plan;
+    }
     function getValidTodayPlan() {
-      if (!state.aiReply) return '';
-      if (db.lastPhysicalDate !== getLocalDateStr(0)) return '';
+      var plan = getLatestTodayPlan();
+      if (!plan) return '';
       if (db.lastPhysicalSig !== getTodayPlanSignature()) return '';
-      return state.aiReply;
+      return plan;
     }
     function isTodayPlanInvalidated() {
       return Boolean((state.aiReply || db.lastPhysicalReply) && !getValidTodayPlan());
@@ -791,13 +797,10 @@
 
     function getTodayActionLine(score) {
       var phase = state.phase || '기본';
-      var validPlan = getValidTodayPlan();
-      if (validPlan) {
-        var sum = extractPlanSummary(validPlan);
+      var latestPlan = getLatestTodayPlan();
+      if (latestPlan) {
+        var sum = extractPlanSummary(latestPlan);
         return '오늘 보강: ' + sum.title + ' ' + sum.duration + ' · ' + phase;
-      }
-      if (isTodayPlanInvalidated()) {
-        return '오늘 보강: 조건이 바뀌어 처방이 무효화됐어요 · 다시 받기 필요';
       }
       if (score === null) return '오늘 체크를 완료하면 보강 방향이 표시됩니다 · ' + phase;
       return '오늘 보강: 코칭 받기를 누르면 오늘 처방이 생성됩니다 · ' + phase;
@@ -1079,22 +1082,22 @@
         }
         var todayMd = getTodayMdTag(), todayKo = ['일','월','화','수','목','금','토'][new Date().getDay()], todayRegex = new RegExp('^' + todayKo + '(?:요일|\\s|[-–—:·(]|$)');
         var hasMatch = daySections.some(function(s){ return (hasMdSections && todayMd) ? (s.mdKey === todayMd) : (s.heading.indexOf(todayKo + '요일') >= 0 || todayRegex.test(s.heading)); });
-        var validTodayPlan = getValidTodayPlan();
-        var todaySummary = validTodayPlan ? extractPlanSummary(validTodayPlan) : null;
+        var latestTodayPlan = getLatestTodayPlan();
+        var todaySummary = latestTodayPlan ? extractPlanSummary(latestTodayPlan) : null;
         var introHtml = introLines.length ? '<div class="surface p-4 bg-slate-50 border-slate-200"><div class="text-xs font-extrabold text-slate-700 mb-1.5 flex items-center gap-1.5">' + ICONS.calendar + '<span>주간 가이드 안내</span></div>' + introLines.map(function(l){ return '<p class="!mb-1 text-xs text-slate-600">' + escapeHtml(l) + '</p>'; }).join('') + '</div>' : '';
         return '<div class="ai-md">' + introHtml + daySections.map(function(sec, idx){
           var isToday = hasMatch ? ((hasMdSections && todayMd) ? (sec.mdKey === todayMd) : (sec.heading.indexOf(todayKo + '요일') >= 0 || todayRegex.test(sec.heading))) : (idx === 0);
           var displayHeading = sec.heading;
           var bodyContent = '';
-          if (isToday && validTodayPlan) {
+          if (isToday && latestTodayPlan) {
             var dayPrefix = sec.heading.split(':')[0] || (todayMd || (todayKo + '요일'));
             displayHeading = dayPrefix + ': ' + todaySummary.title + ' (' + todaySummary.duration + ')';
-            bodyContent = '<div class="mt-3">' + formatCoachPlan(validTodayPlan, false, false) + '</div>';
+            bodyContent = '<div class="mt-3">' + formatCoachPlan(latestTodayPlan, false, false) + '</div>';
           } else {
             bodyContent = '<div class="mt-3">' + renderBlockCards(sec.lines, 'wk_' + idx, idx === 0, sec.heading) + '</div>';
           }
           var badge = isToday
-            ? '<span class="text-xs font-bold bg-blue-600 text-white px-2.5 py-0.5 rounded-full shrink-0">' + (validTodayPlan ? '오늘 · 동기화' : '오늘') + '</span>'
+            ? '<span class="text-xs font-bold bg-blue-600 text-white px-2.5 py-0.5 rounded-full shrink-0">' + (latestTodayPlan ? '오늘 · 동기화' : '오늘') + '</span>'
             : '<span class="text-xs font-bold mint-chip px-2.5 py-0.5 rounded-full shrink-0">펼치기</span>';
           return '<details class="block-box"' + (isToday ? ' open' : '') + '><summary class="cursor-pointer list-none flex items-center justify-between gap-2"><h3 class="truncate">' + escapeHtml(displayHeading) + '</h3>' + badge + '</summary>' + bodyContent + '</details>';
         }).join('') + '</div>';
@@ -1103,7 +1106,7 @@
     }
 
     function getRecommendedVideos() {
-      var src = getValidTodayPlan() || state.aiReply || db.weeklyProgramReply || '', pref = db.videoPrefs.length ? (' ' + db.videoPrefs[0]) : '', found = [], seen = {};
+      var src = getLatestTodayPlan() || state.aiReply || db.weeklyProgramReply || '', pref = db.videoPrefs.length ? (' ' + db.videoPrefs[0]) : '', found = [], seen = {};
       src.split(/\r?\n/).forEach(function(line){ var card = extractExerciseCard(line); if (card && card.hasVideo && !seen[card.name]) { seen[card.name] = true; found.push({ title: card.name, query: card.name + ' 자세 방법' + pref }); } });
       if (!found.length) DEFAULT_VIDEO_EXERCISES.forEach(function(name){ found.push({ title: name, query: name + ' 자세 방법' + pref }); });
       return found;
@@ -1186,7 +1189,7 @@
       var prompt = mode==='nutrition' ? buildNutritionPrompt() : (mode==='weekly' ? buildWeeklyPrompt() : buildPhysicalPrompt());
       if (mode==='nutrition') state.nutritionLoading = true; else if (mode==='weekly') state.weeklyLoading = true; else state.aiLoading = true;
       if (attempt === 0) state.aiError = '';
-      if (mode === 'physical' || mode === 'weekly') { state.styleNeedsRegen = false; state.recordChangedForCoach = false; }
+      if (mode === 'physical' || mode === 'weekly') { state.styleNeedsRegen = false; }
       render();
       fetch('/api/coach', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: prompt, mode: isPostReview ? 'post_review' : mode }) })
         .then(function(r){ return r.text().then(function(txt){ var d = null; try { d = JSON.parse(txt); } catch (e) {} if (!r.ok) throw new Error('API_ERROR'); return d; }); })
@@ -1202,6 +1205,7 @@
               db.lastPhysicalReply = cleaned;
               db.lastPhysicalDate = getLocalDateStr(0);
               db.lastPhysicalSig = getTodayPlanSignature();
+              state.recordChangedForCoach = false;
               saveRecord('코칭 완료', true);
             }
             saveDB(); render();
@@ -1305,12 +1309,12 @@
         html += '<div class="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-slate-200/80 mb-3.5">'+['physical:피지컬','nutrition:영양','weekly:주간 가이드','videos:영상'].map(function(p){var x=p.split(':');return '<button type="button" data-action="coachSub" data-val="'+x[0]+'" class="py-2 rounded-xl text-xs font-bold '+(state.coachSub===x[0]?'bg-white text-slate-900 shadow-sm':'text-slate-600')+'">'+x[1]+'</button>';}).join('')+'</div>';
         if (state.aiError) html += '<div class="surface p-3.5 border-rose-300 bg-rose-50 text-xs font-bold text-rose-700">'+escapeHtml(String(state.aiError))+'</div>';
         if (state.coachSub==='physical') {
-          var isPostMode = (state.checkType === 'post'), activeText = isPostMode ? state.postReviewReply : getValidTodayPlan();
+          var isPostMode = (state.checkType === 'post'), activeText = isPostMode ? state.postReviewReply : (getLatestTodayPlan() || state.aiReply || db.lastPhysicalReply || '');
           var btnLabel = state.aiLoading ? '생성 중...' : (isPostMode ? '운동 후 리뷰 받기' : '피지컬 코칭 받기');
           html += '<div class="surface p-4 flex gap-2"><button type="button" data-action="askPhysical" class="flex-1 py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">'+btnLabel+'</button>'+(activeText?'<button type="button" data-action="copyPhysical" class="px-4 py-3.5 rounded-xl bg-slate-100 border text-xs font-bold">평문 복사</button>':'')+'</div>';
           if (!isPostMode) html += '<div class="surface px-3.5 py-2.5 mint-chip text-xs font-semibold">' + escapeHtml(styleRule.reason) + '</div>';
           if (activeText) html += isPostMode ? renderPostReviewCard(activeText) : formatCoachPlan(activeText,false,false);
-          else if (!state.aiLoading && !state.aiError) html += '<div class="surface p-4 text-xs text-slate-500 text-center">'+(isPostMode?'아직 오늘 운동 후 리뷰가 없습니다. 위 버튼을 눌러 생성하세요.':(isTodayPlanInvalidated()?'시즌·MD·통증·점수가 바뀌어 기존 처방이 무효화됐어요. 위 버튼을 눌러 다시 받으세요.':'아직 오늘 피지컬 처방이 없습니다. 위 버튼을 눌러 생성하세요.'))+'</div>';
+          else if (!state.aiLoading && !state.aiError) html += '<div class="surface p-4 text-xs text-slate-500 text-center">'+(isPostMode?'아직 오늘 운동 후 리뷰가 없습니다. 위 버튼을 눌러 생성하세요.':'아직 오늘 피지컬 처방이 없습니다. 위 버튼을 눌러 생성하세요.')+'</div>';
         } else if (state.coachSub==='nutrition') {
           html += '<div class="surface p-4"><button type="button" data-action="askNutrition" class="w-full py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">'+(state.nutritionLoading?'영양 분석 중...':'영양 코칭 받기')+'</button></div>'+(state.nutritionReply?formatCoachPlan(state.nutritionReply,true,false):'');
         } else if (state.coachSub==='weekly') {
@@ -1356,7 +1360,7 @@
       else if(a==='editNight'){state.nightEditMode=true;render();}
       else if(a==='goMorningCoach'){state.tab='coach';state.coachSub='physical';if(!getValidTodayPlan())runCoach('physical');else render();}
       else if(a==='goPostReview'){state.tab='coach';state.coachSub='physical';if(!state.postReviewReply||state.recordChangedForCoach)runCoach('physical');else render();}
-      else if(a==='regenAfterRecord'){state.recordChangedForCoach=false;state.tab='coach';state.coachSub='physical';runCoach('physical');}
+      else if(a==='regenAfterRecord'){state.tab='coach';state.coachSub='physical';runCoach('physical');}
       else if(a==='toggleReason'){state.scoreReasonOpen=!state.scoreReasonOpen;render();}
       else if(a==='togglePostDetail'){state.postDetailOpen=!state.postDetailOpen;render();}
       else if(a==='toggleCaffeine'){state.caffeineCutoffOk=!state.caffeineCutoffOk;render();}
@@ -1396,7 +1400,7 @@
       else if(a==='askPhysical'){runCoach('physical');}
       else if(a==='askNutrition'){runCoach('nutrition');}
       else if(a==='askWeekly'){runCoach('weekly');}
-      else if(a==='copyPhysical'){var txt=(state.checkType==='post'?state.postReviewReply:getValidTodayPlan());if(navigator.clipboard&&txt)navigator.clipboard.writeText(toPlainText(txt)).then(function(){showToast('평문 복사 완료');});}
+      else if(a==='copyPhysical'){var txt=(state.checkType==='post'?state.postReviewReply:(getLatestTodayPlan()||state.aiReply||db.lastPhysicalReply||''));if(navigator.clipboard&&txt)navigator.clipboard.writeText(toPlainText(txt)).then(function(){showToast('평문 복사 완료');});}
       else if(a==='copyBriefing'){if(navigator.clipboard)navigator.clipboard.writeText(buildBriefingText()).then(function(){showToast('브리핑 복사 완료');});}
       else if(a==='saveReportImg'){var card=document.getElementById('weeklyReportCapture');if(card&&typeof html2canvas==='function')html2canvas(card,{backgroundColor:'#ffffff',scale:2}).then(function(c){var a=document.createElement('a');a.download='condition-briefing.png';a.href=c.toDataURL('image/png');a.click();});}
       else if(a==='signIn'&&sb){var si=await sb.auth.signInWithPassword({email:state.authEmail.trim(),password:state.authPassword});if(!si.error&&si.data&&si.data.user){state.user=si.data.user;await syncFromCloud();}showToast(si.error?'로그인 실패':'로그인 및 기록 동기화 완료');render();}
