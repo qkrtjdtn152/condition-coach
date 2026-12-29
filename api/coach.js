@@ -128,22 +128,113 @@ function matchLiftBaseWeight(cardLine, baseWeights) {
   return null;
 }
 
-function reconcilePrescriptionWeights(text, prompt) {
-  const baseWeights = parseBaseWeights(prompt);
+function stripEmptyParens(text) {
+  return String(text || '')
+    .replace(/\(\s*(?:[·,|/-]\s*)*\)/g, '')
+    .replace(/(?:·|\|)\s*(?:·|\|)/g, ' · ')
+    .replace(/\s+([·|])/g, ' $1')
+    .replace(/([·|])\s*$/g, '')
+    .replace(/\s{2,}/g, ' ');
+}
+
+function isRecoveryJudgment(text, policy) {
+  if (policy && policy.active && policy.tier >= 2) return true;
+  const judgeMatch = String(text || '').match(/오늘의\s*판단[\s\S]*?(?=\n(?:워밍업|메인|보조|마무리|훈련\s*전\s*보강|선택\s*회복|저녁\s*웨이트|주의사항))/i);
+  const judgeText = judgeMatch ? judgeMatch[0] : '';
+  return /(회복\s*우선|완전\s*휴식|디로딩|회복·가동성)/.test(judgeText);
+}
+
+function enforceRecoveryPrescription(text, isRecovery, policy) {
+  if (!isRecovery) return text;
+  const capRpe = policy && policy.maxRpe ? Math.min(policy.maxRpe, 4) : 4;
   const lines = String(text || '').split(/\r?\n/);
+  let currentBlock = '';
+  let blockHasBodyweight = false;
 
   return lines.map((line) => {
     const trimmed = line.trim();
+    if (isPhysicalBlockHeader(trimmed) || isWeeklySectionHeader(trimmed)) {
+      if (/워밍업\s*블록/.test(trimmed)) currentBlock = 'warmup';
+      else if (/메인\s*블록/.test(trimmed)) currentBlock = 'main';
+      else if (/보조\s*블록/.test(trimmed)) currentBlock = 'aux';
+      else if (/마무리\s*블록/.test(trimmed)) currentBlock = 'finish';
+      else if (/저녁\s*웨이트\s*메뉴/.test(trimmed)) currentBlock = 'evening';
+      else currentBlock = '';
+      blockHasBodyweight = false;
+      return line;
+    }
+
+    if (/^요약\s*:/.test(trimmed) && /맨몸/.test(trimmed)) {
+      blockHasBodyweight = true;
+    }
+
     if (!isExerciseCardLine(trimmed)) return line;
+    const isTarget = currentBlock === 'main' || currentBlock === 'aux' || currentBlock === 'evening';
+    if (!isTarget) return line;
+
+    let out = line;
+    const lineHasBodyweight = blockHasBodyweight || /맨몸/.test(out);
+    if (lineHasBodyweight) {
+      out = out
+        .replace(/\b\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?\s*kg\b/gi, '')
+        .replace(/\b\d{2,3}(?:\s*(?:~|-)\s*\d{2,3})?\s*%/g, '');
+    } else {
+      out = out.replace(/\b(\d{2,3})(?:\s*(?:~|-)\s*(\d{2,3}))?\s*%/g, (_, p1, p2) => {
+        const c1 = Math.min(Number(p1), 50);
+        if (!p2) return `${c1}%`;
+        const c2 = Math.min(Number(p2), 55);
+        return c1 === c2 ? `${c1}%` : `${c1}~${c2}%`;
+      });
+    }
+
+    out = out.replace(/RPE\s*(\d+(?:\.\d+)?)/gi, (_, n) => `RPE ${Math.min(Number(n), capRpe)}`);
+    return stripEmptyParens(out);
+  }).join('\n');
+}
+
+function reconcilePrescriptionWeights(text, prompt) {
+  const baseWeights = parseBaseWeights(prompt);
+  const lines = String(text || '').split(/\r?\n/);
+  let currentBlock = '';
+  let blockSaysBodyweight = false;
+
+  return lines.map((line) => {
+    const trimmed = line.trim();
+    if (isPhysicalBlockHeader(trimmed) || isWeeklySectionHeader(trimmed)) {
+      if (/워밍업\s*블록/.test(trimmed)) currentBlock = 'warmup';
+      else if (/메인\s*블록/.test(trimmed)) currentBlock = 'main';
+      else if (/보조\s*블록/.test(trimmed)) currentBlock = 'aux';
+      else if (/마무리\s*블록/.test(trimmed)) currentBlock = 'finish';
+      else if (/훈련\s*전\s*보강\s*메뉴/.test(trimmed)) currentBlock = 'pre';
+      else if (/저녁\s*웨이트\s*메뉴/.test(trimmed)) currentBlock = 'evening';
+      else currentBlock = '';
+      blockSaysBodyweight = false;
+      return stripEmptyParens(line);
+    }
+
+    if (/^요약\s*:/.test(trimmed)) {
+      if (/맨몸/.test(trimmed) && !/kg|%|덤벨|바벨/.test(trimmed)) {
+        blockSaysBodyweight = true;
+      }
+      return stripEmptyParens(line);
+    }
+
+    if (!isExerciseCardLine(trimmed)) return stripEmptyParens(line);
+
+    const cardSaysBodyweight = blockSaysBodyweight || /맨몸/.test(line);
+    if (cardSaysBodyweight) {
+      let cleanCard = line
+        .replace(/\b\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?\s*kg\b/gi, '')
+        .replace(/\b\d{2,3}(?:\s*(?:~|-)\s*\d{2,3})?\s*%/g, '');
+      return stripEmptyParens(cleanCard);
+    }
 
     const base = matchLiftBaseWeight(trimmed, baseWeights);
     if (!base) {
       let noKg = line
         .replace(/\b\d+(?:\.\d+)?\s*(?:~|-)\s*\d+(?:\.\d+)?\s*kg\b/gi, '')
-        .replace(/\b\d+(?:\.\d+)?\s*kg\b/gi, '')
-        .replace(/\(\s*\)/g, '')
-        .replace(/\s{2,}/g, ' ')
-        .trim();
+        .replace(/\b\d+(?:\.\d+)?\s*kg\b/gi, '');
+      noKg = stripEmptyParens(noKg);
       if (!/RPE\s*\d/i.test(noKg) && !/맨몸|가벼운\s*덤벨/.test(noKg)) {
         noKg = noKg.replace(/\|\s*([^|]+)$/, '| RPE 기준 · $1');
       }
@@ -161,15 +252,17 @@ function reconcilePrescriptionWeights(text, prompt) {
       const k1 = roundTo2_5((base * p1) / 100);
       const k2 = roundTo2_5((base * p2) / 100);
       const kgStr = k1 === k2 ? `${k1}kg` : `${k1}~${k2}kg`;
-      let out = line.replace(/\b\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?\s*kg\b/gi, '').replace(/\s{2,}/g, ' ');
-      return out.replace(pctRangeMatch[0], `${p1}~${p2}% (${kgStr})`);
+      let out = line.replace(/\b\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?\s*kg\b/gi, '');
+      out = out.replace(pctRangeMatch[0], `${p1}~${p2}% (${kgStr})`);
+      return stripEmptyParens(out);
     }
 
     if (pctSingleMatch) {
       const p = Number(pctSingleMatch[1]);
       const k = roundTo2_5((base * p) / 100);
-      let out = line.replace(/\b\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?\s*kg\b/gi, '').replace(/\s{2,}/g, ' ');
-      return out.replace(pctSingleMatch[0], `${p}% (${k}kg)`);
+      let out = line.replace(/\b\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?\s*kg\b/gi, '');
+      out = out.replace(pctSingleMatch[0], `${p}% (${k}kg)`);
+      return stripEmptyParens(out);
     }
 
     if (kgRangeMatch) {
@@ -178,16 +271,16 @@ function reconcilePrescriptionWeights(text, prompt) {
       const p1 = Math.round((k1 / base) * 100);
       const p2 = Math.round((k2 / base) * 100);
       const pctStr = p1 === p2 ? `${p1}%` : `${p1}~${p2}%`;
-      return line.replace(kgRangeMatch[0], `${pctStr} (${k1}~${k2}kg)`);
+      return stripEmptyParens(line.replace(kgRangeMatch[0], `${pctStr} (${k1}~${k2}kg)`));
     }
 
     if (kgSingleMatch) {
       const k = Number(kgSingleMatch[1]);
       const p = Math.round((k / base) * 100);
-      return line.replace(kgSingleMatch[0], `${p}% (${k}kg)`);
+      return stripEmptyParens(line.replace(kgSingleMatch[0], `${p}% (${k}kg)`));
     }
 
-    return line;
+    return stripEmptyParens(line);
   }).join('\n');
 }
 
@@ -267,7 +360,7 @@ function computeBodyMetricsFromPrescription(text, prompt) {
   return { hasBody: true, durationText, rpeRangeText, pctRangeText };
 }
 
-function syncJudgmentWithMetrics(text, metrics) {
+function syncJudgmentWithMetrics(text, metrics, isRecovery) {
   if (!metrics || !metrics.hasBody) return text;
   const lines = String(text || '').split(/\r?\n/);
   let inJudge = false;
@@ -287,15 +380,15 @@ function syncJudgmentWithMetrics(text, metrics) {
       if (metrics.durationText) {
         line = line.replace(/\d{1,3}\s*(?:~|-)\s*\d{1,3}\s*분|\d{2,3}\s*분/g, metrics.durationText);
       }
-      if (metrics.pctRangeText) {
-        line = line.replace(/\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*%|\d{2,3}\s*%/g, metrics.pctRangeText);
-      } else {
+      if (isRecovery) {
         line = line.replace(/\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*%\s*[,·]?\s*|\d{2,3}\s*%\s*[,·]?\s*/g, '');
+      } else if (metrics.pctRangeText) {
+        line = line.replace(/\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*%|\d{2,3}\s*%/g, metrics.pctRangeText);
       }
       if (metrics.rpeRangeText) {
         line = line.replace(/RPE\s*\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?/gi, metrics.rpeRangeText);
       }
-      lines[i] = line.replace(/\s{2,}/g, ' ').trim();
+      lines[i] = stripEmptyParens(line).trim();
       break;
     }
   }
@@ -588,17 +681,26 @@ function resolveBlockPoolKey(header, mode) {
 }
 
 function estimateVolumeBasedDuration(cards) {
-  if (!cards.length) return '5분';
-  let totalRounds = 0;
+  if (!cards.length) return '2~3분';
+  let totalMinutes = 0;
+
   for (const card of cards) {
-    const m = String(card || '').match(/(\d+)\s*(?:바퀴|세트)/);
-    totalRounds += m ? Math.max(1, Number(m[1])) : 1;
+    const s = String(card || '');
+    const setMatch = s.match(/(\d+)\s*(?:바퀴|세트)/) || s.match(/(\d+)\s*[x×*]\s*\d+/i);
+    const sets = setMatch ? Math.max(1, Math.min(8, Number(setMatch[1]))) : 1;
+    const repMatch = s.match(/(?:바퀴|세트|[x×*])\s*[×x*]?\s*(\d+)\s*(?:회|초)/i);
+    const reps = repMatch ? Math.max(1, Number(repMatch[1])) : 8;
+    const isSec = /초/.test(s);
+    const workMin = isSec ? (sets * reps) / 60 : (sets * reps * 3) / 60;
+    totalMinutes += Math.max(1.2, workMin + sets * 0.5);
   }
-  const minutes = Math.max(4, totalRounds * 2 + (cards.length - 1));
-  if (minutes <= 6) return '5분';
-  if (minutes <= 9) return '6~8분';
-  if (minutes <= 15) return '10~15분';
-  return `${Math.min(25, minutes)}분`;
+
+  totalMinutes += Math.max(0, cards.length - 1) * 0.5;
+  if (totalMinutes <= 3.5) return '2~3분';
+  if (totalMinutes <= 6) return '4~6분';
+  if (totalMinutes <= 9) return '6~9분';
+  if (totalMinutes <= 15) return '10~15분';
+  return `${Math.min(25, Math.round(totalMinutes))}분`;
 }
 
 function syncPreTrainingDurationToVolume(text) {
@@ -766,7 +868,7 @@ function sanitizeNonExerciseSections(text, prompt) {
       const seen = new Set();
       const cleaned = [];
       for (const raw of currentLines) {
-        const norm = raw.trim().replace(/^[-*•·]\s*/, '').replace(/\|/g, ' · ').trim();
+        const norm = stripEmptyParens(raw.trim().replace(/^[-*•·]\s*/, '').replace(/\|/g, ' · ')).trim();
         const key = normalizeNoSpace(norm.replace(/^요약\s*:\s*/, ''));
         if (!key || seen.has(key)) continue;
         seen.add(key);
@@ -967,7 +1069,10 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
     mode === 'weekly' ? 3 : 2,
     policy.maxRpe
   );
-  out = clampRpeInPrescription(out, policy.maxRpe);
+
+  const isRecovery = mode !== 'weekly' && isRecoveryJudgment(out, policy);
+  out = enforceRecoveryPrescription(out, isRecovery, policy);
+  out = clampRpeInPrescription(out, isRecovery ? Math.min(policy.maxRpe || 4, 4) : policy.maxRpe);
   out = reconcilePrescriptionWeights(out, prompt);
   out = sanitizeSeasonMismatchText(out, prompt);
   out = sanitizeNonExerciseSections(out, prompt);
@@ -976,7 +1081,7 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
 
   const bodyMetrics = mode === 'weekly' ? null : computeBodyMetricsFromPrescription(out, prompt);
   if (bodyMetrics && bodyMetrics.hasBody) {
-    out = syncJudgmentWithMetrics(out, bodyMetrics);
+    out = syncJudgmentWithMetrics(out, bodyMetrics, isRecovery);
   }
 
   const canonicalDuration = resolveCanonicalDuration(prompt, out, mode, policy, bodyMetrics);
@@ -1006,7 +1111,7 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
     .join('\n');
 
   if (policy.active && policy.reasons.length && !/오늘의 판단[\s\S]*?(?:누적 부하|전날 RPE|통증)/.test(out)) {
-    const rationale = `상한 반영 이유: ${policy.reasons.join(' · ')}라서 ${canonicalDuration} · RPE ${policy.maxRpe} 이하 ${policy.focusMode}으로 조율했어.`;
+    const rationale = `상한 반영 이유: ${policy.reasons.join(' · ')}라서 ${canonicalDuration} · RPE ${isRecovery ? Math.min(policy.maxRpe || 4, 4) : policy.maxRpe} 이하 ${policy.focusMode}으로 조율했어.`;
     out = out.replace(/(오늘의 판단[^\n]*\n(?:요약\s*:\s*[^\n]*))/i, `$1 ${rationale}`);
   }
 
@@ -1016,7 +1121,7 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
   }
 
   out = sanitizeNonExerciseSections(out, prompt);
-  return cleanCoachText(out);
+  return cleanCoachText(stripEmptyParens(out));
 }
 
 function findUnderMinWeeklySections(text, minCount = 3) {
@@ -1092,6 +1197,7 @@ async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, dra
 너는 EPL 1군 수석 피지컬 코치다.
 처방 목록에서 통증 부위 금지 운동과 겹치는 항목을 빼고 대체 운동으로 다시 작성해.
 - 워밍업·메인·보조·마무리 본체를 유지하되 훈련 전 보강 메뉴·저녁 웨이트 메뉴는 분리해.
+- 회복 판단이면 처방 %와 RPE도 회복 수준으로 낮추고, 맨몸 블록·종목에는 kg와 %를 붙이지 마.
 - 기준 중량이 있는 종목만 %와 실제 kg를 일치시켜 쓰고, 기준 중량이 없는 종목은 kg 대신 RPE만 써.
 - 판단 문구의 시간·%·RPE는 실제 처방 세트와 중량에서 계산된 값과 일치시켜.
 - 주의사항에는 허용 범위와 중단 신호(날카로운 통증·붓기·저림 시 즉시 중단 및 의료진 확인)를 구분해 적어.
@@ -1153,7 +1259,7 @@ async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
 3. mode가 weekly이고 [오늘 처방 기준]에 확정 처방이 있으면, 오늘 요일(또는 오늘 MD) 결론·강도·볼륨을 그와 맞추고 모든 요일/MD가 최소 3종목 이상인지 확인해.
 ${policy.active ? `4. 누적 부하·통증 상한(${policy.durationRange}, RPE ${policy.maxRpe} 이하)을 넘지 않게 맞추고 왜 이만큼만 하는지 이유를 남겨.\n` : ''}5. 시즌 맥락과 어긋나는 '비시즌 전체 근력 균형' 문구는 시즌 중/회복 맥락에 맞게 고쳐.
 6. 완전 휴식/추가 운동 금지인데 저녁 웨이트를 주면 '선택 회복'으로 통일하고, 시즌 중에도 워밍업·메인·보조·마무리 본체를 유지해.
-7. 판단 문구의 시간·%·RPE가 실제 처방 세트 및 기준 중량 대비 kg와 일치하는지 확인하고, 기준 중량 미입력 종목에는 kg 대신 RPE만 남겨. 마크다운(*, **, #, \`, >) 금지.
+7. 판단 문구의 시간·%·RPE가 실제 처방 세트 및 기준 중량 대비 kg와 일치하는지 확인하고, 회복 판단인데 고%·고RPE 처방이 있으면 함께 낮춰. 빈 괄호 ()는 제거해. 마크다운(*, **, #, \`, >) 금지.
 충돌이 없으면 초안의 형식과 내용을 유지해 그대로 반환해.
 `.trim();
 
