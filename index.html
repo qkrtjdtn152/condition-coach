@@ -1061,13 +1061,12 @@
       var prefSuffix = db.videoPrefs.length ? (' ' + db.videoPrefs[0]) : '', metaLines = [], exLines = [];
       lines.forEach(function(raw){
         var l = raw.trim();
-        if (/^(?:>\s*)?요약\s*:/.test(l)) metaLines.push(l.replace(/^(?:>\s*)?요약\s*:\s*/, ''));
-        else if (/^>\s*/.test(l)) metaLines.push(l.replace(/^>\s*/, ''));
+        if (/^(?:>\s*)?요약\s*:/.test(l)) metaLines.push(l.replace(/^(?:>\s*)?요약\s*:\s*/, '').replace(/^·\s*/, ''));
+        else if (/^>\s*/.test(l)) metaLines.push(l.replace(/^>\s*/, '').replace(/^·\s*/, ''));
         else exLines.push(l);
       });
-      var det = getUnifiedReadinessDetail(), ctx = getSessionContextSummary(det), headParts = metaLines.slice();
-      if (isFirstBlock && !isNutritionModeGuard) headParts.unshift(ctx.overview + ' ' + ctx.tradeOff);
-      var headMeta = headParts.length ? '<div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 mb-2.5 leading-relaxed">' + escapeHtml(headParts.join(' · ')) + '</div>' : '';
+      var headParts = metaLines.filter(Boolean);
+      var headMeta = headParts.length ? '<div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 mb-2.5 leading-relaxed">' + headParts.map(function(p){ return escapeHtml(p); }).join('<br>') + '</div>' : '';
 
       var items = [];
       var lastCardItem = null;
