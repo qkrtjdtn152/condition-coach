@@ -122,7 +122,7 @@
     .chip-pain-3 { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
     .chip-doms-1 { background: #fef9c3; border-color: #eab308; color: #854d0e; }
     .chip-doms-2 { background: #ffedd5; border-color: #f59e0b; color: #9a3412; }
-    .chip-doms-3 { background: #fee2e2; border-color: #ea580c; color: #991b1b; }
+    .chip-doms-3 { background: #fee2e2; border-color: #ea580c; color: #9a1b1b; }
     .chip-rest-active { background: rgba(13, 148, 136, 0.15); border-color: var(--mint); color: var(--mint); }
 
     .mint-chip {
@@ -179,7 +179,7 @@
       box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.04);
     }
 
-    input[type="text"], input[type="number"], input[type="email"], input[type="password"], input[type="date"] {
+    input[type="text"], input[type="number"], input[type="email"], input[type="password"], input[type="date"], input[type="time"] {
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
     input:focus {
@@ -288,6 +288,7 @@
       domsPenalty: { 1: 2, 2: 4, 3: 6 }, maxDomsPenalty: 15
     };
     var MD_ORDER = ['MD-5', 'MD-4', 'MD-3', 'MD-2', 'MD-1', 'MD', 'MD+1', 'MD+2'];
+    var SESSION_TYPES = ['본운동', '웨이트', '보강', '회복'];
 
     var ICONS = {
       check: '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>',
@@ -565,7 +566,7 @@
 
     function defaultDB() {
       return {
-        records: [], customMorningSupps: [],
+        records: [], sessions: [], customMorningSupps: [],
         lastPhysicalReply: '', lastPhysicalDate: '', lastPhysicalSig: '',
         lastPostReviewReply: '', lastNutritionReply: '', weeklyProgramReply: '',
         videoPrefs: [], blockSets: {}, themeMode: 'auto',
@@ -579,6 +580,7 @@
         if (raw) {
           var p = JSON.parse(raw); Object.assign(d, p);
           d.records = Array.isArray(p.records) ? p.records : [];
+          d.sessions = Array.isArray(p.sessions) ? p.sessions : [];
           d.blockSets = (p.blockSets && typeof p.blockSets === 'object') ? p.blockSets : {};
           d.videoPrefs = toArr(p.videoPrefs);
           d.themeMode = (p.themeMode === 'light' || p.themeMode === 'dark' || p.themeMode === 'auto') ? p.themeMode : 'auto';
@@ -610,6 +612,7 @@
       scoreReasonOpen: false, postDetailOpen: false,
       caffeineCutoffOk: true, includeMemoInReport: false, videoPrefInput: '',
       timerSec: 0, timerTotal: 0,
+      newSession: { type: '본운동', time: new Date().toTimeString().slice(0,5), duration: '60', rpe: '7', completed: true },
       playerLevel: db.lastPrefs.playerLevel || 'pro',
       seasonMode: db.lastPrefs.seasonMode, phase: db.lastPrefs.phase, nextMatchDate: db.lastPrefs.nextMatchDate,
       position: db.lastPrefs.position, role: db.lastPrefs.role, style: db.lastPrefs.style,
@@ -668,11 +671,55 @@
       return true;
     }
 
+    // 하루 다중 운동 세션 관리
+    function getTodaySessions() {
+      var t = getLocalDateStr(0);
+      return (db.sessions || []).filter(function(s){ return s && s.date === t; }).sort(function(a, b){
+        return String(a.time || '').localeCompare(String(b.time || '')) || Number(a.id || 0) - Number(b.id || 0);
+      });
+    }
+    function getTodayCompletedSessions() {
+      return getTodaySessions().filter(function(s){ return Boolean(s.completed); });
+    }
+    function getTodayCompletedSessionsText() {
+      var list = getTodayCompletedSessions();
+      if (!list.length) return '오늘 완료한 세션 없음';
+      var totalLoad = 0;
+      var lines = list.map(function(s){
+        var dur = Number(s.duration) || 0;
+        var rpe = Number(s.rpe) || 0;
+        var load = dur * rpe;
+        totalLoad += load;
+        return '- ' + (s.time || '시간미상') + ' ' + s.type + ' | ' + (dur ? dur + '분' : '시간미입력') + ' | ' + (rpe ? 'RPE ' + rpe : 'RPE미입력') + (load ? ' (부하 ' + load + ')' : '');
+      });
+      lines.push('총 완료 세션: ' + list.length + '회' + (totalLoad ? ' / 오늘 누적 부하(sRPE): ' + totalLoad : ''));
+      return lines.join('\n');
+    }
+    function renderTodaySessionsCard() {
+      var list = getTodaySessions();
+      var doneCount = list.filter(function(s){ return s.completed; }).length;
+      var totalLoad = list.reduce(function(acc, s){ return acc + (s.completed ? ((Number(s.duration)||0) * (Number(s.rpe)||0)) : 0); }, 0);
+      var rowsHtml = list.length ? list.map(function(s){
+        var load = (Number(s.duration)||0) * (Number(s.rpe)||0);
+        return '<div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5">'
+          + '<button type="button" data-action="toggleSessionDone" data-val="' + s.id + '" class="flex items-center gap-2.5 text-left min-w-0 flex-1">'
+          + '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold border shrink-0 ' + (s.completed ? 'chip-active' : 'bg-white border-slate-300 text-slate-500') + '">' + (s.completed ? '완료' : '예정') + '</span>'
+          + '<div class="min-w-0">'
+          + '<div class="text-xs font-extrabold text-slate-900 truncate">' + escapeHtml(s.time || '--:--') + ' · ' + escapeHtml(s.type) + '</div>'
+          + '<div class="text-[11px] text-slate-500">' + (s.duration ? s.duration + '분' : '시간 미입력') + ' · ' + (s.rpe ? 'RPE ' + s.rpe : 'RPE 미입력') + (load ? ' · 부하 ' + load : '') + '</div>'
+          + '</div></button>'
+          + '<button type="button" data-action="deleteSession" data-val="' + s.id + '" class="text-[11px] font-bold text-rose-500 px-1.5 py-1 shrink-0">삭제</button>'
+          + '</div>';
+      }).join('') : '<div class="text-xs text-slate-400 text-center py-3">아직 등록된 세션이 없어요. 오전 본운동·저녁 웨이트를 따로 추가해 보세요.</div>';
+      return '<div class="surface p-4"><div class="flex items-center justify-between gap-2 mb-2.5"><div><div class="text-sm font-extrabold text-slate-900">오늘의 운동 세션</div><div class="text-[11px] text-slate-500">완료 ' + doneCount + '/' + list.length + '회' + (totalLoad ? ' · 누적 부하 ' + totalLoad : '') + '</div></div><button type="button" data-action="openAddSession" class="px-3 py-1.5 rounded-xl bg-blue-600 text-xs font-bold text-white shrink-0">+ 세션 추가</button></div><div class="space-y-2">' + rowsHtml + '</div></div>';
+    }
+
     function getTodayPlanSignature() {
       var sc = calcReadiness();
       var painKeys = Object.keys(state.painLevels || {}).sort();
       var painSig = painKeys.map(function(k){ return k + ':' + state.painLevels[k]; }).join(',');
-      return [getLocalDateStr(0), state.seasonMode, state.phase, state.nextMatchDate || '', sc !== null ? sc : 'null', painSig].join('|');
+      var sessSig = getTodayCompletedSessions().map(function(s){ return [s.time, s.type, s.duration, s.rpe].join(':'); }).join(',');
+      return [getLocalDateStr(0), state.seasonMode, state.phase, state.nextMatchDate || '', sc !== null ? sc : 'null', painSig, sessSig].join('|');
     }
     function getLatestTodayPlan() {
       var plan = state.aiReply || db.lastPhysicalReply || '';
@@ -954,19 +1001,20 @@
       var partsTxt = state.workoutParts.length ? state.workoutParts.join(', ') : '미선택';
       var hasWeight = hasAnyBaseWeight();
       var big3Txt = hasWeight ? ('스쿼트 ' + (state.squatKg||'-') + 'kg / 데드 ' + (state.deadliftKg||'-') + 'kg / 벤치 ' + (state.benchKg||'-') + 'kg') : '기준 중량 미입력(임의 kg 생성 금지, RPE만 제시)';
+      var completedSessTxt = getTodayCompletedSessionsText();
       var offRule = state.seasonMode === 'offseason'
-        ? '비시즌은 근력·파워를 쌓는 시기야. 메인 블록은 바벨 스쿼트, 데드리프트, 벤치프레스, 풀업 같은 복합 운동 3개 중심으로 3바퀴, 보조 블록에 움직임·코어·플라이오 2~3개 3바퀴로 짜. 세션 총 시간은 75~90분 수준으로 맞추고, 점수가 낮아도 강도는 유지한 채 바퀴 수만 1바퀴 정도 살짝 줄여.'
+        ? '비시즌은 근력·파워를 쌓는 시기야. 메인 블록은 바벨 스쿼트, 데드리프트, 벤치프레스, 풀업 같은 복합 운동 중심으로, 보조 블록에 움직임·코어·플라이오로 짜. 세션 총 시간은 75~90분 수준으로 맞추고, 점수가 낮아도 강도는 유지한 채 바퀴 수만 1바퀴 정도 살짝 줄여.'
         : '시즌/캠프 주기에 맞춰 강도와 볼륨을 조절해.';
       if (state.checkType === 'post') {
-        return '[역할] EPL 1군 피지컬 코치가 선수에게 직접 말하는 구어체로 리뷰해줘. 보고서 말투(~합니다, 반영합니다) 금지. 통증 부위는 질환명 단정 금지.\n[선수 정보] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + getMdContextText() + ')\n[오늘 완료 내역] 휴식일:' + (state.isRestDay?'YES':'NO') + ' · 부위:' + partsTxt + ' · 체감:' + (state.feel||'-') + ' · RPE:' + (state.rpe||'-') + ' · 시간:' + (state.duration||'-') + '분\n[통증/근육통] 통증:' + formatPainMap(state.painLevels) + ' / 근육통:' + formatDomsMap(state.domsLevels) + '\n[제외/대체] ' + subTxt + '\n[최근 7일 추이] ' + getRecent7DayScoreTrend() + '\n\n판정: [적정/주의/과부하] - 코치 말투 한 줄\n다음 세션: [증량/유지/감량] - 조건 한 줄\n오늘 밤 액션: 핵심 2가지';
+        return '[역할] EPL 1군 피지컬 코치가 선수에게 직접 말하는 구어체로 리뷰해줘. 보고서 말투(~합니다, 반영합니다) 금지. 통증 부위는 질환명 단정 금지.\n[선수 정보] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + getMdContextText() + ')\n[오늘 완료 내역] 휴식일:' + (state.isRestDay?'YES':'NO') + ' · 부위:' + partsTxt + ' · 체감:' + (state.feel||'-') + ' · RPE:' + (state.rpe||'-') + ' · 시간:' + (state.duration||'-') + '분\n[오늘 이미 완료한 세션]\n' + completedSessTxt + '\n[통증/근육통] 통증:' + formatPainMap(state.painLevels) + ' / 근육통:' + formatDomsMap(state.domsLevels) + '\n[제외/대체] ' + subTxt + '\n[최근 7일 추이] ' + getRecent7DayScoreTrend() + '\n\n판정: [적정/주의/과부하] - 코치 말투 한 줄\n다음 세션: [증량/유지/감량] - 조건 한 줄\n오늘 밤 액션: 핵심 2가지';
       }
-      return '[역할] 너는 EPL 1군 피지컬 코치야. 선수에게 직접 말하듯 자연스러운 구어체("오늘은 이렇게 가자", "~해", "~야")로 써줘. 보고서 말투 금지.\n[원칙] 1) 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. 2) 통증 부위 질환명 단정 금지. 3) ' + (hasWeight ? '기준 중량 기반 kg 표기 가능.' : '기준 중량이 없으니 kg를 절대 만들지 말고 RPE만 적어줘.') + ' 4) ' + offRule + ' 5) 점수가 낮을 때 왜 더 안 하는지(내일 점수 하락 등)와 컨디션 좋을 때 왜 강도를 올리는지 짧게 설명.\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + subTxt + '\n[기준 중량] ' + big3Txt + '\n[스타일 비중] ' + styleRule.focus + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[7일 추이] ' + getRecent7DayScoreTrend() + '\n\n아래 블록 제목과 형식을 그대로 써줘:\n오늘의 판단\n요약: 오늘은 이렇게 가자 + 총 소요 시간(예: 80분) + 점수와 통증·시즌 반영 이유 + 볼륨 상한/증량 이유\n워밍업 블록\n요약: 1바퀴 · 가동성·활성화 목적과 순서 이유\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n메인 블록\n요약: 3바퀴 · 복합 운동 3개 묶음 · 종목 사이 짧게, 바퀴 사이 길게 휴식\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n보조 블록\n요약: 3바퀴 · 움직임·코어·플라이오 보완 목적과 순서 이유\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n마무리 블록\n요약: 1바퀴 · 회복·스트레칭 목적\n- 종목명 | 1바퀴×시간/횟수 | RPE | 실행 큐\n주의사항\n요약: 통증 부위 주의점과 대체 이유\n내일 체크 포인트\n요약: 내일 아침 볼 지표';
+      return '[역할] 너는 EPL 1군 피지컬 코치야. 선수에게 직접 말하듯 자연스러운 구어체("오늘은 이렇게 가자", "~해", "~야")로 써줘. 보고서 말투 금지.\n[원칙] 1) 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. 2) 통증 부위 질환명 단정 금지. 3) ' + (hasWeight ? '기준 중량 기반 kg 표기 가능.' : '기준 중량이 없으니 kg를 절대 만들지 말고 RPE만 적어줘.') + ' 4) ' + offRule + ' 5) 점수가 낮을 때 왜 더 안 하는지(내일 점수 하락 등)와 컨디션 좋을 때 왜 강도를 올리는지 짧게 설명.\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + subTxt + '\n[기준 중량] ' + big3Txt + '\n[스타일 비중] ' + styleRule.focus + '\n[오늘 이미 완료한 세션]\n' + completedSessTxt + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[7일 추이] ' + getRecent7DayScoreTrend() + '\n\n아래 블록 제목과 형식을 그대로 써줘:\n오늘의 판단\n요약: 오늘은 이렇게 가자 + 총 소요 시간(예: 80분) + 오늘 이미 완료한 세션/점수/통증/시즌 반영 이유\n워밍업 블록\n요약: 1바퀴 · 가동성·활성화 목적과 순서 이유\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n메인 블록\n요약: 3바퀴 · 복합 운동 묶음 · 종목 사이 짧게, 바퀴 사이 길게 휴식\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n보조 블록\n요약: 3바퀴 · 움직임·코어·플라이오 보완 목적과 순서 이유\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n마무리 블록\n요약: 1바퀴 · 회복·스트레칭 목적\n- 종목명 | 1바퀴×시간/횟수 | RPE | 실행 큐\n주의사항\n요약: 통증 부위 주의점과 대체 이유\n내일 체크 포인트\n요약: 내일 아침 볼 지표';
     }
 
     function buildNutritionPrompt() {
       var sc = calcReadiness();
       var nutRule = isYouth() ? '유소년 모드: 보충제 권장은 최소화하고 성장기 식단·수분·수면 타이밍 중심으로 작성.' : '프로 모드: 기존 복용 스택(' + (state.stackNote||'미입력') + ')과 중복을 피하고, 식단(' + (state.dietNote||'저유당·식물성 고려') + ') + KADA/WADA 도핑 안전·가성비 후보 제시.';
-      return '[대상] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · 준비도 ' + (sc!==null?sc+'점':'미입력') + ' · 13시 카페인 컷오프:' + (state.caffeineCutoffOk?'준수':'미준수') + '\n[최근 타임라인]\n' + getRecentTimelineText() + '\n' + nutRule + '\n[식단 타이밍]\n훈련 전: ...\n훈련 후: ...\n취침 전: ...\n[보충제 체크]\n- ...';
+      return '[대상] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · 준비도 ' + (sc!==null?sc+'점':'미입력') + ' · 13시 카페인 컷오프:' + (state.caffeineCutoffOk?'준수':'미준수') + '\n[오늘 이미 완료한 세션]\n' + getTodayCompletedSessionsText() + '\n[최근 타임라인]\n' + getRecentTimelineText() + '\n' + nutRule + '\n[식단 타이밍]\n훈련 전: ...\n훈련 후: ...\n취침 전: ...\n[보충제 체크]\n- ...';
     }
 
     function buildWeeklyPrompt() {
@@ -975,7 +1023,7 @@
       var useMdFormat = (state.seasonMode === 'inseason' || Boolean(getTodayMdTag()));
       var ruleLine = useMdFormat ? '반드시 MD-5, MD-4, MD-3, MD-2, MD-1, MD, MD+1, MD+2 순서대로 중복 없이 각 1개씩 "MD-5: 한 줄 주제" 형식으로 작성해줘.' : '비시즌 주간은 강-강-약-강-강 파동이 되도록 월~금 강약 차이를 두고, 전지훈련/비시즌 중복 없이 "월요일: 한 줄 주제" 형식으로 작성해줘.';
       var offRule = state.seasonMode === 'offseason' ? '비시즌 메인 종목은 바벨 스쿼트·데드리프트·벤치프레스·풀업 중심, 점프·착지는 보조, 세션 총 시간 75~90분, 저점수 시 바퀴 수만 소폭 감량.' : '';
-      return '[역할] EPL 1군 피지컬 코치 구어체. 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. ' + (hasAnyBaseWeight() ? '' : '기준 중량 미입력이므로 kg 생략, RPE만 표기. ') + offRule + '\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + '/' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[규칙] ' + ruleLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + (subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'없음') + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[스타일 비중] ' + styleRule.focus + '\n' + (useMdFormat ? 'MD-5' : '월요일') + ': 한 줄 주제\n요약: 목적 · 휴식 · 주의사항\n- 종목명 | N바퀴×횟수 | RPE | 실행 큐';
+      return '[역할] EPL 1군 피지컬 코치 구어체. 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. ' + (hasAnyBaseWeight() ? '' : '기준 중량 미입력이므로 kg 생략, RPE만 표기. ') + offRule + '\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + '/' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[오늘 이미 완료한 세션]\n' + getTodayCompletedSessionsText() + '\n[규칙] ' + ruleLine + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + (subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'없음') + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[스타일 비중] ' + styleRule.focus + '\n' + (useMdFormat ? 'MD-5' : '월요일') + ': 한 줄 주제\n요약: 목적 · 휴식 · 주의사항\n- 종목명 | N바퀴×횟수 | RPE | 실행 큐';
     }
 
     function isNonExerciseItem(name) {
@@ -1259,17 +1307,31 @@
 
     function renderBottomSheet() {
       if (!state.activeSheet) return '';
-      var title = '', body = '';
+      var title = '', body = '', hideDefaultClose = false;
       if (state.activeSheet==='pain') { title=isYouth()?'성장기·통증 부위':'통증 부위'; body = Object.keys(PAIN_SITES).map(function(g){ return '<div class="text-xs font-bold text-slate-500 mt-3 mb-1.5">'+g+'</div><div class="flex flex-wrap gap-1.5">'+PAIN_SITES[g].map(function(it){ var lv=state.painLevels[it]||0; return '<button type="button" data-action="cyclePain" data-val="'+it+'" class="px-3 py-2 rounded-full text-xs font-semibold border chip '+(lv===1?'chip-pain-1':lv===2?'chip-pain-2':lv===3?'chip-pain-3':'chip-inactive')+'">'+it+(lv?' '+lv+'단계':'')+'</button>'; }).join('')+'</div>'; }).join(''); }
       else if (state.activeSheet==='doms') { title='근육통 부위'; body = Object.keys(DOMS_SITES).map(function(g){ return '<div class="text-xs font-bold text-slate-500 mt-3 mb-1.5">'+g+'</div><div class="flex flex-wrap gap-1.5">'+DOMS_SITES[g].map(function(it){ var lv=state.domsLevels[it]||0; return '<button type="button" data-action="cycleDoms" data-val="'+it+'" class="px-3 py-2 rounded-full text-xs font-semibold border chip '+(lv===1?'chip-doms-1':lv===2?'chip-doms-2':lv===3?'chip-doms-3':'chip-inactive')+'">'+it+(lv?' '+lv+'단계':'')+'</button>'; }).join('')+'</div>'; }).join(''); }
       else if (state.activeSheet==='supps') { var list = SUPPS_MORNING.COMMON.concat(isYouth()?[]:SUPPS_MORNING.GK, db.customMorningSupps); title='보충제 · 루틴'; body = '<div class="flex flex-wrap gap-1.5 mb-3">'+list.map(function(it){ var on=state.suppsMorning.indexOf(it)>=0; return '<button type="button" data-action="toggleSupp" data-val="'+it+'" class="px-3 py-1.5 rounded-full text-xs font-semibold border '+(on?'chip-active':'chip-inactive')+'">'+it+'</button>'; }).join('')+'</div><div class="flex gap-1.5"><input id="customSupp" type="text" placeholder="직접 추가" value="'+escapeHtml(state.customInput)+'" class="flex-1 bg-slate-50 border rounded-xl px-3 py-2 text-xs" /><button type="button" data-action="addSupp" class="px-3.5 py-2 rounded-xl bg-slate-900 text-xs font-bold text-white">추가</button></div>'; }
       else if (state.activeSheet==='wearable') { title='WHOOP 연동'; body = '<input id="whoopInput" type="number" placeholder="회복도(%)" value="'+escapeHtml(state.whoopRecovery)+'" class="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs" />'; }
+      else if (state.activeSheet==='addSession') {
+        title = '오늘 운동 세션 추가';
+        hideDefaultClose = true;
+        var ns = state.newSession;
+        body = '<div class="text-xs font-bold text-slate-500 mb-1.5">세션 종류</div>'
+          + '<div class="grid grid-cols-4 gap-1.5 mb-3">' + SESSION_TYPES.map(function(st){ return '<button type="button" data-action="pickSessType" data-val="' + st + '" class="py-2.5 rounded-xl text-xs font-bold border chip ' + (ns.type===st?'chip-active':'chip-inactive') + '">' + st + '</button>'; }).join('') + '</div>'
+          + '<div class="grid grid-cols-3 gap-2 mb-3">'
+          + '<div><div class="text-[11px] font-bold text-slate-500 mb-1">시작 시각</div><input id="sessTimeInput" type="time" value="' + escapeHtml(ns.time) + '" class="w-full bg-slate-50 border rounded-xl px-2.5 py-2 text-xs" /></div>'
+          + '<div><div class="text-[11px] font-bold text-slate-500 mb-1">시간 (분)</div><input id="sessDurInput" type="number" min="5" max="240" placeholder="60" value="' + escapeHtml(ns.duration) + '" class="w-full bg-slate-50 border rounded-xl px-2.5 py-2 text-xs" /></div>'
+          + '<div><div class="text-[11px] font-bold text-slate-500 mb-1">RPE (1~10)</div><input id="sessRpeInput" type="number" min="1" max="10" placeholder="7" value="' + escapeHtml(ns.rpe) + '" class="w-full bg-slate-50 border rounded-xl px-2.5 py-2 text-xs" /></div>'
+          + '</div>'
+          + '<button type="button" data-action="toggleSessCompleted" class="w-full py-2.5 px-3 rounded-xl border text-xs font-bold flex justify-between items-center mb-4 ' + (ns.completed ? 'chip-active' : 'chip-inactive') + '"><span>완료 여부</span><span>' + (ns.completed ? '완료됨 ✓' : '예정') + '</span></button>'
+          + '<div class="grid grid-cols-2 gap-2"><button type="button" data-action="closeSheet" class="py-3 rounded-xl bg-slate-100 border text-xs font-bold text-slate-700">취소</button><button type="button" data-action="saveNewSession" class="py-3 rounded-xl bg-blue-600 text-xs font-bold text-white">세션 저장</button></div>';
+      }
       else if (state.activeSheet==='recordDetail') {
         var rec=db.records.find(function(x){return String(x.id)===String(state.selectedRecordId);}); if(!rec) return '';
         title=rec.date+' · '+getCheckTypeLabel(rec.checkType);
         body='<div class="text-xs space-y-1.5 mb-3">'+(rec.checkType==='post'?'<div class="flex justify-between"><span>운동 부위</span><strong>'+(toArr(rec.workoutParts).join(', ')||'-')+'</strong></div><div class="flex justify-between"><span>체감·RPE</span><strong>'+(rec.feel||'-')+' · '+(rec.rpe||'-')+'</strong></div>':(rec.checkType==='night'?'<div class="flex justify-between"><span>남은 피로·스트레스</span><strong>'+(rec.fatigue||'-')+'/5 · '+(rec.stress||'-')+'/5</strong></div>':'<div class="flex justify-between"><span>준비도</span><strong>'+(rec.score!==null?rec.score+'점':'-')+'</strong></div>'))+'<div class="flex justify-between"><span>통증</span><strong>'+formatPainMap(rec.painLevels)+'</strong></div><div class="flex justify-between"><span>근육통</span><strong>'+formatDomsMap(rec.domsLevels)+'</strong></div></div>'+(rec.checkType==='post'?(rec.postReviewReply?renderPostReviewCard(rec.postReviewReply):''):(rec.aiReply?formatCoachPlan(rec.aiReply,false,false):''));
       }
-      return '<div class="sheet-backdrop" data-action="closeSheetBackdrop"><div class="sheet-panel"><div class="flex justify-between mb-3"><span class="text-base font-extrabold">'+title+'</span><button type="button" data-action="closeSheet">'+ICONS.close+'</button></div>'+body+'<button type="button" data-action="closeSheet" class="w-full mt-4 py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">닫기</button></div></div>';
+      return '<div class="sheet-backdrop" data-action="closeSheetBackdrop"><div class="sheet-panel"><div class="flex justify-between mb-3"><span class="text-base font-extrabold">'+title+'</span><button type="button" data-action="closeSheet">'+ICONS.close+'</button></div>'+body+(hideDefaultClose?'':'<button type="button" data-action="closeSheet" class="w-full mt-4 py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">닫기</button>')+'</div></div>';
     }
 
     function renderStyleRegenPrompt() {
@@ -1285,6 +1347,7 @@
     function render() {
       var app = document.getElementById('app'), det = getUnifiedReadinessDetail(), sc = det.score, info = getReadinessInfo(sc), subs = getAllSubstitutions();
       var todayMorning = findTodayRecord('morning'), todayPost = findTodayRecord('post'), todayNight = findTodayRecord('night');
+      var todaySessionsDone = getTodayCompletedSessions().length > 0;
       var profileLine = (isYouth()?'유소년·대학':'프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + state.phase;
       var html = '<div class="flex items-center justify-between mb-3"><div><h1 class="text-xl font-extrabold text-slate-900">컨디션 코치</h1><div class="text-xs text-slate-500 font-medium">'+escapeHtml(profileLine)+'</div></div><button type="button" data-action="tab" data-val="settings" class="px-3 py-1.5 rounded-full border bg-white text-xs font-bold text-slate-600 flex items-center gap-1">'+ICONS.cloud+'<span>'+(state.user?'동기화됨':'로그인')+'</span></button></div>';
 
@@ -1294,7 +1357,7 @@
 
       if (state.tab === 'check') {
         html += renderRecordChangedBanner();
-        html += '<div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-200/80 mb-3.5">'+['morning:아침','post:운동 후','night:자기 전'].map(function(p){var x=p.split(':');var done=(x[0]==='morning'&&todayMorning)||(x[0]==='post'&&todayPost)||(x[0]==='night'&&todayNight);return '<button type="button" data-action="checkType" data-val="'+x[0]+'" class="py-2.5 rounded-xl text-xs font-bold '+(state.checkType===x[0]?'bg-white text-slate-900 shadow-sm':'text-slate-600')+'">'+x[1]+(done?' ✓':'')+'</button>';}).join('')+'</div>';
+        html += '<div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-200/80 mb-3.5">'+['morning:아침','post:운동 후','night:자기 전'].map(function(p){var x=p.split(':');var done=(x[0]==='morning'&&todayMorning)||(x[0]==='post'&&(todayPost||todaySessionsDone))||(x[0]==='night'&&todayNight);return '<button type="button" data-action="checkType" data-val="'+x[0]+'" class="py-2.5 rounded-xl text-xs font-bold '+(state.checkType===x[0]?'bg-white text-slate-900 shadow-sm':'text-slate-600')+'">'+x[1]+(done?' ✓':'')+'</button>';}).join('')+'</div>';
         var isMorningDoneView = (state.checkType === 'morning' && Boolean(todayMorning) && !state.morningEditMode);
         var isPostDoneView = (state.checkType === 'post' && Boolean(todayPost) && !state.postEditMode);
         var isNightDoneView = (state.checkType === 'night' && Boolean(todayNight) && !state.nightEditMode);
@@ -1307,21 +1370,22 @@
             else diffHtml = '<span class="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold">어제(' + yestScore + '점)와 동일</span>';
           }
           if (checkOverloadWarning()) html += '<div class="surface p-3.5 border-amber-300 bg-amber-50 text-xs font-bold text-amber-800 flex items-center gap-2">' + ICONS.alert + '<span>최근 고강도·sRPE 누적 — 디로딩 권장</span></div>';
-          html += '<div class="surface p-5 cursor-pointer" data-action="toggleReason"><div class="flex items-center justify-between mb-3"><span class="text-xs font-extrabold mint-chip px-2.5 py-1 rounded-full">첫 완료 · ' + escapeHtml(todayMorning.time || '') + '</span>' + diffHtml + '</div><div class="flex items-baseline justify-between mb-2"><div class="flex items-baseline gap-2"><span class="text-5xl font-extrabold ' + info.color + '" data-countup-score="' + (sc !== null ? sc : 0) + '">' + (sc !== null ? sc : '--') + '</span><span class="text-base font-bold ' + info.color + '">' + info.label + '</span></div><span class="text-[11px] font-bold text-slate-400">' + (state.scoreReasonOpen ? '접기 ▲' : '항목별 점수 ▼') + '</span></div><div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-3"><div class="h-full ' + info.bar + '" style="width:' + (sc !== null ? sc : 0) + '%"></div></div><div class="text-xs font-semibold text-slate-700 mb-1.5">' + escapeHtml(det.reasonLine) + '</div><div class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 mb-3">' + escapeHtml(getTodayActionLine(sc)) + '</div>' + renderScoreBreakdownHtml(det) + '<div class="grid grid-cols-2 gap-2 mt-3"><button type="button" data-action="editMorning" class="py-3 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">수정하기</button><button type="button" data-action="goMorningCoach" class="py-3 rounded-xl bg-blue-600 text-xs font-bold text-white">코칭 받기</button></div></div>' + renderMini7DayChart();
+          html += '<div class="surface p-5 cursor-pointer" data-action="toggleReason"><div class="flex items-center justify-between mb-3"><span class="text-xs font-extrabold mint-chip px-2.5 py-1 rounded-full">첫 완료 · ' + escapeHtml(todayMorning.time || '') + '</span>' + diffHtml + '</div><div class="flex items-baseline justify-between mb-2"><div class="flex items-baseline gap-2"><span class="text-5xl font-extrabold ' + info.color + '" data-countup-score="' + (sc !== null ? sc : 0) + '">' + (sc !== null ? sc : '--') + '</span><span class="text-base font-bold ' + info.color + '">' + info.label + '</span></div><span class="text-[11px] font-bold text-slate-400">' + (state.scoreReasonOpen ? '접기 ▲' : '항목별 점수 ▼') + '</span></div><div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-3"><div class="h-full ' + info.bar + '" style="width:' + (sc !== null ? sc : 0) + '%"></div></div><div class="text-xs font-semibold text-slate-700 mb-1.5">' + escapeHtml(det.reasonLine) + '</div><div class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 mb-3">' + escapeHtml(getTodayActionLine(sc)) + '</div>' + renderScoreBreakdownHtml(det) + '<div class="grid grid-cols-2 gap-2 mt-3"><button type="button" data-action="editMorning" class="py-3 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">수정하기</button><button type="button" data-action="goMorningCoach" class="py-3 rounded-xl bg-blue-600 text-xs font-bold text-white">코칭 받기</button></div></div>' + renderTodaySessionsCard() + renderMini7DayChart();
         } else if (isPostDoneView) {
           var postPartsText = (todayPost.workoutParts && todayPost.workoutParts.length) ? todayPost.workoutParts.join(', ') : '미선택';
           var postSummary = todayPost.isRestDay ? '휴식일' : (todayPost.feel || '기록됨');
-          html += '<div class="surface p-5"><div class="flex items-center justify-between mb-3"><span class="text-xs font-extrabold mint-chip px-2.5 py-1 rounded-full">첫 완료 · ' + escapeHtml(todayPost.time || '') + '</span></div><div class="text-2xl font-extrabold text-slate-900 mb-1">' + escapeHtml(postSummary) + '</div><div class="text-xs text-slate-600 mb-3">' + (!todayPost.isRestDay ? ('부위: ' + escapeHtml(postPartsText) + (todayPost.rpe ? (' · RPE ' + todayPost.rpe) : '') + (todayPost.duration ? (' · ' + todayPost.duration + '분') : '')) : '오늘은 회복에 집중하는 휴식일로 기록되었습니다.') + '</div><div class="grid grid-cols-2 gap-2"><button type="button" data-action="editPost" class="py-3 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">수정하기</button><button type="button" data-action="goPostReview" class="py-3 rounded-xl bg-blue-600 text-xs font-bold text-white">코칭 받기</button></div></div>';
+          html += renderTodaySessionsCard() + '<div class="surface p-5"><div class="flex items-center justify-between mb-3"><span class="text-xs font-extrabold mint-chip px-2.5 py-1 rounded-full">첫 완료 · ' + escapeHtml(todayPost.time || '') + '</span></div><div class="text-2xl font-extrabold text-slate-900 mb-1">' + escapeHtml(postSummary) + '</div><div class="text-xs text-slate-600 mb-3">' + (!todayPost.isRestDay ? ('부위: ' + escapeHtml(postPartsText) + (todayPost.rpe ? (' · RPE ' + todayPost.rpe) : '') + (todayPost.duration ? (' · ' + todayPost.duration + '분') : '')) : '오늘은 회복에 집중하는 휴식일로 기록되었습니다.') + '</div><div class="grid grid-cols-2 gap-2"><button type="button" data-action="editPost" class="py-3 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">수정하기</button><button type="button" data-action="goPostReview" class="py-3 rounded-xl bg-blue-600 text-xs font-bold text-white">코칭 받기</button></div></div>';
         } else if (isNightDoneView) {
           html += '<div class="surface p-5"><div class="flex items-center justify-between mb-3"><span class="text-xs font-extrabold mint-chip px-2.5 py-1 rounded-full">첫 완료 · ' + escapeHtml(todayNight.time || '') + '</span></div><div class="text-xl font-extrabold text-slate-900 mb-1.5 flex items-center gap-1.5">' + ICONS.moon + '<span>오늘 자기 전 체크 완료</span></div><div class="text-xs text-slate-600 mb-3">남은 피로도 ' + (todayNight.fatigue||'-') + '/5 · 스트레스 ' + (todayNight.stress||'-') + '/5</div><div class="grid grid-cols-2 gap-2"><button type="button" data-action="editNight" class="py-3 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">수정하기</button><button type="button" data-action="tab" data-val="coach" class="py-3 rounded-xl bg-blue-600 text-xs font-bold text-white">코칭 보기</button></div></div>';
         } else {
           if (state.checkType === 'morning') {
             if (checkOverloadWarning()) html += '<div class="surface p-3.5 border-amber-300 bg-amber-50 text-xs font-bold text-amber-800 flex items-center gap-2">' + ICONS.alert + '<span>최근 고강도·sRPE 누적 — 디로딩 권장</span></div>';
-            html += '<div class="surface p-4 cursor-pointer" data-action="toggleReason"><div class="flex justify-between items-center mb-2"><div class="flex items-baseline gap-2 flex-wrap"><span class="text-4xl font-extrabold '+info.color+'" data-countup-score="'+(sc!==null?sc:0)+'">'+(sc!==null?sc:'--')+'</span><span class="text-sm font-bold '+info.color+'">'+info.label+'</span></div><div class="flex gap-1.5"><span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">'+(state.scoreReasonOpen?'접기':'상세')+'</span><button type="button" data-action="openQuick" class="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs font-bold text-blue-700">퀵 체크</button></div></div><div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-2.5"><div class="h-full '+info.bar+'" style="width:'+(sc!==null?sc:0)+'%"></div></div><div class="text-xs font-semibold text-slate-700 mb-1.5">'+escapeHtml(det.reasonLine)+'</div><div class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2">'+escapeHtml(getTodayActionLine(sc))+'</div>'+renderScoreBreakdownHtml(det)+'</div>' + renderMini7DayChart();
+            html += '<div class="surface p-4 cursor-pointer" data-action="toggleReason"><div class="flex justify-between items-center mb-2"><div class="flex items-baseline gap-2 flex-wrap"><span class="text-4xl font-extrabold '+info.color+'" data-countup-score="'+(sc!==null?sc:0)+'">'+(sc!==null?sc:'--')+'</span><span class="text-sm font-bold '+info.color+'">'+info.label+'</span></div><div class="flex gap-1.5"><span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">'+(state.scoreReasonOpen?'접기':'상세')+'</span><button type="button" data-action="openQuick" class="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs font-bold text-blue-700">퀵 체크</button></div></div><div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-2.5"><div class="h-full '+info.bar+'" style="width:'+(sc!==null?sc:0)+'%"></div></div><div class="text-xs font-semibold text-slate-700 mb-1.5">'+escapeHtml(det.reasonLine)+'</div><div class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2">'+escapeHtml(getTodayActionLine(sc))+'</div>'+renderScoreBreakdownHtml(det)+'</div>' + renderTodaySessionsCard() + renderMini7DayChart();
             if (subs.length) html += '<div class="surface p-3.5 border-rose-200 bg-rose-50 text-xs text-rose-800">'+subs.map(function(s){return '<div><strong>제외:</strong> '+s.exclude+' / <strong>대체:</strong> '+s.alt+'</div>';}).join('')+'</div>';
             html += '<div class="surface p-4">'+renderCompactRateRow('수면의 질 · 5=푹 잠','sleep',state.sleep)+renderCompactRateRow('전신 피로도 · 5=가벼움','fatigue',state.fatigue)+renderCompactRateRow('근육통(전체) · 5=괜찮음','energy',state.energy)+renderCompactRateRow('스트레스/기분 · 5=편안함','stress',state.stress)+'</div>';
           } else if (state.checkType === 'post') {
-            html += '<div class="surface p-4"><div class="flex justify-between items-center mb-3"><span class="text-sm font-bold">운동 완료</span></div><button type="button" data-action="toggleRestDay" class="w-full py-2.5 px-3 rounded-xl border text-xs font-bold flex justify-between mb-3 '+(state.isRestDay?'chip-rest-active':'chip-inactive')+'"><span>휴식일</span><span>'+(state.isRestDay?'ON':'OFF')+'</span></button>'+(!state.isRestDay?('<div class="grid grid-cols-3 gap-1.5 mb-3">'+['쉬웠음:'+(isYouth()?'유지':'+2.5kg'),'적당했음:유지','힘들었음:'+(isYouth()?'감량':'-2.5kg')].map(function(p){var x=p.split(':');return '<button type="button" data-action="setFeel" data-val="'+x[0]+'" class="py-3 rounded-xl border text-xs font-bold '+(state.feel===x[0]?'chip-active':'chip-inactive')+'">'+x[0]+'<div class="text-[10px]">'+x[1]+'</div></button>';}).join('')+'</div><div class="flex flex-wrap gap-1.5 mb-3">'+WORKOUT_PARTS.map(function(wp){return '<button type="button" data-action="toggleWorkoutPart" data-val="'+wp+'" class="px-3 py-1.5 rounded-full text-xs font-semibold border '+(state.workoutParts.indexOf(wp)>=0?'chip-active':'chip-inactive')+'">'+wp+'</button>';}).join('')+'</div><button type="button" data-action="togglePostDetail" class="w-full py-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">'+(state.postDetailOpen?'RPE·시간 접기':'RPE·시간 입력 (선택)')+'</button>'+(state.postDetailOpen?'<div class="grid grid-cols-2 gap-2 mt-2"><input id="rpeInput" type="number" min="1" max="10" placeholder="RPE (1~10)" value="'+(state.rpe||'')+'" class="bg-slate-50 border rounded-xl px-3 py-2 text-xs" /><input id="durInput" type="number" placeholder="시간 (분)" value="'+(state.duration||'')+'" class="bg-slate-50 border rounded-xl px-3 py-2 text-xs" /></div>':'')):'' )+'</div>';
+            html += renderTodaySessionsCard();
+            html += '<div class="surface p-4"><div class="flex justify-between items-center mb-3"><span class="text-sm font-bold">운동 완료 체감</span></div><button type="button" data-action="toggleRestDay" class="w-full py-2.5 px-3 rounded-xl border text-xs font-bold flex justify-between mb-3 '+(state.isRestDay?'chip-rest-active':'chip-inactive')+'"><span>휴식일</span><span>'+(state.isRestDay?'ON':'OFF')+'</span></button>'+(!state.isRestDay?('<div class="grid grid-cols-3 gap-1.5 mb-3">'+['쉬웠음:'+(isYouth()?'유지':'+2.5kg'),'적당했음:유지','힘들었음:'+(isYouth()?'감량':'-2.5kg')].map(function(p){var x=p.split(':');return '<button type="button" data-action="setFeel" data-val="'+x[0]+'" class="py-3 rounded-xl border text-xs font-bold '+(state.feel===x[0]?'chip-active':'chip-inactive')+'">'+x[0]+'<div class="text-[10px]">'+x[1]+'</div></button>';}).join('')+'</div><div class="flex flex-wrap gap-1.5 mb-3">'+WORKOUT_PARTS.map(function(wp){return '<button type="button" data-action="toggleWorkoutPart" data-val="'+wp+'" class="px-3 py-1.5 rounded-full text-xs font-semibold border '+(state.workoutParts.indexOf(wp)>=0?'chip-active':'chip-inactive')+'">'+wp+'</button>';}).join('')+'</div><button type="button" data-action="togglePostDetail" class="w-full py-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">'+(state.postDetailOpen?'RPE·시간 접기':'RPE·시간 입력 (선택)')+'</button>'+(state.postDetailOpen?'<div class="grid grid-cols-2 gap-2 mt-2"><input id="rpeInput" type="number" min="1" max="10" placeholder="RPE (1~10)" value="'+(state.rpe||'')+'" class="bg-slate-50 border rounded-xl px-3 py-2 text-xs" /><input id="durInput" type="number" placeholder="시간 (분)" value="'+(state.duration||'')+'" class="bg-slate-50 border rounded-xl px-3 py-2 text-xs" /></div>':'')):'' )+'</div>';
           } else {
             html += '<div class="surface p-4">'+renderCompactRateRow('남은 피로도','fatigue',state.fatigue)+renderCompactRateRow('스트레스','stress',state.stress)+'</div>';
           }
@@ -1373,6 +1437,9 @@
       bind('deadliftKgInput',function(e){state.deadliftKg=e.target.value.trim();syncPrefs();}); bind('benchKgInput',function(e){state.benchKg=e.target.value.trim();syncPrefs();});
       bind('stackNoteInput',function(e){state.stackNote=e.target.value;syncPrefs();}); bind('dietNoteInput',function(e){state.dietNote=e.target.value;syncPrefs();});
       bind('authEmail',function(e){state.authEmail=e.target.value;}); bind('authPassword',function(e){state.authPassword=e.target.value;});
+      bind('sessTimeInput',function(e){state.newSession.time=e.target.value;});
+      bind('sessDurInput',function(e){state.newSession.duration=e.target.value;});
+      bind('sessRpeInput',function(e){state.newSession.rpe=e.target.value;});
       var inc = document.getElementById('incMemo'); if(inc) inc.onchange = function(e){state.includeMemoInReport=e.target.checked;};
     }
 
@@ -1389,6 +1456,29 @@
       else if(a==='goMorningCoach'){state.tab='coach';state.coachSub='physical';if(!getValidTodayPlan())runCoach('physical');else render();}
       else if(a==='goPostReview'){state.tab='coach';state.coachSub='physical';if(!state.postReviewReply||state.recordChangedForCoach)runCoach('physical');else render();}
       else if(a==='regenAfterRecord'){state.tab='coach';state.coachSub='physical';runCoach('physical');}
+      else if(a==='openAddSession'){state.newSession={type:'본운동',time:new Date().toTimeString().slice(0,5),duration:'60',rpe:'7',completed:true};state.activeSheet='addSession';render();}
+      else if(a==='pickSessType'){state.newSession.type=v;render();}
+      else if(a==='toggleSessCompleted'){state.newSession.completed=!state.newSession.completed;render();}
+      else if(a==='saveNewSession'){
+        var ns = state.newSession;
+        var dur = Number(ns.duration) || 0;
+        var rpe = Math.max(0, Math.min(10, Number(ns.rpe) || 0));
+        db.sessions.push({ id: Date.now(), date: getLocalDateStr(0), time: ns.time || new Date().toTimeString().slice(0,5), type: ns.type || '본운동', duration: dur, rpe: rpe, completed: Boolean(ns.completed) });
+        state.activeSheet = null;
+        invalidateTodayPlan();
+        saveDB();
+        showToast('세션 추가 완료');
+      }
+      else if(a==='toggleSessionDone'){
+        var targetSess = (db.sessions || []).find(function(s){ return String(s.id) === String(v); });
+        if (targetSess) { targetSess.completed = !targetSess.completed; invalidateTodayPlan(); saveDB(); render(); }
+      }
+      else if(a==='deleteSession'){
+        db.sessions = (db.sessions || []).filter(function(s){ return String(s.id) !== String(v); });
+        invalidateTodayPlan();
+        saveDB();
+        showToast('세션 삭제 완료');
+      }
       else if(a==='toggleReason'){state.scoreReasonOpen=!state.scoreReasonOpen;render();}
       else if(a==='togglePostDetail'){state.postDetailOpen=!state.postDetailOpen;render();}
       else if(a==='toggleCaffeine'){state.caffeineCutoffOk=!state.caffeineCutoffOk;render();}
