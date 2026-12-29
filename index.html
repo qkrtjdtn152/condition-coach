@@ -830,8 +830,8 @@
           + '</div></button>'
           + '<button type="button" data-action="deleteSession" data-val="' + s.id + '" class="text-[11px] font-bold text-rose-500 px-1.5 py-1 shrink-0">삭제</button>'
           + '</div>' + promptHtml + '</div>';
-      }).join('') : '<div class="text-xs text-slate-400 text-center py-3">아직 등록된 세션이 없어요. 훈련 후 버튼으로 추가해 보세요.</div>';
-      return '<div class="surface p-4"><div class="flex items-center justify-between gap-2 mb-2.5"><div><div class="text-sm font-extrabold text-slate-900">오늘 세션 목록</div><div class="text-[11px] text-slate-500">완료 ' + doneCount + '/' + list.length + '회' + (totalLoad ? ' · 총부하 ' + totalLoad : '') + '</div></div><button type="button" data-action="openAddSession" class="px-3 py-1.5 rounded-xl bg-blue-600 text-xs font-bold text-white shrink-0">훈련 후</button></div><div class="space-y-2">' + rowsHtml + '</div></div>';
+      }).join('') : '<div class="text-xs text-slate-400 text-center py-3">아직 등록된 세션이 없어요. 훈련 RPE 체크 버튼으로 추가해 보세요.</div>';
+      return '<div class="surface p-4"><div class="flex items-center justify-between gap-2 mb-2.5"><div><div class="text-sm font-extrabold text-slate-900">오늘 세션 목록</div><div class="text-[11px] text-slate-500">완료 ' + doneCount + '/' + list.length + '회' + (totalLoad ? ' · 총부하 ' + totalLoad : '') + '</div></div></div><div class="space-y-2">' + rowsHtml + '</div></div>';
     }
 
     function getTodayPlanSignature() {
@@ -1066,7 +1066,7 @@
         return '오늘 보강: ' + sum.title + ' ' + sum.duration + ' · ' + phase;
       }
       if (score === null) return '오늘 체크를 완료하면 보강 방향이 표시됩니다 · ' + phase;
-      return '오늘 보강: 코칭 받기를 누르면 오늘 처방이 생성됩니다 · ' + phase;
+      return '오늘 보강: 오늘 코칭 받기를 누르면 오늘 처방이 생성됩니다 · ' + phase;
     }
 
     function renderScoreBreakdownHtml(det) {
@@ -1338,7 +1338,7 @@
         var todaySummary = latestTodayPlan ? extractPlanSummary(latestTodayPlan) : null;
         var introHtml = introLines.length ? '<div class="surface p-4 bg-slate-50 border-slate-200"><div class="text-xs font-extrabold text-slate-700 mb-1.5 flex items-center gap-1.5">' + ICONS.calendar + '<span>주간 가이드 안내</span></div>' + introLines.map(function(l){ return '<p class="!mb-1 text-xs text-slate-600">' + escapeHtml(l) + '</p>'; }).join('') + '</div>' : '';
         return '<div class="ai-md">' + introHtml + daySections.map(function(sec, idx){
-          var isToday = hasMatch ? ((hasMdSections && todayMd) ? (sec.mdKey === todayMd) : (s.heading.indexOf(todayKo + '요일') >= 0 || todayRegex.test(sec.heading))) : (idx === 0);
+          var isToday = hasMatch ? ((hasMdSections && todayMd) ? (sec.mdKey === todayMd) : (sec.heading.indexOf(todayKo + '요일') >= 0 || todayRegex.test(sec.heading))) : (idx === 0);
           var displayHeading = sec.heading;
           var bodyContent = '';
           if (isToday && latestTodayPlan) {
@@ -1675,15 +1675,16 @@
           + '</div>'
           + '<div class="flex items-baseline justify-between mb-2"><div class="flex items-baseline gap-2"><span class="text-5xl font-extrabold ' + info.color + '" data-countup-score="' + (sc !== null ? sc : 0) + '">' + (sc !== null ? sc : '--') + '</span><span class="text-base font-bold ' + info.color + '">' + info.label + '</span></div><span class="text-[11px] font-bold text-slate-400">' + (state.scoreReasonOpen ? '접기 ▲' : '점수 상세 ▼') + '</span></div>'
           + '<div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-3"><div class="h-full ' + info.bar + '" style="width:' + (sc !== null ? sc : 0) + '%"></div></div>'
+          + '<div class="grid grid-cols-2 gap-2 mb-3">'
+          + '<button type="button" data-action="openAddSession" class="py-3 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">훈련 RPE 체크</button>'
+          + '<button type="button" data-action="openNightCheck" class="py-3 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">' + (todayNight ? '취침 전 피로도 체크 ✓' : '취침 전 피로도 체크') + '</button>'
+          + '</div>'
           + '<div class="text-xs font-semibold text-slate-700 mb-1.5">' + escapeHtml(det.reasonLine) + '</div>'
           + '<div class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 mb-3">' + escapeHtml(getTodayActionLine(sc)) + '</div>'
           + '<div class="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 mb-2"><div class="flex items-center justify-between mb-1"><span class="text-[11px] font-extrabold text-slate-500">코칭 요약</span>' + (planSum ? '<span class="text-[11px] font-bold text-blue-700">' + escapeHtml(planSum.title + ' · ' + planSum.duration) + '</span>' : '') + '</div><div class="text-xs font-medium text-slate-800 leading-relaxed">' + escapeHtml(coachSummaryText) + '</div></div>'
           + renderScoreBreakdownHtml(det)
-          + '<div class="grid grid-cols-3 gap-2 mt-3">'
-          + '<button type="button" data-action="openAddSession" class="py-3 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">훈련 후</button>'
-          + '<button type="button" data-action="openNightCheck" class="py-3 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">' + (todayNight ? '취침 전 ✓' : '취침 전') + '</button>'
-          + '<button type="button" data-action="goMorningCoach" class="py-3 rounded-xl bg-blue-600 text-xs font-bold text-white">코칭 받기</button>'
-          + '</div></div>';
+          + '<button type="button" data-action="goMorningCoach" class="w-full py-3 mt-3 rounded-xl bg-blue-600 text-xs font-bold text-white">오늘 코칭 받기</button>'
+          + '</div>';
 
         if (subs.length) html += '<div class="surface p-3.5 border-rose-200 bg-rose-50 text-xs text-rose-800">'+subs.map(function(s){return '<div><strong>제외:</strong> '+s.exclude+' / <strong>대체:</strong> '+s.alt+'</div>';}).join('')+'</div>';
 
@@ -1749,6 +1750,7 @@
       else if(a==='coachSub'){state.coachSub=v;render();}
       else if(a==='editMorning'){e.stopPropagation();hydrateToday('morning');state.morningEditMode=true;state.quickStep=0;state.quickDir='next';state.quickPicked={};state.quickModalOpen=true;render();}
       else if(a==='openNightCheck'){
+        e.stopPropagation();
         var tn = findTodayRecord('night');
         if (tn) { state.fatigue = tn.fatigue; state.stress = tn.stress; }
         state.nightStep = 0; state.nightDir = 'next'; state.nightPicked = {}; state.nightModalOpen = true; render();
