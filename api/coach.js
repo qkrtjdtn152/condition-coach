@@ -154,7 +154,7 @@ ${COMMON_RULES}
 
   if (mode === 'weekly') {
     return {
-      temperature: 0.45,
+      temperature: 0.35,
       models: ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'],
       systemInstruction: `
 ${COMMON_RULES}
@@ -178,7 +178,7 @@ ${SAFETY_LINES}
 
   // default: physical
   return {
-    temperature: 0.45,
+    temperature: 0.3,
     models: ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'],
     systemInstruction: `
 ${COMMON_RULES}
