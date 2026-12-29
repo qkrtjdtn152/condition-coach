@@ -1404,7 +1404,6 @@
           var isPostMode = (state.checkType === 'post'), activeText = isPostMode ? state.postReviewReply : (getLatestTodayPlan() || state.aiReply || db.lastPhysicalReply || '');
           var btnLabel = state.aiLoading ? '생성 중...' : (isPostMode ? '운동 후 리뷰 받기' : '피지컬 코칭 받기');
           html += '<div class="surface p-4 flex gap-2"><button type="button" data-action="askPhysical" class="flex-1 py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">'+btnLabel+'</button>'+(activeText?'<button type="button" data-action="copyPhysical" class="px-4 py-3.5 rounded-xl bg-slate-100 border text-xs font-bold">평문 복사</button>':'')+'</div>';
-          if (!isPostMode) html += '<div class="surface px-3.5 py-2.5 mint-chip text-xs font-semibold leading-relaxed">' + escapeHtml(getCoachTopBannerText(activeText)) + '</div>';
           if (activeText) html += isPostMode ? renderPostReviewCard(activeText) : formatCoachPlan(activeText,false,false);
           else if (!state.aiLoading && !state.aiError) html += '<div class="surface p-4 text-xs text-slate-500 text-center">'+(isPostMode?'아직 오늘 운동 후 리뷰가 없습니다. 위 버튼을 눌러 생성하세요.':'아직 오늘 피지컬 처방이 없습니다. 위 버튼을 눌러 생성하세요.')+'</div>';
         } else if (state.coachSub==='nutrition') {
