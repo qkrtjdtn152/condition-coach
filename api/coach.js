@@ -15,6 +15,7 @@ export default async function handler(req, res) {
     }
 
     const { systemInstruction, temperature, models } = getModeConfig(mode);
+    const effectivePrompt = isPrescriptionMode(mode) ? buildSeasonAwarePrompt(prompt, mode) : prompt;
     const retryableStatuses = [404, 429, 500, 502, 503];
 
     let data = null;
@@ -38,7 +39,7 @@ export default async function handler(req, res) {
             contents: [
               {
                 role: 'user',
-                parts: [{ text: `[mode:${mode}]\n${prompt}` }]
+                parts: [{ text: `[mode:${mode}]\n${effectivePrompt}` }]
               }
             ],
             generationConfig: { temperature }
@@ -72,11 +73,11 @@ export default async function handler(req, res) {
 
     const draft = cleanCoachText(rawReply);
     const processedDraft = isPrescriptionMode(mode)
-      ? await postProcessPrescriptionSafety({ apiKey, models, mode, prompt, draft, temperature })
+      ? await postProcessPrescriptionSafety({ apiKey, models, mode, prompt: effectivePrompt, draft, temperature })
       : draft;
 
     const finalReply = isPrescriptionMode(mode)
-      ? enforcePainSafetyPostProcess(prompt, processedDraft, mode)
+      ? enforcePainSafetyPostProcess(effectivePrompt, processedDraft, mode)
       : cleanCoachText(processedDraft);
 
     return res.status(200).json({ reply: finalReply, usedModel });
@@ -87,6 +88,32 @@ export default async function handler(req, res) {
 
 function isPrescriptionMode(mode) {
   return mode === 'physical' || mode === 'weekly' || mode === 'daily' || mode === 'program';
+}
+
+function isInSeasonPrompt(prompt) {
+  const text = String(prompt || '');
+  if (/비시즌|전지훈련/.test(text)) return false;
+  return /시즌\s*중|인시즌|inseason|MD[-+]/i.test(text);
+}
+
+function buildSeasonAwarePrompt(prompt, mode) {
+  if (!isInSeasonPrompt(prompt)) return prompt;
+  const policy = computeLoadCapPolicy(prompt);
+  const sig = parseLoadSignals(prompt);
+  const shouldSwitchEveningToRecovery = sig.totalLoad >= 800 || sig.sessionCount >= 3 || sig.pain2Count >= 2;
+
+  const menuGuide = [
+    '[시즌 중 처방 메뉴 분리 지침]',
+    '- 비시즌과 전지훈련 구조는 건드리지 말고 시즌 중 처방만 아래 두 가지 메뉴로 나눠 작성해.',
+    '1. 훈련 전 보강 메뉴: 본운동 전 10~15분 활성화·부상 예방 운동. 포지션·스타일에 맞는 큐를 넣고 본운동을 방해하지 않게 저강도(RPE 2~4)로 구성해.',
+    '2. 저녁 웨이트 메뉴: 저녁에 웨이트를 하고 싶은 선수만 하는 선택 메뉴. MD 일정·누적 부하·통증으로 강도를 정해.',
+    shouldSwitchEveningToRecovery
+      ? `- 현재 누적 부하(${sig.totalLoad})·세션 수(${sig.sessionCount})·통증 조건상 저녁 웨이트 대신 회복 메뉴로 전환하거나 휴식을 권고하고 그 이유를 명확히 설명해.`
+      : '- 누적 부하가 과도하지 않으면 MD 구간(MD-4~3 유지·보강, MD-2~1 축소/생략, MD+1~2 회복)에 맞춰 선택형 웨이트 강도를 제시해.',
+    policy.active ? `- 안전 상한: ${policy.durationRange}, RPE ${policy.maxRpe} 이하(${policy.reasons.join(' · ')})` : ''
+  ].filter(Boolean).join('\n');
+
+  return `${prompt}\n\n${menuGuide}`;
 }
 
 const PAIN_BLOCKED_EXERCISES = {
@@ -197,14 +224,14 @@ function parseLoadSignals(prompt) {
 
   const sleepLow = /수면\s*(?:[1-3]\/5|부족|저하|미달|[1-5]시간)/.test(text);
   const pain2Count = countLevel2PainSites(text);
-  const isInSeason = /시즌\s*중|인시즌|inseason|MD[-+]/i.test(text) && !/비시즌/.test(text);
+  const isInSeason = isInSeasonPrompt(text);
 
   return { totalLoad, sessionCount, yestHighRpe, sleepLow, pain2Count, isInSeason };
 }
 
 function computeLoadCapPolicy(prompt) {
   const sig = parseLoadSignals(prompt);
-  let tier = 0; // 0: MD 곡선, 1: 30~40분 / RPE 5, 2: 20~30분 / RPE 4, 3: 15~25분 / RPE 3
+  let tier = 0;
   const reasons = [];
 
   if (sig.totalLoad >= 800 || sig.sessionCount >= 3) {
@@ -277,7 +304,7 @@ function isWeeklySectionHeader(line) {
 }
 
 function isPhysicalBlockHeader(line) {
-  return /^(?:(?:\d+[.)]\s*)?(?:워밍업\s*블록|메인\s*블록|보조\s*블록|마무리\s*블록)|오늘의 판단|세션 구성|종목별 처방|주의사항|내일 체크 포인트|[1-6]\.\s*[^\s|]{2,})/.test(line) && !line.includes('|');
+  return /^(?:(?:\d+[.)]\s*)?(?:훈련\s*전\s*보강\s*메뉴|저녁\s*웨이트\s*메뉴|워밍업\s*블록|메인\s*블록|보조\s*블록|마무리\s*블록)|오늘의 판단|세션 구성|종목별 처방|주의사항|내일 체크 포인트|[1-6]\.\s*[^\s|]{2,})/.test(line) && !line.includes('|');
 }
 
 function isNonExerciseNoteSection(header) {
@@ -287,7 +314,7 @@ function isNonExerciseNoteSection(header) {
 function resolveBlockPoolKey(header, mode) {
   const h = String(header || '').trim();
   if (mode === 'weekly') return 'main';
-  if (/워밍업/.test(h)) return 'warmup';
+  if (/훈련\s*전\s*보강|워밍업/.test(h)) return 'warmup';
   if (/마무리/.test(h)) return 'finish';
   if (/보조/.test(h)) return 'aux';
   return 'main';
@@ -323,8 +350,7 @@ function clampRpeInPrescription(text, maxRpe) {
 }
 
 function sanitizeSeasonMismatchText(text, prompt) {
-  const isInSeason = /시즌\s*중|인시즌|inseason|MD[-+]/i.test(prompt) && !/비시즌/.test(prompt);
-  if (!isInSeason) return text;
+  if (!isInSeasonPrompt(prompt)) return text;
   return String(text || '')
     .replace(/비시즌\s*전체\s*근력\s*균형/g, '시즌 중 피로 관리·회복 균형')
     .replace(/비시즌\s*근력\s*바탕/g, '시즌 중 경기력 유지 기반')
@@ -422,7 +448,7 @@ function fillEmptyBlocksWithFallback(text, mode, blockedList, minCountForBlock =
 
     const isTargetBlock = mode === 'weekly'
       ? isWeeklySectionHeader(currentHeader)
-      : /(워밍업|메인|보조|마무리)\s*블록|종목별 처방|세션 구성/.test(currentHeader);
+      : /(훈련\s*전\s*보강|저녁\s*웨이트|워밍업|메인|보조|마무리)\s*블록|종목별 처방|세션 구성/.test(currentHeader);
 
     const targetMin = mode === 'weekly' ? 3 : minCountForBlock;
 
@@ -471,7 +497,7 @@ function fillEmptyBlocksWithFallback(text, mode, blockedList, minCountForBlock =
       currentHeader = rawLine;
       inExerciseBlock = mode === 'weekly'
         ? isWeeklySectionHeader(trimmed)
-        : /(워밍업|메인|보조|마무리)\s*블록|종목별 처방|세션 구성/.test(trimmed);
+        : /(훈련\s*전\s*보강|저녁\s*웨이트|워밍업|메인|보조|마무리)\s*블록|종목별 처방|세션 구성/.test(trimmed);
     } else {
       currentBody.push(rawLine);
     }
@@ -732,6 +758,7 @@ function getModeConfig(mode) {
 [안전선·일관성]
 - MD-5~4: 메인 75~85%, RPE≤8, 60~75분 / MD-3: 메인 65~75%, RPE≤7, 50~60분 / MD-2: 메인 60~70%, RPE≤6.5, 40~50분 / MD-1: 가동성·활성화, RPE≤5, 25~35분 / MD+1: 회복, RPE≤5 / 비시즌: 메인 75~90%, RPE≤8.5, 75~90분(MD 언급 금지).
 - 누적 부하 800 이상 또는 세션 3회 이상: 추가 세션 20~30분, RPE≤4 회복·가동성만 / 500~800: 30~40분, RPE≤5 / 500 미만: 기존 MD 곡선. 전날 RPE 9+ & 수면 부족 시 1단계 하향, 통증 2단계 2곳 이상 시 RPE≤5.
+- 시즌 중에는 '훈련 전 보강 메뉴(10~15분 활성화·예방)'와 '저녁 웨이트 메뉴(선택형·부하 과다 시 회복 전환)'로 분리해.
 - 통증·제외 부위에 하중/지지가 가는 종목은 빼고 대체해. 실제 제외한 것만 "제외했다"고 말해.
 - 이미 완료한 세션의 종류·시간·RPE·누적 부하를 먼저 반영해 추가 세션을 줄이거나 쉬게 해.
 - 기준 중량이 없는 종목은 kg를 만들지 말고 RPE나 맨몸만 써.
@@ -796,6 +823,12 @@ ${SAFETY_LINES}
 포지션·스타일·시즌·완료 세션·통증에 맞춰 종목과 개수를 스스로 결정해. [최근 3일 수행 종목]은 피해.
 오늘의 판단
 요약: ...
+훈련 전 보강 메뉴
+요약: 10~15분 · 활성화·예방 큐
+- 종목명 | 1바퀴×횟수 | RPE | 실행 큐
+저녁 웨이트 메뉴
+요약: 선택형 · MD/부하/통증 기준 또는 회복 전환 사유
+- 종목명 | 바퀴×횟수 | RPE | 실행 큐
 워밍업 블록
 요약: ...
 - 종목명 | 1바퀴×횟수 | RPE | 실행 큐
