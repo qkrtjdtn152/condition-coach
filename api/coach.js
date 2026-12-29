@@ -227,40 +227,92 @@ function resolveBlockPoolKey(header, mode) {
   return 'main';
 }
 
-function sanitizeNonExerciseSections(text) {
+function resolveCanonicalDuration(prompt, text, mode) {
+  const matches = [...String(text || '').matchAll(/(\d{2,3})\s*(?:~|-)\s*(\d{2,3})\s*분|(\d{2,3})\s*분/g)];
+  if (matches.length) {
+    const first = matches[0];
+    return first[1] && first[2] ? `${first[1]}~${first[2]}분` : `${first[3]}분`;
+  }
+  if (/비시즌/.test(prompt)) return '75분';
+  if (/MD-1|MD\+1|회복/.test(prompt)) return '30분';
+  if (/MD-2/.test(prompt)) return '45분';
+  return mode === 'weekly' ? '60분' : '60분';
+}
+
+function unifyDurationText(text, canonicalDuration) {
+  let out = String(text || '');
+  out = out.replace(/(\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*분|\d{2,3}\s*분)(?=\s*(?:만\s*가져가자|가져가자|추천|권장|진행|세션|운동|블록|소요))/g, canonicalDuration);
+  out = out.replace(/(?:총\s*(?:권장\s*)?시간|권장\s*시간|세션\s*시간)\s*[:：]?\s*\d{2,3}(?:\s*(?:~|-)\s*\d{2,3})?\s*분/g, `권장 시간 ${canonicalDuration}`);
+  return out;
+}
+
+function buildFallbackCautionLine(prompt) {
+  const activeKeys = getActivePainKeys(prompt);
+  const stopRules = [];
+  if (activeKeys.includes('shoulder')) stopRules.push('어깨 통증 2단계(또는 3/10) 이상 시 즉시 중단, 다이빙 착지·오버헤드 지지 금지');
+  if (activeKeys.includes('knee')) stopRules.push('무릎 통증 2단계(또는 3/10) 이상 시 즉시 중단, 다이빙 착지·스쿼트/런지 금지');
+  if (activeKeys.includes('handWrist')) stopRules.push('손목·손가락 통증 2단계 이상 시 즉시 중단, 지면 지지·그립 부하 금지');
+  if (activeKeys.includes('ankle')) stopRules.push('발목 통증 2단계 이상 시 즉시 중단, 점프·착지 금지');
+  if (!stopRules.length) stopRules.push('통증 2단계(또는 3/10) 이상이나 날카로운 통증 발생 시 즉시 중단');
+  return `요약: ${stopRules.join(' · ')}.`;
+}
+
+function sanitizeNonExerciseSections(text, prompt) {
   const lines = String(text || '').split(/\r?\n/);
   const out = [];
+  let currentHeader = '';
+  let currentLines = [];
   let inNoteSection = false;
-  const seenNoteLines = new Set();
+
+  const flushNote = () => {
+    if (!currentHeader && !currentLines.length) return;
+    if (currentHeader) out.push(currentHeader);
+    if (inNoteSection) {
+      const seen = new Set();
+      const cleaned = [];
+      for (const raw of currentLines) {
+        const norm = raw.trim().replace(/^[-*•·]\s*/, '').replace(/\|/g, ' · ').trim();
+        const key = normalizeNoSpace(norm.replace(/^요약\s*:\s*/, ''));
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        cleaned.push(norm.startsWith('요약:') ? norm : `요약: ${norm}`);
+      }
+      if (!cleaned.length) {
+        cleaned.push(isNonExerciseNoteSection(currentHeader) && /주의사항/.test(currentHeader)
+          ? buildFallbackCautionLine(prompt)
+          : '요약: 내일 아침 수면·피로·근육통·통증 단계와 세션 완료 상태를 함께 확인해.');
+      } else if (/주의사항/.test(currentHeader) && getActivePainKeys(prompt).length > 0) {
+        const joined = cleaned.join(' ');
+        if (!/중단|착지/.test(joined)) {
+          cleaned.push(buildFallbackCautionLine(prompt));
+        }
+      }
+      out.push(...cleaned);
+    } else {
+      out.push(...currentLines);
+    }
+    currentHeader = '';
+    currentLines = [];
+    inNoteSection = false;
+  };
 
   for (const rawLine of lines) {
     const trimmed = rawLine.trim();
     if (!trimmed) {
-      out.push(rawLine);
+      if (inNoteSection) continue;
+      currentLines.push(rawLine);
       continue;
     }
 
     if (isPhysicalBlockHeader(trimmed) || isWeeklySectionHeader(trimmed)) {
+      flushNote();
+      currentHeader = rawLine;
       inNoteSection = isNonExerciseNoteSection(trimmed);
-      seenNoteLines.clear();
-      out.push(rawLine);
       continue;
     }
-
-    if (inNoteSection) {
-      const normalized = trimmed
-        .replace(/^[-*•·]\s*/, '')
-        .replace(/\|/g, ' · ')
-        .trim();
-      const key = normalizeNoSpace(normalized);
-      if (!key || seenNoteLines.has(key)) continue;
-      seenNoteLines.add(key);
-      out.push(normalized.startsWith('요약:') ? normalized : `요약: ${normalized}`);
-      continue;
-    }
-
-    out.push(rawLine);
+    currentLines.push(rawLine);
   }
+  flushNote();
 
   return out.join('\n');
 }
@@ -383,7 +435,10 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
   }
 
   let out = fillEmptyBlocksWithFallback(filteredLines.join('\n'), mode, blockedList, mode === 'weekly' ? 3 : 2);
-  out = sanitizeNonExerciseSections(out);
+  out = sanitizeNonExerciseSections(out, prompt);
+
+  const canonicalDuration = resolveCanonicalDuration(prompt, out, mode);
+  out = unifyDurationText(out, canonicalDuration);
 
   const remainingHits = containsBlockedExercise(out, blockedList);
   const hasAnyBlockedRemaining = remainingHits.length > 0;
@@ -408,6 +463,7 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
     })
     .join('\n');
 
+  out = sanitizeNonExerciseSections(out, prompt);
   return cleanCoachText(out);
 }
 
@@ -476,6 +532,9 @@ async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, dra
     const regenInstruction = `
 너는 EPL 1군 수석 피지컬 코치다.
 처방 목록에서 통증 부위 금지 운동과 겹치는 항목을 빼고 대체 운동으로 다시 작성해.
+- 메인 블록과 보조 블록은 각각 최소 2종목 이상으로 구성해.
+- 주의사항에는 통증 중단 기준과 착지 제한을 반드시 포함해.
+- 권장 시간은 본문·요약·주간 소개문에서 하나의 값으로 통일해.
 - '배제했다', '부담 없다'는 표현은 실제 처방 목록에 해당 종목·하중이 없을 때만 써.
 ${mode === 'weekly' ? '- 주간 가이드의 모든 요일/MD 항목은 최소 3종목 이상으로 구성해.\n' : ''}- 기존 블록 형식과 말투를 유지해.
 `.trim();
