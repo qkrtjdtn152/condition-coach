@@ -349,14 +349,8 @@ function getBlockedListForPrompt(prompt) {
   return merged;
 }
 
-function isLightMicroLoadLine(line) {
-  return /(경량\s*강화|통증\s*없는\s*범위|가벼운\s*덤벨|맨몸\s*RPE\s*[1-4]|등척|호흡|가동성)/.test(String(line || ''));
-}
-
 function containsBlockedExercise(lineOrText, blockedList) {
-  const text = String(lineOrText || '');
-  if (isLightMicroLoadLine(text)) return [];
-  const normText = normalizeNoSpace(text);
+  const normText = normalizeNoSpace(lineOrText);
   if (!normText) return [];
   return blockedList.filter((b) => normText.includes(b.norm));
 }
