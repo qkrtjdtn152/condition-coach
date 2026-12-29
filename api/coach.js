@@ -147,13 +147,13 @@ const BLOCK_SAFE_CANDIDATES = {
     '- 발목 서클·펌핑 | 1바퀴×10회 | 맨몸 RPE 3 | 앉거나 누운 자세에서 발목 가동 범위만 가볍게 열어'
   ],
   main: [
-    '- 글루트 브릿지 | 3바퀴×12회 | 맨몸 RPE 5 | 골반 중립 유지하며 둔근 힘으로만 천천히 들어 올려',
-    '- 데드 버그 | 3바퀴×8회 | 맨몸 RPE 5 | 허리가 뜨지 않게 복압을 잡고 반대 팔·다리만 제어해',
-    '- 힙 힌지 호흡 드릴 | 3바퀴×10회 | 맨몸 RPE 5 | 무릎 잠그지 말고 엉덩이 뒤쪽 텐션만 느끼며 펴'
+    '- 글루트 브릿지 | 3바퀴×12회 | 맨몸 RPE 4 | 골반 중립 유지하며 둔근 힘으로만 천천히 들어 올려',
+    '- 데드 버그 | 3바퀴×8회 | 맨몸 RPE 4 | 허리가 뜨지 않게 복압을 잡고 반대 팔·다리만 제어해',
+    '- 힙 힌지 호흡 드릴 | 3바퀴×10회 | 맨몸 RPE 4 | 무릎 잠그지 말고 엉덩이 뒤쪽 텐션만 느끼며 펴'
   ],
   aux: [
-    '- 데드 버그 | 2바퀴×8회 | 맨몸 RPE 4 | 호흡을 끊지 않고 몸통 흔들림 없이 유지해',
-    '- 글루트 브릿지 | 2바퀴×12회 | 맨몸 RPE 4 | 상단 1초 멈춤으로 둔근 자극만 깔끔하게 챙겨',
+    '- 데드 버그 | 2바퀴×8회 | 맨몸 RPE 3 | 호흡을 끊지 않고 몸통 흔들림 없이 유지해',
+    '- 글루트 브릿지 | 2바퀴×12회 | 맨몸 RPE 3 | 상단 1초 멈춤으로 둔근 자극만 깔끔하게 챙겨',
     '- 누운 고관절 외회전 스트레칭 | 2바퀴×30초 | 맨몸 RPE 3 | 통증 없는 범위에서 고관절 바깥쪽만 풀어'
   ],
   finish: [
@@ -174,6 +174,72 @@ function getActivePainKeys(prompt) {
     if (matcher.pattern.test(painContext)) active.push(matcher.key);
   }
   return active;
+}
+
+function countLevel2PainSites(prompt) {
+  const text = String(prompt || '');
+  const matches = text.match(/[^\s,;/|()]+(?:\([^)]*\))?\s*2단계/g) || [];
+  const unique = new Set(matches.map((m) => normalizeNoSpace(m.replace(/2단계/, ''))));
+  return unique.size;
+}
+
+function parseLoadSignals(prompt) {
+  const text = String(prompt || '');
+  const loadMatches = [...text.matchAll(/(?:누적\s*부하|sRPE)\s*[:：]?\s*(\d{2,5})/gi)];
+  const totalLoad = loadMatches.length ? Math.max(...loadMatches.map((m) => Number(m[1]) || 0)) : 0;
+
+  const sessionCountMatch = text.match(/(?:총\s*완료\s*세션|오늘\s*세션)\s*[:：]?\s*(\d+)\s*회/);
+  const bulletSessions = (text.match(/^\s*-\s*\d{1,2}:\d{2}\s+/gm) || []).length;
+  const sessionCount = sessionCountMatch ? Number(sessionCountMatch[1]) : bulletSessions;
+
+  const yestRpeMatch = text.match(/전날[^.\n]*RPE\s*(\d+(?:\.\d+)?)/i);
+  const yestHighRpe = yestRpeMatch ? Number(yestRpeMatch[1]) >= 9 : /어제[^.\n]*RPE\s*(?:9|10)/i.test(text);
+
+  const sleepLow = /수면\s*(?:[1-3]\/5|부족|저하|미달|[1-5]시간)/.test(text);
+  const pain2Count = countLevel2PainSites(text);
+  const isInSeason = /시즌\s*중|인시즌|inseason|MD[-+]/i.test(text) && !/비시즌/.test(text);
+
+  return { totalLoad, sessionCount, yestHighRpe, sleepLow, pain2Count, isInSeason };
+}
+
+function computeLoadCapPolicy(prompt) {
+  const sig = parseLoadSignals(prompt);
+  let tier = 0; // 0: MD 곡선, 1: 30~40분 / RPE 5, 2: 20~30분 / RPE 4, 3: 15~25분 / RPE 3
+  const reasons = [];
+
+  if (sig.totalLoad >= 800 || sig.sessionCount >= 3) {
+    tier = 2;
+    reasons.push(`누적 부하 ${sig.totalLoad || '800+'}·세션 ${sig.sessionCount || 3}회`);
+  } else if (sig.totalLoad >= 500) {
+    tier = 1;
+    reasons.push(`누적 부하 ${sig.totalLoad}`);
+  }
+
+  if (sig.yestHighRpe && sig.sleepLow) {
+    tier = Math.min(3, Math.max(tier, 1) + 1);
+    reasons.push('전날 RPE 9+ 및 수면 부족');
+  }
+
+  let maxRpe = tier === 0 ? null : tier === 1 ? 5 : tier === 2 ? 4 : 3;
+  let duration = tier === 0 ? null : tier === 1 ? '35분' : tier === 2 ? '25분' : '20분';
+  let durationRange = tier === 0 ? null : tier === 1 ? '30~40분' : tier === 2 ? '20~30분' : '15~25분';
+  let focusMode = tier === 0 ? '기존 MD 곡선' : tier === 1 ? '절제된 보강·가동성' : '회복·가동성 전용';
+
+  if (sig.pain2Count >= 2) {
+    maxRpe = maxRpe === null ? 5 : Math.min(maxRpe, 5);
+    reasons.push(`2단계 통증 ${sig.pain2Count}곳`);
+  }
+
+  return {
+    active: tier > 0 || sig.pain2Count >= 2,
+    tier,
+    maxRpe,
+    duration,
+    durationRange,
+    focusMode,
+    reasons,
+    isInSeason: sig.isInSeason
+  };
 }
 
 function getBlockedListForPrompt(prompt) {
@@ -227,7 +293,8 @@ function resolveBlockPoolKey(header, mode) {
   return 'main';
 }
 
-function resolveCanonicalDuration(prompt, text, mode) {
+function resolveCanonicalDuration(prompt, text, mode, policy) {
+  if (policy && policy.duration) return policy.duration;
   const matches = [...String(text || '').matchAll(/(\d{2,3})\s*(?:~|-)\s*(\d{2,3})\s*분|(\d{2,3})\s*분/g)];
   if (matches.length) {
     const first = matches[0];
@@ -246,15 +313,33 @@ function unifyDurationText(text, canonicalDuration) {
   return out;
 }
 
+function clampRpeInPrescription(text, maxRpe) {
+  if (!maxRpe) return text;
+  return String(text || '').replace(/RPE\s*(\d+(?:\.\d+)?)/gi, (full, numStr) => {
+    const val = Number(numStr);
+    if (Number.isNaN(val) || val <= maxRpe) return full;
+    return `RPE ${maxRpe}`;
+  });
+}
+
+function sanitizeSeasonMismatchText(text, prompt) {
+  const isInSeason = /시즌\s*중|인시즌|inseason|MD[-+]/i.test(prompt) && !/비시즌/.test(prompt);
+  if (!isInSeason) return text;
+  return String(text || '')
+    .replace(/비시즌\s*전체\s*근력\s*균형/g, '시즌 중 피로 관리·회복 균형')
+    .replace(/비시즌\s*근력\s*바탕/g, '시즌 중 경기력 유지 기반')
+    .replace(/비시즌/g, '시즌 중');
+}
+
 function buildFallbackCautionLine(prompt) {
   const activeKeys = getActivePainKeys(prompt);
   const stopRules = [];
-  if (activeKeys.includes('shoulder')) stopRules.push('어깨 통증 2단계(또는 3/10) 이상 시 즉시 중단, 다이빙 착지·오버헤드 지지 금지');
-  if (activeKeys.includes('knee')) stopRules.push('무릎 통증 2단계(또는 3/10) 이상 시 즉시 중단, 다이빙 착지·스쿼트/런지 금지');
+  if (activeKeys.includes('shoulder')) stopRules.push('어깨 통증 2단계 이상 시 즉시 중단, 다이빙 착지·오버헤드 지지 금지');
+  if (activeKeys.includes('knee')) stopRules.push('무릎 통증 2단계 이상 시 즉시 중단, 다이빙 착지·스쿼트/런지 금지');
   if (activeKeys.includes('handWrist')) stopRules.push('손목·손가락 통증 2단계 이상 시 즉시 중단, 지면 지지·그립 부하 금지');
   if (activeKeys.includes('ankle')) stopRules.push('발목 통증 2단계 이상 시 즉시 중단, 점프·착지 금지');
-  if (!stopRules.length) stopRules.push('통증 2단계(또는 3/10) 이상이나 날카로운 통증 발생 시 즉시 중단');
-  return `요약: ${stopRules.join(' · ')}.`;
+  if (!stopRules.length) stopRules.push('통증 2단계 이상 시 즉시 중단');
+  return `요약: ${stopRules.join(' · ')}. 날카로운 통증·붓기·저림이 있으면 즉시 중단하고 팀 의료진 확인을 받아.`;
 }
 
 function sanitizeNonExerciseSections(text, prompt) {
@@ -278,12 +363,12 @@ function sanitizeNonExerciseSections(text, prompt) {
         cleaned.push(norm.startsWith('요약:') ? norm : `요약: ${norm}`);
       }
       if (!cleaned.length) {
-        cleaned.push(isNonExerciseNoteSection(currentHeader) && /주의사항/.test(currentHeader)
+        cleaned.push(/주의사항/.test(currentHeader)
           ? buildFallbackCautionLine(prompt)
           : '요약: 내일 아침 수면·피로·근육통·통증 단계와 세션 완료 상태를 함께 확인해.');
-      } else if (/주의사항/.test(currentHeader) && getActivePainKeys(prompt).length > 0) {
+      } else if (/주의사항/.test(currentHeader)) {
         const joined = cleaned.join(' ');
-        if (!/중단|착지/.test(joined)) {
+        if (!/(날카로운\s*통증|붓기|저림)/.test(joined) || !/의료진/.test(joined)) {
           cleaned.push(buildFallbackCautionLine(prompt));
         }
       }
@@ -317,7 +402,7 @@ function sanitizeNonExerciseSections(text, prompt) {
   return out.join('\n');
 }
 
-function fillEmptyBlocksWithFallback(text, mode, blockedList, minCountForBlock = 2) {
+function fillEmptyBlocksWithFallback(text, mode, blockedList, minCountForBlock = 2, maxRpe = null) {
   const lines = String(text || '').split(/\r?\n/);
   const result = [];
   let currentHeader = '';
@@ -362,7 +447,7 @@ function fillEmptyBlocksWithFallback(text, mode, blockedList, minCountForBlock =
         const candName = normalizeNoSpace(candidate.split('|')[0].replace(/^[-*•·]\s*/, ''));
         if (!candName || usedGlobalNames.has(candName)) continue;
         usedGlobalNames.add(candName);
-        result.push(candidate);
+        result.push(clampRpeInPrescription(candidate, maxRpe));
         needed -= 1;
       }
     } else {
@@ -398,6 +483,7 @@ function fillEmptyBlocksWithFallback(text, mode, blockedList, minCountForBlock =
 
 function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
   const blockedList = getBlockedListForPrompt(prompt);
+  const policy = computeLoadCapPolicy(prompt);
   const rawLines = String(text || '').split(/\r?\n/);
   const filteredLines = [];
   let skipFollowingReason = false;
@@ -434,10 +520,18 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
     filteredLines.push(line);
   }
 
-  let out = fillEmptyBlocksWithFallback(filteredLines.join('\n'), mode, blockedList, mode === 'weekly' ? 3 : 2);
+  let out = fillEmptyBlocksWithFallback(
+    filteredLines.join('\n'),
+    mode,
+    blockedList,
+    mode === 'weekly' ? 3 : 2,
+    policy.maxRpe
+  );
+  out = clampRpeInPrescription(out, policy.maxRpe);
+  out = sanitizeSeasonMismatchText(out, prompt);
   out = sanitizeNonExerciseSections(out, prompt);
 
-  const canonicalDuration = resolveCanonicalDuration(prompt, out, mode);
+  const canonicalDuration = resolveCanonicalDuration(prompt, out, mode, policy);
   out = unifyDurationText(out, canonicalDuration);
 
   const remainingHits = containsBlockedExercise(out, blockedList);
@@ -462,6 +556,11 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
       return idx > 0 && idx < arr.length - 1 && arr[idx - 1].trim() && arr[idx + 1].trim();
     })
     .join('\n');
+
+  if (policy.active && policy.reasons.length && !/오늘의 판단[\s\S]*?(?:누적 부하|전날 RPE|통증)/.test(out)) {
+    const rationale = `상한 반영 이유: ${policy.reasons.join(' · ')}라서 ${policy.durationRange} · RPE ${policy.maxRpe} 이하 ${policy.focusMode}으로 조율했어.`;
+    out = out.replace(/(오늘의 판단[^\n]*\n(?:요약\s*:\s*[^\n]*))/i, `$1 ${rationale}`);
+  }
 
   out = sanitizeNonExerciseSections(out, prompt);
   return cleanCoachText(out);
@@ -523,19 +622,26 @@ async function callGeminiText({ apiKey, models, systemInstruction, userText, tem
 }
 
 async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, draft, temperature }) {
+  const policy = computeLoadCapPolicy(prompt);
   let current = enforcePainSafetyPostProcess(prompt, draft, mode);
   const blockedList = getBlockedListForPrompt(prompt);
   const conflicts = containsBlockedExercise(current, blockedList);
 
-  if (conflicts.length) {
-    const conflictSummary = `충돌 종목: ${conflicts.map((c) => c.label).join(', ')}`;
+  const policyNote = policy.active
+    ? `- 누적 부하/회복 상한: ${policy.durationRange}, RPE ${policy.maxRpe} 이하(${policy.focusMode}) 안에서만 짜고 '왜 오늘은 이만큼만 하는지' 이유를 설명해.`
+    : '';
+
+  if (conflicts.length || policy.active) {
+    const conflictSummary = conflicts.length
+      ? `충돌 종목: ${conflicts.map((c) => c.label).join(', ')}`
+      : `상한 적용: ${policy.reasons.join(', ')}`;
     const regenInstruction = `
 너는 EPL 1군 수석 피지컬 코치다.
 처방 목록에서 통증 부위 금지 운동과 겹치는 항목을 빼고 대체 운동으로 다시 작성해.
 - 메인 블록과 보조 블록은 각각 최소 2종목 이상으로 구성해.
-- 주의사항에는 통증 중단 기준과 착지 제한을 반드시 포함해.
+- 주의사항에는 통증 중단 기준(날카로운 통증·붓기·저림 시 즉시 중단 및 의료진 확인)과 착지 제한을 반드시 포함해.
 - 권장 시간은 본문·요약·주간 소개문에서 하나의 값으로 통일해.
-- '배제했다', '부담 없다'는 표현은 실제 처방 목록에 해당 종목·하중이 없을 때만 써.
+${policyNote ? `${policyNote}\n` : ''}- '배제했다', '부담 없다'는 표현은 실제 처방 목록에 해당 종목·하중이 없을 때만 써.
 ${mode === 'weekly' ? '- 주간 가이드의 모든 요일/MD 항목은 최소 3종목 이상으로 구성해.\n' : ''}- 기존 블록 형식과 말투를 유지해.
 `.trim();
 
@@ -543,7 +649,7 @@ ${mode === 'weekly' ? '- 주간 가이드의 모든 요일/MD 항목은 최소 3
       apiKey,
       models,
       systemInstruction: regenInstruction,
-      userText: `[mode:${mode}]\n[충돌 정보]\n${conflictSummary}\n\n[입력 조건]\n${prompt.slice(0, 3000)}\n\n[기존 처방]\n${current.slice(0, 4800)}`,
+      userText: `[mode:${mode}]\n[충돌·상한 정보]\n${conflictSummary}\n\n[입력 조건]\n${prompt.slice(0, 3000)}\n\n[기존 처방]\n${current.slice(0, 4800)}`,
       temperature: Math.min(temperature, 0.25),
       timeoutMs: 11000
     });
@@ -583,6 +689,7 @@ ${mode === 'weekly' ? '- 주간 가이드의 모든 요일/MD 항목은 최소 3
 }
 
 async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
+  const policy = computeLoadCapPolicy(prompt);
   const auditInstruction = `
 너는 EPL 1군 수석 피지컬 코치 겸 검수관이다.
 1차 초안을 아래 [입력 조건]과 대조해 충돌만 조용히 고쳐 최종본만 출력해.
@@ -590,7 +697,8 @@ async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
 1. 통증/제외 부위에 하중·압박·지지 하중·그립 부담이 가는 종목이 섞여 있으면 안전한 대체 종목으로 교체해.
 2. '제외했다' 또는 '부담 없다'고 쓴 문장이 실제 처방과 다르면 해당 문장을 수정하거나 삭제해.
 3. mode가 weekly이고 [오늘 처방 기준]에 확정 처방이 있으면, 오늘 요일(또는 오늘 MD) 결론·강도·볼륨을 그와 맞추고 모든 요일/MD가 최소 3종목 이상인지 확인해.
-4. 확정 점수 재계산 금지, 권장 총 시간 단일 통일, 동일 점수 주원인 단정 금지, 마크다운(*, **, #, \`, >) 금지.
+${policy.active ? `4. 누적 부하·통증 상한(${policy.durationRange}, RPE ${policy.maxRpe} 이하)을 넘지 않게 맞추고 왜 이만큼만 하는지 이유를 남겨.\n` : ''}5. 시즌 맥락과 어긋나는 '비시즌 전체 근력 균형' 문구는 시즌 중/회복 맥락에 맞게 고쳐.
+6. 확정 점수 재계산 금지, 권장 총 시간 단일 통일, 동일 점수 주원인 단정 금지, 마크다운(*, **, #, \`, >) 금지.
 충돌이 없으면 초안의 형식과 내용을 유지해 그대로 반환해.
 `.trim();
 
@@ -623,6 +731,7 @@ function getModeConfig(mode) {
   const SAFETY_LINES = `
 [안전선·일관성]
 - MD-5~4: 메인 75~85%, RPE≤8, 60~75분 / MD-3: 메인 65~75%, RPE≤7, 50~60분 / MD-2: 메인 60~70%, RPE≤6.5, 40~50분 / MD-1: 가동성·활성화, RPE≤5, 25~35분 / MD+1: 회복, RPE≤5 / 비시즌: 메인 75~90%, RPE≤8.5, 75~90분(MD 언급 금지).
+- 누적 부하 800 이상 또는 세션 3회 이상: 추가 세션 20~30분, RPE≤4 회복·가동성만 / 500~800: 30~40분, RPE≤5 / 500 미만: 기존 MD 곡선. 전날 RPE 9+ & 수면 부족 시 1단계 하향, 통증 2단계 2곳 이상 시 RPE≤5.
 - 통증·제외 부위에 하중/지지가 가는 종목은 빼고 대체해. 실제 제외한 것만 "제외했다"고 말해.
 - 이미 완료한 세션의 종류·시간·RPE·누적 부하를 먼저 반영해 추가 세션을 줄이거나 쉬게 해.
 - 기준 중량이 없는 종목은 kg를 만들지 말고 RPE나 맨몸만 써.
