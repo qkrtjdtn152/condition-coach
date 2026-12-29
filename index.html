@@ -834,6 +834,24 @@
       return '<div class="surface p-4"><div class="flex items-center justify-between gap-2 mb-2.5"><div><div class="text-sm font-extrabold text-slate-900">오늘 세션 목록</div><div class="text-[11px] text-slate-500">완료 ' + doneCount + '/' + list.length + '회' + (totalLoad ? ' · 총부하 ' + totalLoad : '') + '</div></div></div><div class="space-y-2">' + rowsHtml + '</div></div>';
     }
 
+    function isLegacyThinPrescription(reply) {
+      var cleaned = sanitizeCoachText(reply || '');
+      if (!cleaned) return false;
+      var lines = cleaned.split(/\r?\n/).map(function(l){ return l.trim(); }).filter(Boolean);
+      var blockCounts = { main: 0, aux: 0 };
+      var hasMain = false, hasAux = false;
+      var cur = '';
+      lines.forEach(function(ln){
+        if (/^(?:\d+[.)]\s*)?메인\s*블록/.test(ln)) { cur = 'main'; hasMain = true; return; }
+        if (/^(?:\d+[.)]\s*)?보조\s*블록/.test(ln)) { cur = 'aux'; hasAux = true; return; }
+        if (isPhysicalSectionHeading(ln)) { cur = ''; return; }
+        if (cur && extractExerciseCard(ln)) blockCounts[cur] += 1;
+      });
+      if (hasMain && blockCounts.main < 2) return true;
+      if (hasAux && blockCounts.aux < 2) return true;
+      return false;
+    }
+
     function getTodayPlanSignature() {
       var sc = calcReadiness();
       var painKeys = Object.keys(state.painLevels || {}).sort();
@@ -851,10 +869,14 @@
       var plan = getLatestTodayPlan();
       if (!plan) return '';
       if (db.lastPhysicalSig !== getTodayPlanSignature()) return '';
+      if (isLegacyThinPrescription(plan)) return '';
       return plan;
     }
     function isTodayPlanInvalidated() {
-      return Boolean((state.aiReply || db.lastPhysicalReply) && !getValidTodayPlan());
+      var plan = state.aiReply || db.lastPhysicalReply || '';
+      if (!plan) return false;
+      if (isLegacyThinPrescription(plan)) return true;
+      return !getValidTodayPlan();
     }
     function isNutritionPlanInvalidated() {
       return Boolean((state.nutritionReply || db.lastNutritionReply) && (state.nutritionChangedForCoach || db.lastNutritionSig !== getTodayPlanSignature()));
@@ -901,7 +923,8 @@
     }
     function extractPlanSummary(reply) {
       var cleaned = sanitizeCoachText(reply);
-      var durMatch = cleaned.match(/(\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*분|\d{2,3}\s*분)/);
+      var recMatch = cleaned.match(/(?:권장\s*시간|총\s*(?:권장\s*)?시간|세션\s*시간)\s*[:：]?\s*(\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*분|\d{2,3}\s*분)/);
+      var durMatch = recMatch || cleaned.match(/(\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*분|\d{2,3}\s*분)/);
       var duration = durMatch ? durMatch[1].replace(/\s+/g, '') : (state.seasonMode === 'offseason' ? '75~90분' : '45분');
       var title = '';
       var lines = cleaned.split(/\r?\n/).map(function(l){ return l.trim(); }).filter(Boolean);
@@ -1366,7 +1389,15 @@
           return '<details class="block-box"' + (isToday ? ' open' : '') + '><summary class="cursor-pointer list-none flex items-center justify-between gap-2"><h3 class="truncate">' + escapeHtml(displayHeading) + '</h3>' + badge + '</summary>' + bodyContent + '</details>';
         }).join('') + '</div>';
       }
-      return '<div class="ai-md">' + sections.map(function(sec, idx){ return '<div class="block-box"><div class="mb-2.5"><h3>' + escapeHtml(sec.heading || '세션 가이드') + '</h3></div>' + renderBlockCards(sec.lines, 'blk_' + idx, idx === 0, sec.heading) + '</div>'; }).join('') + '</div>';
+      return '<div class="ai-md">' + sections.map(function(sec, idx){
+        if (isNonExerciseNoteSection(sec.heading)) {
+          var meaningful = (sec.lines || []).map(function(l){
+            return sanitizeCoachText(l.replace(/^요약\s*:\s*/i, '').replace(/^[-*•·]\s*/, '').replace(/\|/g, ' · '));
+          }).filter(Boolean);
+          if (!meaningful.length) return '';
+        }
+        return '<div class="block-box"><div class="mb-2.5"><h3>' + escapeHtml(sec.heading || '세션 가이드') + '</h3></div>' + renderBlockCards(sec.lines, 'blk_' + idx, idx === 0, sec.heading) + '</div>';
+      }).filter(Boolean).join('') + '</div>';
     }
 
     function getRecommendedVideos() {
