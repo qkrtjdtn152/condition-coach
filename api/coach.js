@@ -73,7 +73,7 @@ export default async function handler(req, res) {
     const draft = cleanCoachText(rawReply);
     const auditedReply =
       mode === 'physical' || mode === 'weekly'
-        ? await auditCoachReply({ apiKey, models, mode, prompt, draft })
+        ? await postProcessPainSafety({ apiKey, models, mode, prompt, draft, temperature })
         : draft;
 
     return res.status(200).json({ reply: auditedReply, usedModel });
@@ -82,24 +82,118 @@ export default async function handler(req, res) {
   }
 }
 
-async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
-  const auditInstruction = `
-너는 EPL 1군 수석 피지컬 코치 겸 검수관이다.
-1차 초안을 아래 [입력 조건]과 대조해 충돌만 조용히 고쳐 최종본만 출력해.
-검수 항목:
-1. 통증/제외 부위에 하중·압박·지지 하중·그립 부담이 가는 종목이 섞여 있으면 안전한 대체 종목으로 교체해.
-2. '제외했다'고 말한 장비·동작이 처방에 남아 있거나, 실제와 다른 설명이 있으면 문장과 처방을 일치시켜.
-3. mode가 weekly이고 [오늘 처방 기준]에 확정 처방이 있으면, 오늘 요일(또는 오늘 MD) 결론·강도·볼륨을 그와 맞춰.
-4. 확정 점수 재계산 금지, 권장 총 시간 단일 통일, 동일 점수 주원인 단정 금지, 마크다운(*, **, #, \`, >) 금지.
-충돌이 없으면 초안의 형식과 내용을 유지해 그대로 반환해.
-`.trim();
+const PAIN_LOAD_RULES = [
+  {
+    key: 'shoulder',
+    sitePattern: /어깨|회전근개/,
+    blocked: [
+      '플랭크',
+      '사이드 플랭크',
+      '밴드 외회전',
+      '벤치프레스',
+      '오버헤드 프레스',
+      '딥스',
+      '푸시업'
+    ],
+    safeHint: '데드 버그, 크런치, 누운 호흡, 하체 머신/이완'
+  },
+  {
+    key: 'knee',
+    sitePattern: /무릎|슬개건/,
+    blocked: ['월 싯', '레그프레스', '레그 프레스', '스쿼트', '런지', '점프'],
+    safeHint: '상체 머신, 누운 코어, 호흡/이완'
+  },
+  {
+    key: 'handWrist',
+    sitePattern: /손가락|손목/,
+    blocked: ['덤벨', '그립', '베어크롤', '베어 크롤', '플랭크'],
+    safeHint: '하체/코어 머신, 맨몸 누운 동작'
+  }
+];
 
-  const auditInput = `[mode:${mode}]\n[입력 조건]\n${prompt.slice(0, 3500)}\n\n[1차 초안]\n${draft.slice(0, 5000)}`;
+function extractPainTextFromPrompt(prompt) {
+  const lines = String(prompt || '').split(/\r?\n/);
+  const matchedLines = lines.filter((l) => /통증|제외/.test(l));
+  return matchedLines.length ? matchedLines.join(' ') : String(prompt || '');
+}
 
+function detectPainConflicts(prompt, text) {
+  const painContext = extractPainTextFromPrompt(prompt);
+  const normalizedText = String(text || '').replace(/\s+/g, ' ');
+  const conflicts = [];
+
+  for (const rule of PAIN_LOAD_RULES) {
+    if (!rule.sitePattern.test(painContext)) continue;
+    const hits = rule.blocked.filter((ex) => {
+      const escaped = ex.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
+      return new RegExp(escaped, 'i').test(normalizedText);
+    });
+    if (hits.length) {
+      conflicts.push({ ...rule, hits });
+    }
+  }
+  return conflicts;
+}
+
+function stripConflictingExerciseLines(text, conflicts) {
+  const blockedAll = conflicts.flatMap((c) => c.hits);
+  const lines = String(text || '').split(/\r?\n/);
+  const out = [];
+  let skipNextReason = false;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const isExerciseLine = /^[-*•·]\s*/.test(trimmed) || /^\d+[.)]\s+/.test(trimmed);
+    const hasBlocked = blockedAll.some((ex) => {
+      const escaped = ex.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
+      return new RegExp(escaped, 'i').test(trimmed);
+    });
+
+    if (isExerciseLine && hasBlocked) {
+      skipNextReason = true;
+      continue;
+    }
+    if (skipNextReason && /^(근거|이유|왜|설명)\s*:/.test(trimmed)) {
+      skipNextReason = false;
+      continue;
+    }
+    skipNextReason = false;
+    out.push(line);
+  }
+  return cleanCoachText(out.join('\n'));
+}
+
+function reconcileClaimsWithPrescription(text, conflicts) {
+  const stillHasBlocked = conflicts.some((c) =>
+    c.hits.some((ex) => {
+      const escaped = ex.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
+      return new RegExp(escaped, 'i').test(text);
+    })
+  );
+
+  let out = String(text || '');
+  if (stillHasBlocked) {
+    out = out
+      .replace(/[^\n.]*(?:배제했|제외했|부담\s*없|안전하)[^\n.]*[.!]?/g, (sentence) => {
+        if (/통증\s*부위\s*주의점|주의사항/.test(sentence)) return sentence;
+        return '';
+      });
+  } else {
+    const blockedNames = conflicts.flatMap((c) => c.hits);
+    if (blockedNames.length) {
+      out = out.replace(/[^\n.]*부담\s*없[^\n.]*[.!]?/g, (sentence) =>
+        blockedNames.some((b) => sentence.includes(b)) ? '' : sentence
+      );
+    }
+  }
+  return cleanCoachText(out);
+}
+
+async function callGeminiText({ apiKey, models, systemInstruction, userText, temperature, timeoutMs }) {
   for (const model of models) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 9000);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const response = await fetch(endpoint, {
@@ -107,12 +201,11 @@ async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: auditInstruction }] },
-          contents: [{ role: 'user', parts: [{ text: auditInput }] }],
-          generationConfig: { temperature: 0.1 }
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          contents: [{ role: 'user', parts: [{ text: userText }] }],
+          generationConfig: { temperature }
         })
       });
-
       clearTimeout(timeoutId);
       if (!response.ok) continue;
 
@@ -121,15 +214,79 @@ async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
         .map((p) => p.text || '')
         .join('\n')
         .trim();
-
-      if (text && text.length >= Math.min(80, draft.length * 0.4)) {
-        return cleanCoachText(text);
-      }
+      if (text) return cleanCoachText(text);
     } catch (_) {
       clearTimeout(timeoutId);
     }
   }
+  return null;
+}
 
+async function postProcessPainSafety({ apiKey, models, mode, prompt, draft, temperature }) {
+  let current = draft;
+  const conflicts = detectPainConflicts(prompt, current);
+
+  if (conflicts.length) {
+    const conflictSummary = conflicts
+      .map((c) => `${c.key} 충돌 종목: ${c.hits.join(', ')} (대체 힌트: ${c.safeHint})`)
+      .join(' / ');
+
+    const regenInstruction = `
+너는 EPL 1군 수석 피지컬 코치다.
+처방 목록에서 통증 부위 하중 운동과 겹치는 항목을 빼고 대체 운동으로 다시 작성해.
+- '배제했다', '부담 없다'는 표현은 실제 처방 목록에 해당 종목·하중이 없을 때만 써.
+- 기존 블록 형식과 말투를 유지해.
+`.trim();
+
+    const regenerated = await callGeminiText({
+      apiKey,
+      models,
+      systemInstruction: regenInstruction,
+      userText: `[mode:${mode}]\n[충돌 정보]\n${conflictSummary}\n\n[입력 조건]\n${prompt.slice(0, 3000)}\n\n[기존 처방]\n${current.slice(0, 4800)}`,
+      temperature: Math.min(temperature, 0.25),
+      timeoutMs: 11000
+    });
+
+    if (regenerated && regenerated.length >= Math.min(80, current.length * 0.4)) {
+      current = regenerated;
+    }
+
+    const secondConflicts = detectPainConflicts(prompt, current);
+    if (secondConflicts.length) {
+      current = stripConflictingExerciseLines(current, secondConflicts);
+    }
+    current = reconcileClaimsWithPrescription(current, conflicts);
+  }
+
+  return await auditCoachReply({ apiKey, models, mode, prompt, draft: current });
+}
+
+async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
+  const auditInstruction = `
+너는 EPL 1군 수석 피지컬 코치 겸 검수관이다.
+1차 초안을 아래 [입력 조건]과 대조해 충돌만 조용히 고쳐 최종본만 출력해.
+검수 항목:
+1. 통증/제외 부위에 하중·압박·지지 하중·그립 부담이 가는 종목이 섞여 있으면 안전한 대체 종목으로 교체해.
+2. '제외했다' 또는 '부담 없다'고 쓴 문장이 실제 처방과 다르면 해당 문장을 수정하거나 삭제해.
+3. mode가 weekly이고 [오늘 처방 기준]에 확정 처방이 있으면, 오늘 요일(또는 오늘 MD) 결론·강도·볼륨을 그와 맞춰.
+4. 확정 점수 재계산 금지, 권장 총 시간 단일 통일, 동일 점수 주원인 단정 금지, 마크다운(*, **, #, \`, >) 금지.
+충돌이 없으면 초안의 형식과 내용을 유지해 그대로 반환해.
+`.trim();
+
+  const auditInput = `[mode:${mode}]\n[입력 조건]\n${prompt.slice(0, 3500)}\n\n[1차 초안]\n${draft.slice(0, 5000)}`;
+
+  const audited = await callGeminiText({
+    apiKey,
+    models,
+    systemInstruction: auditInstruction,
+    userText: auditInput,
+    temperature: 0.1,
+    timeoutMs: 9000
+  });
+
+  if (audited && audited.length >= Math.min(80, draft.length * 0.4)) {
+    return audited;
+  }
   return draft;
 }
 
