@@ -192,10 +192,13 @@ function stripInternalInstructionLeak(text) {
       .replace(/실제\s*볼륨\s*기반\s*시간/g, '운동 시간')
       .replace(/본체\s*볼륨/g, '훈련량')
       .replace(/별도\s*세팅/g, '추가 준비')
+      .replace(/선택\s*회복\s*전환\s*사유/g, '회복 전환 이유')
       .replace(/\s*\(\d+\)(?=[.\s·|]|$)/g, '');
 
     if (!isMenuSectionHeader) {
-      out = out.replace(/\b블록\b/g, '파트');
+      out = out
+        .replace(/(?:워밍업|메인|보조|마무리)\s*블록/g, '본체 구간')
+        .replace(/\b블록\b/g, '구간');
     }
     return out.replace(/\s{2,}/g, ' ');
   }).join('\n');
@@ -238,9 +241,9 @@ function roundTo2_5(val) {
 
 function matchLiftBaseWeight(cardLine, baseWeights) {
   const namePart = String(cardLine || '').split('|')[0] || '';
-  if (/스쿼트/.test(namePart) && baseWeights.squat) return baseWeights.squat;
-  if (/데드리프트|루마니안|RDL/i.test(namePart) && baseWeights.dead) return baseWeights.dead;
-  if (/벤치프레스|벤치/.test(namePart) && baseWeights.bench) return baseWeights.bench;
+  if (/스쿼트/.test(namePart) && baseWeights.squat) return { label: '스쿼트', kg: baseWeights.squat };
+  if (/데드리프트|루마니안|RDL/i.test(namePart) && baseWeights.dead) return { label: '데드', kg: baseWeights.dead };
+  if (/벤치프레스|벤치/.test(namePart) && baseWeights.bench) return { label: '벤치', kg: baseWeights.bench };
   return null;
 }
 
@@ -258,7 +261,7 @@ function isRecoveryJudgment(text, policy, offPolicy) {
   if (policy && policy.active && policy.tier >= 2) return true;
   const judgeMatch = String(text || '').match(/오늘의\s*판단[\s\S]*?(?=\n(?:워밍업|메인|보조|마무리|훈련\s*전\s*보강|선택\s*회복|저녁\s*웨이트|주의사항))/i);
   const judgeText = judgeMatch ? judgeMatch[0] : '';
-  return /(회복\s*우선|완전\s*휴식|디로딩|회복·가동성)/.test(judgeText);
+  return /(회복\s*우선|완전\s*휴식|디로딩|회복·가동성|회복\s*중심|가동성\s*중심)/.test(judgeText);
 }
 
 function enforceOffseasonPhasePrescription(text, offPolicy, isRecovery, policy) {
@@ -294,6 +297,7 @@ function enforceOffseasonPhasePrescription(text, offPolicy, isRecovery, policy) 
     if (offPolicy.phase === 'rest' || (isRecovery && policy && policy.tier >= 2)) {
       out = out
         .replace(/\b\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?\s*kg\b/gi, '')
+        .replace(/\(\s*의?\s*\d{2,3}\s*%\s*수준\s*\)/gi, '')
         .replace(/\b\d{2,3}(?:\s*(?:~|-)\s*\d{2,3})?\s*%/g, '');
       out = out.replace(/RPE\s*(\d+(?:\.\d+)?)/gi, (_, n) => `RPE ${Math.min(Number(n), effectiveMaxRpe)}`);
       return stripEmptyParens(out);
@@ -343,6 +347,7 @@ function enforceRecoveryPrescription(text, isRecovery, policy) {
     if (lineHasBodyweight) {
       out = out
         .replace(/\b\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?\s*kg\b/gi, '')
+        .replace(/\(\s*의?\s*\d{2,3}\s*%\s*수준\s*\)/gi, '')
         .replace(/\b\d{2,3}(?:\s*(?:~|-)\s*\d{2,3})?\s*%/g, '');
     } else {
       out = out.replace(/\b(\d{2,3})(?:\s*(?:~|-)\s*(\d{2,3}))?\s*%/g, (_, p1, p2) => {
@@ -391,15 +396,17 @@ function reconcilePrescriptionWeights(text, prompt) {
     if (cardSaysBodyweight) {
       let cleanCard = line
         .replace(/\b\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?\s*kg\b/gi, '')
+        .replace(/\(\s*의?\s*\d{2,3}\s*%\s*수준\s*\)/gi, '')
         .replace(/\b\d{2,3}(?:\s*(?:~|-)\s*\d{2,3})?\s*%/g, '');
       return stripEmptyParens(cleanCard);
     }
 
-    const base = matchLiftBaseWeight(trimmed, baseWeights);
-    if (!base) {
+    const baseInfo = matchLiftBaseWeight(trimmed, baseWeights);
+    if (!baseInfo) {
       let noKg = line
         .replace(/\b\d+(?:\.\d+)?\s*(?:~|-)\s*\d+(?:\.\d+)?\s*kg\b/gi, '')
-        .replace(/\b\d+(?:\.\d+)?\s*kg\b/gi, '');
+        .replace(/\b\d+(?:\.\d+)?\s*kg\b/gi, '')
+        .replace(/\(\s*의?\s*\d{2,3}\s*%\s*수준\s*\)/gi, '');
       noKg = stripEmptyParens(noKg);
       if (!/RPE\s*\d/i.test(noKg) && !/맨몸|가벼운\s*덤벨/.test(noKg)) {
         noKg = noKg.replace(/\|\s*([^|]+)$/, '| RPE 기준 · $1');
@@ -407,10 +414,20 @@ function reconcilePrescriptionWeights(text, prompt) {
       return noKg;
     }
 
+    const base = baseInfo.kg;
+    const baseLabel = baseInfo.label;
+
+    const danglingPctMatch = line.match(/\(\s*의\s*(\d{2,3})\s*%[^)]*\)/i);
     const pctRangeMatch = line.match(/(\d{2,3})\s*(?:~|-)\s*(\d{2,3})\s*%/);
     const pctSingleMatch = !pctRangeMatch && line.match(/(\d{2,3})\s*%/);
     const kgRangeMatch = line.match(/(\d+(?:\.\d+)?)\s*(?:~|-)\s*(\d+(?:\.\d+)?)\s*kg/i);
     const kgSingleMatch = !kgRangeMatch && line.match(/(\d+(?:\.\d+)?)\s*kg/i);
+
+    if (danglingPctMatch) {
+      const p = Number(danglingPctMatch[1]);
+      const k = roundTo2_5((base * p) / 100);
+      return stripEmptyParens(line.replace(danglingPctMatch[0], `(${baseLabel} 기준 ${p}% · ${k}kg)`));
+    }
 
     if (pctRangeMatch) {
       const p1 = Number(pctRangeMatch[1]);
@@ -419,7 +436,7 @@ function reconcilePrescriptionWeights(text, prompt) {
       const k2 = roundTo2_5((base * p2) / 100);
       const kgStr = k1 === k2 ? `${k1}kg` : `${k1}~${k2}kg`;
       let out = line.replace(/\b\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?\s*kg\b/gi, '');
-      out = out.replace(pctRangeMatch[0], `${p1}~${p2}% (${kgStr})`);
+      out = out.replace(pctRangeMatch[0], `${baseLabel} 기준 ${p1}~${p2}% · ${kgStr}`);
       return stripEmptyParens(out);
     }
 
@@ -427,7 +444,7 @@ function reconcilePrescriptionWeights(text, prompt) {
       const p = Number(pctSingleMatch[1]);
       const k = roundTo2_5((base * p) / 100);
       let out = line.replace(/\b\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?\s*kg\b/gi, '');
-      out = out.replace(pctSingleMatch[0], `${p}% (${k}kg)`);
+      out = out.replace(pctSingleMatch[0], `${baseLabel} 기준 ${p}% · ${k}kg`);
       return stripEmptyParens(out);
     }
 
@@ -437,13 +454,13 @@ function reconcilePrescriptionWeights(text, prompt) {
       const p1 = Math.round((k1 / base) * 100);
       const p2 = Math.round((k2 / base) * 100);
       const pctStr = p1 === p2 ? `${p1}%` : `${p1}~${p2}%`;
-      return stripEmptyParens(line.replace(kgRangeMatch[0], `${pctStr} (${k1}~${k2}kg)`));
+      return stripEmptyParens(line.replace(kgRangeMatch[0], `${baseLabel} 기준 ${pctStr} · ${k1}~${k2}kg`));
     }
 
     if (kgSingleMatch) {
       const k = Number(kgSingleMatch[1]);
       const p = Math.round((k / base) * 100);
-      return stripEmptyParens(line.replace(kgSingleMatch[0], `${p}% (${k}kg)`));
+      return stripEmptyParens(line.replace(kgSingleMatch[0], `${baseLabel} 기준 ${p}% · ${k}kg`));
     }
 
     return stripEmptyParens(line);
@@ -488,8 +505,9 @@ function computeBodyMetricsFromPrescription(text, prompt) {
         if (!Number.isNaN(v)) rpes.push(v);
       });
 
-      const base = matchLiftBaseWeight(trimmed, baseWeights);
-      if (base) {
+      const baseInfo = matchLiftBaseWeight(trimmed, baseWeights);
+      if (baseInfo) {
+        const base = baseInfo.kg;
         const pctMatches = [...trimmed.matchAll(/(\d{2,3})\s*%/g)];
         if (pctMatches.length) {
           pctMatches.forEach((m) => pcts.push(Number(m[1])));
@@ -1582,7 +1600,7 @@ async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
 3. mode가 weekly이고 [오늘 처방 기준]에 확정 처방이 있으면, 오늘 요일(또는 오늘 MD) 결론·강도·볼륨을 그와 맞추고 모든 요일/MD가 최소 3종목 이상인지 확인해.
 ${policy.active ? `4. 누적 부하·통증 상한(${policy.durationRange}, RPE ${policy.maxRpe} 이하)을 넘지 않게 맞추고 왜 이만큼만 하는지 이유를 남겨.\n` : ''}5. 시즌 맥락과 어긋나는 '비시즌 전체 근력 균형' 문구는 시즌 중/회복 맥락에 맞게 고쳐.
 6. 완전 휴식/추가 운동 금지인데 저녁 웨이트를 주면 '선택 회복'으로 통일하고, 시즌 중에도 워밍업·메인·보조·마무리 본체를 유지해.
-7. 종목별 근거는 기능 사전의 기능으로만 쓰고 범용 문구·내부 용어(블록, 본체 볼륨, 실제 볼륨 기반 시간, 별도 세팅)는 제거해. 전날 RPE 3~4는 가벼운 훈련으로 해석하고, 회복 판단이면 메인 RPE도 4 이하로 맞춰. 마크다운(*, **, #, \`, >) 금지.
+7. 종목별 근거는 기능 사전의 기능으로만 쓰고 범용 문구·내부 용어(블록, 본체 볼륨, 실제 볼륨 기반 시간, 별도 세팅, 선택 회복 전환 사유)는 제거해. 전날 RPE 3~4는 가벼운 훈련으로 해석하고, 회복 판단이면 메인 RPE도 4 이하로 맞춰. 마크다운(*, **, #, \`, >) 금지.
 충돌이 없으면 초안의 형식과 내용을 유지해 그대로 반환해.
 `.trim();
 
@@ -1704,7 +1722,7 @@ ${SAFETY_LINES}
 요약: 운동 시간 · 활성화·예방 큐
 - 종목명 | 1바퀴×횟수 | RPE | 실행 큐
 저녁 웨이트 메뉴
-요약: 선택형 · MD/부하/통증 기준 또는 선택 회복 전환 사유
+요약: 선택형 · MD/부하/통증 기준 또는 회복 전환 이유
 - 종목명 | 바퀴×횟수 | RPE | 실행 큐
 `.trim()
   };
