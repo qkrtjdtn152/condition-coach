@@ -1614,8 +1614,62 @@
       } catch (e) {}
     }
 
-    function runCoach(mode, retryCount) {
+    function applyBundledCoachReply(rawReply, sigNow) {
+      var text = String(rawReply || '');
+      var wkMatch = text.match(/---주간---([\s\S]*?)(?=---영양---|$)/);
+      var nutMatch = text.match(/---영양---([\s\S]*)$/);
+      var physText = text.replace(/---주간---[\s\S]*$/, '').trim();
+      if (physText) {
+        var cleanedPhys = sanitizeCoachText(physText);
+        state.aiReply = cleanedPhys;
+        db.lastPhysicalReply = cleanedPhys;
+        db.lastPhysicalDate = getLocalDateStr(0);
+        db.lastPhysicalSig = sigNow;
+        state.recordChangedForCoach = false;
+        var exMorning = findTodayRecord('morning');
+        if (exMorning) exMorning.aiReply = cleanedPhys;
+      }
+      if (wkMatch && wkMatch[1].trim()) {
+        var cleanedWk = sanitizeCoachText(wkMatch[1].trim());
+        db.weeklyProgramReply = cleanedWk;
+        db.lastWeeklySig = sigNow;
+        state.weeklyChangedForCoach = false;
+      }
+      if (nutMatch && nutMatch[1].trim()) {
+        var cleanedNut = sanitizeCoachText(nutMatch[1].trim());
+        state.nutritionReply = cleanedNut;
+        db.lastNutritionReply = cleanedNut;
+        db.lastNutritionSig = sigNow;
+        state.nutritionChangedForCoach = false;
+      }
+    }
+
+    function runCoach(mode, retryCount, forceRefresh) {
       var attempt = retryCount || 0, isPostReview = (mode === 'physical' && state.checkType === 'post');
+      var sigNow = getTodayPlanSignature();
+
+      if (!forceRefresh && attempt === 0 && !isPostReview) {
+        if (mode === 'physical' && getValidTodayPlan()) {
+          state.recordChangedForCoach = false;
+          state.rateLimitedNotice = false;
+          state.aiError = '';
+          render();
+          return;
+        }
+        if (mode === 'nutrition' && state.nutritionReply && db.lastNutritionSig === sigNow && !state.nutritionChangedForCoach) {
+          state.rateLimitedNotice = false;
+          state.aiError = '';
+          render();
+          return;
+        }
+        if (mode === 'weekly' && db.weeklyProgramReply && db.lastWeeklySig === sigNow && !state.weeklyChangedForCoach) {
+          state.rateLimitedNotice = false;
+          state.aiError = '';
+          render();
+          return;
+        }
+      }
+
       var prompt = mode==='nutrition' ? buildNutritionPrompt() : (mode==='weekly' ? buildWeeklyPrompt() : buildPhysicalPrompt());
       if (mode==='nutrition') state.nutritionLoading = true; else if (mode==='weekly') state.weeklyLoading = true; else state.aiLoading = true;
       if (attempt === 0) { state.aiError = ''; state.rateLimitedNotice = false; }
@@ -1640,28 +1694,24 @@
             state.aiLoading = state.nutritionLoading = state.weeklyLoading = false;
             state.aiError = '';
             state.rateLimitedNotice = false;
-            var cleaned = sanitizeCoachText(d.reply);
-            var sigNow = getTodayPlanSignature();
-            if (mode==='nutrition') {
-              state.nutritionReply = cleaned;
-              db.lastNutritionReply = cleaned;
+            if (mode === 'nutrition') {
+              var cleanedNut = sanitizeCoachText(d.reply);
+              state.nutritionReply = cleanedNut;
+              db.lastNutritionReply = cleanedNut;
               db.lastNutritionSig = sigNow;
               state.nutritionChangedForCoach = false;
-            }
-            else if (mode==='weekly') {
-              db.weeklyProgramReply = cleaned;
+            } else if (mode === 'weekly') {
+              var cleanedWk = sanitizeCoachText(d.reply);
+              db.weeklyProgramReply = cleanedWk;
               db.lastWeeklySig = sigNow;
               state.weeklyChangedForCoach = false;
-            }
-            else if (isPostReview) { state.postReviewReply = cleaned; db.lastPostReviewReply = cleaned; saveRecord('리뷰 완료', true, 'post'); }
-            else {
-              state.aiReply = cleaned;
-              db.lastPhysicalReply = cleaned;
-              db.lastPhysicalDate = getLocalDateStr(0);
-              db.lastPhysicalSig = sigNow;
-              state.recordChangedForCoach = false;
-              var exMorning = findTodayRecord('morning');
-              if (exMorning) { exMorning.aiReply = cleaned; }
+            } else if (isPostReview) {
+              var cleanedRev = sanitizeCoachText(d.reply);
+              state.postReviewReply = cleanedRev;
+              db.lastPostReviewReply = cleanedRev;
+              saveRecord('리뷰 완료', true, 'post');
+            } else {
+              applyBundledCoachReply(d.reply, sigNow);
               saveRecord('코칭 완료', true, 'morning');
               db.lastPhysicalSig = getTodayPlanSignature();
               state.recordChangedForCoach = false;
@@ -1673,13 +1723,22 @@
           if (err && err.isRateLimit) {
             state.aiLoading = state.nutritionLoading = state.weeklyLoading = false;
             state.rateLimitedNotice = true;
-            state.aiError = '생성 제한 중이에요. 잠시 후 다시 받기를 눌러주세요.';
-            showToast('생성 제한 중 · 잠시 후 다시 시도');
+            state.aiError = '생성 제한 중이에요. 저장된 처방을 유지하고 있어요.';
+            showToast('생성 제한 중 · 저장된 처방 유지');
             render();
             return;
           }
-          if (attempt < 2) { state.aiError = '잠시 후 다시 시도해주세요 (자동 재시도 중...)'; render(); setTimeout(function(){ runCoach(mode, attempt + 1); }, 1800); }
-          else { state.aiLoading = state.nutritionLoading = state.weeklyLoading = false; state.aiError = '잠시 후 다시 시도해주세요'; showToast('잠시 후 다시 시도해주세요'); render(); }
+          if (attempt < 1) {
+            state.aiError = '잠시 후 다시 시도해주세요 (1회 재시도 중...)';
+            render();
+            setTimeout(function(){ runCoach(mode, attempt + 1, forceRefresh); }, 1800);
+          } else {
+            state.aiLoading = state.nutritionLoading = state.weeklyLoading = false;
+            state.rateLimitedNotice = true;
+            state.aiError = '응답이 지연돼 저장된 처방을 보여드리고 있어요.';
+            showToast('저장된 처방 유지');
+            render();
+          }
         });
     }
 
@@ -1963,8 +2022,8 @@
       }
       else if(a==='prevNight'){if(state.nightStep>0){state.nightDir='prev';state.nightStep--;}render();}
       else if(a==='finishNightSave'){state.nightModalOpen=false;await saveRecord('취침 전 체크 저장 완료', true, 'night');}
-      else if(a==='goMorningCoach'){e.stopPropagation();state.tab='coach';state.coachSub='physical';if(!getValidTodayPlan())runCoach('physical');else render();}
-      else if(a==='regenAfterRecord'){var rm=btn.dataset.mode||'physical';state.tab='coach';state.coachSub=rm;runCoach(rm);}
+      else if(a==='goMorningCoach'){e.stopPropagation();state.tab='coach';state.coachSub='physical';if(!getValidTodayPlan())runCoach('physical', 0, false);else render();}
+      else if(a==='regenAfterRecord'){var rm=btn.dataset.mode||'physical';state.tab='coach';state.coachSub=rm;runCoach(rm, 0, true);}
       else if(a==='setPainSide'){state.painSide=v;render();}
       else if(a==='openAddSession'){
         e.stopPropagation();
@@ -2081,11 +2140,11 @@
       else if(a==='position'){state.position=v;state.role=ROLES[v][0];state.style=getStylesForRole(state.role)[0].name;if(state.aiReply||db.weeklyProgramReply)state.styleNeedsRegen=true;invalidateTodayPlan();syncPrefs();render();}
       else if(a==='role'){state.role=v;state.style=getStylesForRole(state.role)[0].name;if(state.aiReply||db.weeklyProgramReply)state.styleNeedsRegen=true;invalidateTodayPlan();syncPrefs();render();}
       else if(a==='style'){if(state.style!==v){state.style=v;if(state.aiReply||db.weeklyProgramReply)state.styleNeedsRegen=true;invalidateTodayPlan();syncPrefs();}render();}
-      else if(a==='regenAfterStyle'){state.styleNeedsRegen=false;state.tab='coach';state.coachSub='physical';runCoach('physical');}
+      else if(a==='regenAfterStyle'){state.styleNeedsRegen=false;state.tab='coach';state.coachSub='physical';runCoach('physical', 0, true);}
       else if(a==='dismissStyleRegen'){state.styleNeedsRegen=false;render();}
-      else if(a==='askPhysical'){runCoach('physical');}
-      else if(a==='askNutrition'){runCoach('nutrition');}
-      else if(a==='askWeekly'){runCoach('weekly');}
+      else if(a==='askPhysical'){runCoach('physical', 0, true);}
+      else if(a==='askNutrition'){runCoach('nutrition', 0, true);}
+      else if(a==='askWeekly'){runCoach('weekly', 0, true);}
       else if(a==='copyPhysical'){var txt=(state.checkType==='post'?state.postReviewReply:(getLatestTodayPlan()||state.aiReply||db.lastPhysicalReply||''));if(navigator.clipboard&&txt)navigator.clipboard.writeText(toPlainText(txt)).then(function(){showToast('평문 복사 완료');});}
       else if(a==='copyBriefing'){if(navigator.clipboard)navigator.clipboard.writeText(buildBriefingText()).then(function(){showToast('브리핑 복사 완료');});}
       else if(a==='saveReportImg'){var card=document.getElementById('weeklyReportCapture');if(card&&typeof html2canvas==='function')html2canvas(card,{backgroundColor:'#ffffff',scale:2}).then(function(c){var a=document.createElement('a');a.download='condition-briefing.png';a.href=c.toDataURL('image/png');a.click();});}
