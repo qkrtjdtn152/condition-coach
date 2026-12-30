@@ -1522,7 +1522,6 @@
 
       var isInSeasonView = (state.seasonMode === 'inseason');
       var eveSec = isInSeasonView ? sections.find(function(s){ return isEveningWeightMenuHeading(s.heading); }) : null;
-      var renderedPreCard = false;
       var renderedEveCard = false;
 
       var cardsHtml = sections.map(function(sec, idx){
@@ -1536,7 +1535,6 @@
         }
 
         if (isInSeasonView && isPreTrainingMenuHeading(sec.heading)) {
-          renderedPreCard = true;
           if (!rawLines.length) return '';
           return '<div class="block-box"><div class="flex items-center justify-between gap-2 mb-2.5"><h3>훈련 전 보강</h3></div>' + renderBlockCards(rawLines, 'blk_pre_' + idx, true, '훈련 전 보강') + '</div>';
         }
@@ -1574,3 +1572,652 @@
 
       return '<div class="ai-md' + (isStale ? ' stale-coach-body' : '') + '">' + cardsHtml.join('') + '</div>';
     }
+
+    function getRecommendedVideos() {
+      var src = getLatestTodayPlan() || state.aiReply || db.weeklyProgramReply || '', pref = db.videoPrefs.length ? (' ' + db.videoPrefs[0]) : '', found = [], seen = {};
+      src.split(/\r?\n/).forEach(function(line){ var card = extractExerciseCard(line); if (card && card.hasVideo && !seen[card.name]) { seen[card.name] = true; found.push({ title: card.name, query: card.name + ' 자세 방법' + pref }); } });
+      if (!found.length) DEFAULT_VIDEO_EXERCISES.forEach(function(name){ found.push({ title: name, query: name + ' 자세 방법' + pref }); });
+      return found;
+    }
+
+    function renderChart() {
+      var list = db.records.filter(function(r){ return r && r.checkType === 'morning' && typeof getEffectiveRecordScore(r) === 'number'; }).slice(-14);
+      if (list.length < 2) return '<div class="surface p-4 text-xs text-slate-400 text-center">아침 기록 2건 이상 시 추이 그래프 표시</div>';
+      var w = 320, h = 84, step = (w-28)/(list.length-1);
+      var pts = list.map(function(r,i){
+        var effScore = getEffectiveRecordScore(r);
+        return { x: Math.round((14+i*step)*10)/10, y: Math.round((10+(1-effScore/100)*(h-20))*10)/10 };
+      });
+      return '<div class="surface p-4"><div class="text-xs font-bold text-slate-900 mb-2">최근 준비도 추이</div><svg viewBox="0 0 '+w+' '+h+'" class="w-full h-20 overflow-visible"><polyline fill="none" stroke="var(--mint)" stroke-width="2.5" points="'+pts.map(function(p){return p.x+','+p.y;}).join(' ')+'" />'+pts.map(function(p){return '<circle cx="'+p.x+'" cy="'+p.y+'" r="3.5" fill="var(--mint)" stroke="#fff" stroke-width="1.5" />';}).join('')+'</svg></div>';
+    }
+
+    function renderCalendar() {
+      var y = state.calYear, m = state.calMonth, first = new Date(y,m,1).getDay(), days = new Date(y,m+1,0).getDate(), map = {};
+      db.records.forEach(function(r){
+        if (r && r.checkType === 'morning') {
+          var effScore = getEffectiveRecordScore(r);
+          if (typeof effScore === 'number') map[r.date] = effScore;
+        }
+      });
+      var cells = []; for(var i=0;i<first;i++) cells.push('<div></div>');
+      for(var d=1;d<=days;d++){ var ds=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'), sc=map[ds]; var cls = typeof sc==='number'?(sc>=80?'bg-emerald-100 text-emerald-800 font-bold':sc>=65?'bg-blue-100 text-blue-800 font-bold':sc>=50?'bg-amber-100 text-amber-800 font-bold':'bg-rose-100 text-rose-800 font-bold'):'bg-slate-50 text-slate-400'; cells.push('<div class="h-9 rounded-lg flex flex-col items-center justify-center text-[10px] '+cls+'"><span>'+d+'</span>'+(typeof sc==='number'?'<span class="text-[8px]">'+sc+'</span>':'')+'</div>'); }
+      return '<div class="surface p-4"><div class="flex justify-between items-center mb-2"><button type="button" data-action="prevMonth" class="px-2 text-xs font-bold">◀</button><span class="text-xs font-bold flex items-center gap-1">' + ICONS.calendar + '<span>'+y+'년 '+(m+1)+'월</span></span><button type="button" data-action="nextMonth" class="px-2 text-xs font-bold">▶</button></div><div class="grid grid-cols-7 gap-1">'+cells.join('')+'</div></div>';
+    }
+
+    function renderBriefingCard() {
+      var sc = calcReadiness(), sRpe = getRecent7DaySRpe(), recCnt = getRecent7DayRecordCount(), subs = getAllSubstitutions();
+      var title = isYouth() ? '1장 브리핑 · 지도자/학부모용' : '1장 브리핑 · 트레이너/피지오용';
+      return '<div class="surface p-4"><div id="weeklyReportCapture" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200"><div class="flex justify-between items-center mb-2"><span class="text-xs font-extrabold text-slate-900">'+title+'</span><span class="text-[11px] font-bold mint-chip px-2.5 py-0.5 rounded-full">'+(isYouth()?'유소년·대학':'프로·세미프로')+'</span></div><div class="grid grid-cols-3 gap-2 text-center mb-2"><div class="bg-white rounded-xl p-2 border"><div class="text-[10px] text-slate-500">준비도</div><div class="text-base font-extrabold text-slate-900">'+(sc!==null?sc+'점':'-')+'</div></div><div class="bg-white rounded-xl p-2 border"><div class="text-[10px] text-slate-500">'+(isYouth()?'7일 기록':'7일 sRPE')+'</div><div class="text-base font-extrabold text-slate-900">'+(isYouth()?recCnt+'건':sRpe)+'</div></div><div class="bg-white rounded-xl p-2 border"><div class="text-[10px] text-slate-500">주의 부위</div><div class="text-xs font-bold text-rose-600 mt-1">'+Object.keys(state.painLevels).length+'곳</div></div></div><div class="text-[11px] text-slate-600">'+(isYouth()?'성장기 보호: ':'제외/대체: ')+(subs.length?subs.map(function(s){return s.exclude+'→'+s.alt;}).join(', '):'특이사항 없음')+'</div></div><label class="flex items-center gap-2 mt-2.5 text-xs text-slate-600"><input id="incMemo" type="checkbox"'+(state.includeMemoInReport?' checked':'')+' />전달 텍스트에 메모 포함</label><div class="grid grid-cols-2 gap-2 mt-2"><button type="button" data-action="saveReportImg" class="py-2 rounded-lg bg-blue-600 text-xs font-bold text-white">1장 이미지 저장</button><button type="button" data-action="copyBriefing" class="py-2 rounded-lg bg-slate-100 border text-xs font-bold">브리핑 복사</button></div></div>';
+    }
+
+    async function saveRecord(msg, keepTime, targetType) {
+      var ct = targetType || state.checkType;
+      var t = getLocalDateStr(0), ex = findTodayRecord(ct), isPost = ct==='post', isRest = isPost && state.isRestDay;
+      var prevSig = getTodayPlanSignature();
+      var sRpe = (!isRest && state.rpe && state.duration) ? state.rpe * state.duration : null;
+      var computedScore = ct==='morning' ? calcReadinessDetail(state).score : null;
+      var savedTime = (ex && ex.time) ? ex.time : new Date().toTimeString().slice(0,5);
+      var rec = { id: ex?ex.id:Date.now(), date: t, time: savedTime, checkType: ct, playerLevel: state.playerLevel, position: state.position, phase: state.phase, score: computedScore, sleep: state.sleep, fatigue: state.fatigue, energy: state.energy, stress: state.stress, whoopRecovery: state.whoopRecovery, isRestDay: isRest, feel: isPost&&!isRest?state.feel:'', rpe: isPost?(isRest?0:state.rpe):null, duration: isPost?(isRest?0:state.duration):null, sRPE: sRpe, workoutParts: isPost&&!isRest?state.workoutParts.slice():[], painLevels: Object.assign({},state.painLevels), domsLevels: Object.assign({},state.domsLevels), memo: state.memo.trim(), aiReply: isPost?(ex?ex.aiReply:''):(state.aiReply||(ex?ex.aiReply:'')), postReviewReply: isPost?(state.postReviewReply||(ex?ex.postReviewReply:'')):(ex?ex.postReviewReply:'') };
+      if (!keepTime && !isYouth() && !isRest && state.feel && state.feel !== '적당했음') {
+        var delta = state.feel === '쉬웠음' ? 2.5 : -2.5;
+        ['squatKg','deadliftKg','benchKg'].forEach(function(k){if(state[k]&&!isNaN(Number(state[k])))state[k]=String(Math.max(20,Number(state[k])+delta));});
+      }
+      if (ex) db.records[db.records.indexOf(ex)] = rec; else db.records.push(rec);
+      if (ct === 'morning') state.morningEditMode = false;
+      if (ct === 'post') state.postEditMode = false;
+      if (ct === 'night') state.nightEditMode = false;
+      if (!keepTime && prevSig !== getTodayPlanSignature()) invalidateTodayPlan();
+      syncPrefs();
+      if (sb && state.user) { try { await sb.from('condition_records').upsert([{ user_id: state.user.id, record_id: String(rec.id), date: rec.date, check_type: rec.checkType, payload: rec }], { onConflict: 'user_id,record_id' }); } catch (e) {} }
+      showToast(msg || '저장 완료');
+    }
+
+    async function deleteRecord(id) {
+      db.records = db.records.filter(function(r){return String(r.id)!==String(id);});
+      saveDB();
+      if (sb && state.user) { try { await sb.from('condition_records').delete().eq('user_id', state.user.id).filter('payload->>id','eq',String(id)); } catch (e) {} }
+      showToast('삭제 완료');
+    }
+
+    async function syncFromCloud() {
+      if (!sb || !state.user) return;
+      try {
+        var res = await sb.from('condition_records').select('payload').eq('user_id', state.user.id);
+        var all = db.records.slice();
+        if (res.data && res.data.length) res.data.forEach(function(row){ if (row.payload && row.payload.date) all.push(row.payload); });
+        var map = {};
+        all.forEach(function(r){
+          if (!r || !r.date) return;
+          var key = r.date + '_' + (r.checkType || 'morning'), prev = map[key];
+          if (!prev) { map[key] = r; return; }
+          var rHasData = (r.score !== null && r.score !== undefined) || Boolean(r.feel) || Boolean(r.isRestDay) || (r.checkType === 'night' && (r.fatigue !== null || r.stress !== null));
+          var prevHasData = (prev.score !== null && prev.score !== undefined) || Boolean(prev.feel) || Boolean(prev.isRestDay) || (prev.checkType === 'night' && (prev.fatigue !== null || prev.stress !== null));
+          if (rHasData && !prevHasData) map[key] = r; else if (rHasData === prevHasData && Number(r.id || 0) >= Number(prev.id || 0)) map[key] = r;
+        });
+        db.records = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){ return String(a.date).localeCompare(String(b.date)) || Number(a.id) - Number(b.id); });
+        saveDB();
+        state.todayRestDay = getPersistedTodayRestDay();
+        var hadMorning = hydrateToday('morning');
+        if (state.tab === 'check') { if (hadMorning) state.quickModalOpen = false; else if (!state.quickDismissed) state.quickModalOpen = true; }
+        render();
+      } catch (e) {}
+    }
+
+    function applyBundledCoachReply(rawReply, sigNow) {
+      var text = String(rawReply || '');
+      var wkMatch = text.match(/---주간---([\s\S]*?)(?=---영양---|$)/);
+      var nutMatch = text.match(/---영양---([\s\S]*)$/);
+      var physText = text.replace(/---주간---[\s\S]*$/, '').trim();
+      if (physText) {
+        var cleanedPhys = sanitizeCoachText(physText);
+        state.aiReply = cleanedPhys;
+        db.lastPhysicalReply = cleanedPhys;
+        db.lastPhysicalDate = getLocalDateStr(0);
+        db.lastPhysicalSig = sigNow;
+        state.recordChangedForCoach = false;
+        var exMorning = findTodayRecord('morning');
+        if (exMorning) exMorning.aiReply = cleanedPhys;
+      }
+      if (wkMatch && wkMatch[1].trim()) {
+        var cleanedWk = sanitizeCoachText(wkMatch[1].trim());
+        db.weeklyProgramReply = cleanedWk;
+        db.lastWeeklySig = sigNow;
+        state.weeklyChangedForCoach = false;
+      }
+      if (nutMatch && nutMatch[1].trim()) {
+        var cleanedNut = sanitizeCoachText(nutMatch[1].trim());
+        state.nutritionReply = cleanedNut;
+        db.lastNutritionReply = cleanedNut;
+        db.lastNutritionSig = sigNow;
+        state.nutritionChangedForCoach = false;
+      }
+    }
+
+    function runCoach(mode, retryCount, forceRefresh) {
+      var attempt = retryCount || 0, isPostReview = (mode === 'physical' && state.checkType === 'post');
+      var sigNow = getTodayPlanSignature();
+
+      if (!forceRefresh && attempt === 0 && !isPostReview) {
+        if (mode === 'physical' && getValidTodayPlan()) {
+          state.recordChangedForCoach = false;
+          state.rateLimitedNotice = false;
+          state.aiError = '';
+          render();
+          return;
+        }
+        if (mode === 'nutrition' && state.nutritionReply && db.lastNutritionSig === sigNow && !state.nutritionChangedForCoach) {
+          state.rateLimitedNotice = false;
+          state.aiError = '';
+          render();
+          return;
+        }
+        if (mode === 'weekly' && db.weeklyProgramReply && db.lastWeeklySig === sigNow && !state.weeklyChangedForCoach) {
+          state.rateLimitedNotice = false;
+          state.aiError = '';
+          render();
+          return;
+        }
+      }
+
+      var prompt = mode==='nutrition' ? buildNutritionPrompt() : (mode==='weekly' ? buildWeeklyPrompt() : buildPhysicalPrompt());
+      if (mode==='nutrition') state.nutritionLoading = true; else if (mode==='weekly') state.weeklyLoading = true; else state.aiLoading = true;
+      if (attempt === 0) { state.aiError = ''; state.rateLimitedNotice = false; }
+      if (mode === 'physical' || mode === 'weekly') { state.styleNeedsRegen = false; }
+      render();
+      fetch('/api/coach', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: prompt, mode: isPostReview ? 'post_review' : mode }) })
+        .then(function(r){
+          return r.text().then(function(txt){
+            var d = null;
+            try { d = JSON.parse(txt); } catch (e) {}
+            if (r.status === 429 || (d && /quota|rate|limit|제한/i.test(String(d.error || '')))) {
+              var err = new Error('RATE_LIMIT');
+              err.isRateLimit = true;
+              throw err;
+            }
+            if (!r.ok) throw new Error('API_ERROR');
+            return d;
+          });
+        })
+        .then(function(d){
+          if (d && d.reply) {
+            state.aiLoading = state.nutritionLoading = state.weeklyLoading = false;
+            state.aiError = '';
+            state.rateLimitedNotice = false;
+            if (mode === 'nutrition') {
+              var cleanedNut = sanitizeCoachText(d.reply);
+              state.nutritionReply = cleanedNut;
+              db.lastNutritionReply = cleanedNut;
+              db.lastNutritionSig = sigNow;
+              state.nutritionChangedForCoach = false;
+            } else if (mode === 'weekly') {
+              var cleanedWk = sanitizeCoachText(d.reply);
+              db.weeklyProgramReply = cleanedWk;
+              db.lastWeeklySig = sigNow;
+              state.weeklyChangedForCoach = false;
+            } else if (isPostReview) {
+              var cleanedRev = sanitizeCoachText(d.reply);
+              state.postReviewReply = cleanedRev;
+              db.lastPostReviewReply = cleanedRev;
+              saveRecord('리뷰 완료', true, 'post');
+            } else {
+              applyBundledCoachReply(d.reply, sigNow);
+              saveRecord('코칭 완료', true, 'morning');
+              db.lastPhysicalSig = getTodayPlanSignature();
+              state.recordChangedForCoach = false;
+            }
+            saveDB(); render();
+          } else throw new Error('EMPTY_REPLY');
+        })
+        .catch(function(err){
+          if (err && err.isRateLimit) {
+            state.aiLoading = state.nutritionLoading = state.weeklyLoading = false;
+            state.rateLimitedNotice = true;
+            state.aiError = '생성 제한 중이에요. 다시 받기를 눌러 새 처방을 받아주세요';
+            showToast('생성 제한 중 · 다시 받기 이용');
+            render();
+            return;
+          }
+          if (attempt < 1) {
+            state.aiError = '잠시 후 다시 시도해주세요 (1회 재시도 중...)';
+            render();
+            setTimeout(function(){ runCoach(mode, attempt + 1, forceRefresh); }, 1800);
+          } else {
+            state.aiLoading = state.nutritionLoading = state.weeklyLoading = false;
+            state.rateLimitedNotice = true;
+            state.aiError = '조건이 바뀌었어요. 다시 받기를 눌러 새 처방을 받아주세요';
+            showToast('다시 받기 이용');
+            render();
+          }
+        });
+    }
+
+    function renderQuickModal() {
+      if (!state.quickModalOpen) return '';
+      var step = QUICK_STEPS[state.quickStep]||QUICK_STEPS[0], cur = state[step.field], pct = Math.round(((state.quickStep+1)/QUICK_STEPS.length)*100);
+      var isPickedInQuick = Boolean(state.quickPicked && state.quickPicked[step.field]);
+      return '<div class="quick-overlay"><div class="max-w-lg mx-auto"><div class="flex justify-between mb-2"><span class="text-xs font-extrabold text-blue-600">MORNING 5-SCALE</span><button type="button" data-action="dismissQuick" class="text-xs font-bold text-slate-500">나중에</button></div><div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mb-5"><div class="h-full bg-blue-600 transition-all" style="width:' + pct + '%"></div></div><div class="' + (state.quickDir==='prev'?'step-slide-prev':'step-slide-next') + '"><h2 class="text-2xl font-extrabold text-slate-900 mb-1">' + step.title + '</h2><p class="text-xs text-slate-500 mb-4">' + step.sub + '</p><div class="space-y-2 mb-5">' + step.options.map(function(o){ var on = isPickedInQuick && cur===o.score; return '<button type="button" data-action="pickQuick" data-field="' + step.field + '" data-val="' + o.score + '" class="w-full p-4 rounded-2xl border text-left flex justify-between items-center ' + (on?'chip-active':'bg-white border-slate-200 text-slate-900') + '"><div><div class="text-[15px] font-bold">' + o.score + '점 · ' + o.label + '</div><div class="text-xs mt-0.5 ' + (on?'text-white/80':'text-slate-500') + '">' + o.desc + '</div></div><span class="text-xs font-extrabold">' + (on?'선택됨':'선택') + '</span></button>'; }).join('') + '</div></div><div class="flex gap-2">' + (state.quickStep>0?'<button type="button" data-action="prevQuick" class="px-4 py-3 rounded-xl bg-white border font-bold text-xs">이전</button>':'') + (state.quickStep===QUICK_STEPS.length-1 && isPickedInQuick ? '<button type="button" data-action="finishQuickSave" class="flex-1 py-3 rounded-xl bg-blue-600 text-white font-bold text-xs">저장하기</button>' : '') + '</div></div></div>';
+    }
+
+    function renderNightModal() {
+      if (!state.nightModalOpen) return '';
+      var step = NIGHT_STEPS[state.nightStep] || NIGHT_STEPS[0];
+      var cur = state[step.field];
+      var pct = Math.round(((state.nightStep + 1) / NIGHT_STEPS.length) * 100);
+      var isPicked = Boolean(state.nightPicked && state.nightPicked[step.field]);
+      var slideCls = state.nightDir === 'prev' ? 'step-slide-prev' : 'step-slide-next';
+      return '<div class="quick-overlay"><div class="max-w-lg mx-auto">'
+        + '<div class="flex justify-between mb-2"><span class="text-xs font-extrabold text-blue-600">NIGHT CHECK ' + (state.nightStep + 1) + '/' + NIGHT_STEPS.length + '</span><button type="button" data-action="dismissNightModal" class="text-sm font-bold text-slate-500">닫기</button></div>'
+        + '<div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mb-5"><div class="h-full bg-blue-600 transition-all" style="width:' + pct + '%"></div></div>'
+        + '<div class="' + slideCls + '"><h2 class="text-2xl font-extrabold text-slate-900 mb-1.5">' + step.title + '</h2><p class="text-sm text-slate-500 mb-5">' + step.sub + '</p>'
+        + '<div class="space-y-2.5 mb-6">' + step.options.map(function(o){
+            var on = isPicked && cur === o.score;
+            return '<button type="button" data-action="pickNight" data-field="' + step.field + '" data-val="' + o.score + '" class="w-full p-4 rounded-2xl border text-left flex justify-between items-center ' + (on ? 'chip-active' : 'bg-white border-slate-200 text-slate-900') + '">'
+              + '<div><div class="text-base font-extrabold">' + o.score + ' · ' + o.label + '</div><div class="text-xs mt-0.5 ' + (on ? 'text-white/85' : 'text-slate-500') + '">' + o.desc + '</div></div>'
+              + '<span class="text-xs font-extrabold">' + (on ? '선택됨' : '선택') + '</span></button>';
+          }).join('') + '</div></div>'
+        + '<div class="flex gap-2">'
+        + (state.nightStep > 0 ? '<button type="button" data-action="prevNight" class="px-5 py-3.5 rounded-xl bg-white border border-slate-200 font-bold text-sm text-slate-700">이전</button>' : '')
+        + (state.nightStep === NIGHT_STEPS.length - 1 && isPicked ? '<button type="button" data-action="finishNightSave" class="flex-1 py-3.5 rounded-xl bg-blue-600 text-white font-bold text-sm">저장하기</button>' : '')
+        + '</div></div></div>';
+    }
+
+    function renderSessionModal() {
+      if (!state.sessionModalOpen) return '';
+      var ns = state.newSession;
+      var step = state.sessionStep || 0;
+      var totalSteps = 3;
+      var pct = Math.round(((step + 1) / totalSteps) * 100);
+      var seasonLabel = getSeasonLabelKo();
+      var slideCls = state.sessionDir === 'prev' ? 'step-slide-prev' : 'step-slide-next';
+      var contentHtml = '';
+      var footerHtml = '';
+
+      if (step === 0) {
+        var opts = getSessionTypeOptions();
+        contentHtml = '<h2 class="text-2xl font-extrabold text-slate-900 mb-1.5">어떤 운동을 마쳤어?</h2>'
+          + '<p class="text-sm text-slate-500 mb-5">' + seasonLabel + ' 메뉴 · 선택하면 자동으로 RPE 체크로 넘어가요.</p>'
+          + '<div class="grid grid-cols-2 gap-3 mb-6">'
+          + opts.map(function(name){
+              var on = ns.type === name;
+              return '<button type="button" data-action="pickSessStepType" data-val="' + escapeHtml(name) + '" class="min-h-[92px] p-5 rounded-2xl border flex flex-col items-center justify-center text-center ' + (on ? 'chip-active' : 'bg-white border-slate-200 text-slate-900') + '">'
+                + '<div class="text-lg font-extrabold">' + escapeHtml(name) + '</div>'
+                + (on ? '<div class="text-xs font-bold mt-1 opacity-85">선택됨 ✓</div>' : '')
+                + '</button>';
+            }).join('')
+          + '</div>';
+      } else if (step === 1) {
+        contentHtml = '<h2 class="text-2xl font-extrabold text-slate-900 mb-1.5">RPE를 체크해줘</h2>'
+          + '<p class="text-sm text-slate-500 mb-5">' + escapeHtml(ns.type || '운동') + ' · 1=매우 쉬움 · 10=최대 한계 · 선택하면 마지막 단계로 넘어가요.</p>'
+          + '<div class="grid grid-cols-2 gap-2.5 mb-6">'
+          + RPE_OPTIONS.map(function(opt){
+              var on = Number(ns.rpe) === opt.val;
+              return '<button type="button" data-action="pickSessStepRpe" data-val="' + opt.val + '" class="p-3.5 rounded-2xl border flex items-center justify-between text-left ' + (on ? 'chip-active' : 'bg-white border-slate-200 text-slate-900') + '">'
+                + '<div class="flex items-baseline gap-2"><span class="text-2xl font-extrabold leading-none">' + opt.val + '</span><span class="text-xs font-bold ' + (on ? 'text-white/90' : 'text-slate-600') + '">' + opt.label + '</span></div>'
+                + (on ? '<span class="text-xs font-extrabold">✓</span>' : '')
+                + '</button>';
+            }).join('')
+          + '</div>';
+        footerHtml = '<div class="flex gap-2"><button type="button" data-action="prevSessionStep" class="px-5 py-3.5 rounded-xl bg-white border border-slate-200 font-bold text-sm text-slate-700">이전</button></div>';
+      } else {
+        contentHtml = '<h2 class="text-2xl font-extrabold text-slate-900 mb-1.5">부가 입력 (선택)</h2>'
+          + '<p class="text-sm text-slate-500 mb-5">' + escapeHtml(ns.type || '운동') + ' · RPE ' + (ns.rpe || '-') + ' — 건너뛰고 바로 저장해도 돼요.</p>'
+          + '<div class="space-y-4 mb-6">'
+          + '<div class="surface p-4 !mb-0">'
+          + '<div class="text-sm font-extrabold text-slate-900 mb-2">운동 시간 (분)</div>'
+          + '<div class="flex gap-2 items-center mb-2.5"><input id="sessStepDurInput" type="number" min="5" max="240" placeholder="예: 60" value="' + escapeHtml(ns.duration) + '" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-lg font-extrabold" /><span class="text-base font-bold text-slate-500">분</span></div>'
+          + '<div class="flex flex-wrap gap-1.5">'
+          + ['30', '45', '60', '90', '120'].map(function(m){
+              return '<button type="button" data-action="pickSessStepDur" data-val="' + m + '" class="px-3.5 py-2 rounded-xl border text-xs font-bold ' + (String(ns.duration) === m ? 'chip-active' : 'bg-slate-50 border-slate-200 text-slate-700') + '">' + m + '분</button>';
+            }).join('')
+          + '</div>'
+          + '</div>'
+          + '<div class="surface p-4 !mb-0">'
+          + '<div class="text-sm font-extrabold text-slate-900 mb-2">시작 시각</div>'
+          + '<input id="sessStepTimeInput" type="time" value="' + escapeHtml(ns.time) + '" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-base font-bold" />'
+          + '</div>'
+          + '<div class="surface p-4 !mb-0">'
+          + '<div class="text-sm font-extrabold text-slate-900 mb-2">근육통 · 운동 중 나타난 통증</div>'
+          + '<textarea id="sessStepNoteInput" rows="3" placeholder="예: 오른쪽 햄스트링 살짝 당김, 종아리 뻐근함" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm leading-relaxed resize-none">' + escapeHtml(ns.note || '') + '</textarea>'
+          + '</div>'
+          + '</div>';
+        footerHtml = '<div class="space-y-2.5">'
+          + '<button type="button" data-action="saveNewSession" class="w-full py-4 rounded-2xl bg-blue-600 text-white font-extrabold text-base">저장하기</button>'
+          + '<div class="flex gap-2">'
+          + '<button type="button" data-action="prevSessionStep" class="px-5 py-3.5 rounded-xl bg-white border border-slate-200 font-bold text-sm text-slate-700">이전</button>'
+          + '<button type="button" data-action="skipSaveNewSession" class="flex-1 py-3.5 rounded-xl bg-slate-100 border border-slate-200 font-bold text-sm text-slate-700">건너뛰고 저장</button>'
+          + '</div></div>';
+      }
+
+      return '<div class="quick-overlay"><div class="max-w-lg mx-auto">'
+        + '<div class="flex justify-between items-center mb-2.5"><span class="text-xs font-extrabold text-blue-600">SESSION CHECK ' + (step + 1) + '/' + totalSteps + '</span><button type="button" data-action="dismissSessionModal" class="text-sm font-bold text-slate-500">닫기</button></div>'
+        + '<div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mb-6"><div class="h-full bg-blue-600 transition-all" style="width:' + pct + '%"></div></div>'
+        + '<div class="' + slideCls + '">' + contentHtml + '</div>'
+        + footerHtml
+        + '</div></div>';
+    }
+
+    function renderBottomSheet() {
+      if (!state.activeSheet) return '';
+      var title = '', body = '', hideDefaultClose = false;
+      if (state.activeSheet==='pain') {
+        title=isYouth()?'성장기·통증 부위':'통증 부위';
+        var selectedPainSummary = Object.keys(state.painLevels || {}).length
+          ? '<div class="mt-3 text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">선택됨: ' + escapeHtml(formatPainMap(state.painLevels)) + '</div>'
+          : '';
+        body = '<div class="grid grid-cols-2 gap-1.5 mb-2.5">'
+          + ['왼쪽', '오른쪽'].map(function(side){
+              return '<button type="button" data-action="setPainSide" data-val="' + side + '" class="py-2 rounded-xl text-xs font-bold border ' + (state.painSide === side ? 'chip-active' : 'chip-inactive') + '">' + side + '</button>';
+            }).join('')
+          + '</div>'
+          + '<div class="text-xs font-medium text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">한 번 더 누르면 단계가 올라가요 (1→2→3단계→해제)</div>'
+          + Object.keys(PAIN_SITES).map(function(g){
+              return '<div class="text-xs font-bold text-slate-500 mt-3 mb-1.5">'+g+'</div><div class="flex flex-wrap gap-1.5">'
+                + PAIN_SITES[g].map(function(it){
+                    var key = isBilateralPainSite(it) ? (it + '(' + state.painSide + ')') : it;
+                    var lv = state.painLevels[key] || 0;
+                    return '<button type="button" data-action="cyclePain" data-val="'+escapeHtml(key)+'" class="px-3 py-2 rounded-full text-xs font-semibold border chip '+(lv===1?'chip-pain-1':lv===2?'chip-pain-2':lv===3?'chip-pain-3':'chip-inactive')+'">'+it+(lv?' '+lv+'단계':'')+'</button>';
+                  }).join('')
+                + '</div>';
+            }).join('')
+          + selectedPainSummary;
+      }
+      else if (state.activeSheet==='doms') { title='근육통 부위'; body = Object.keys(DOMS_SITES).map(function(g){ return '<div class="text-xs font-bold text-slate-500 mt-3 mb-1.5">'+g+'</div><div class="flex flex-wrap gap-1.5">'+DOMS_SITES[g].map(function(it){ var lv=state.domsLevels[it]||0; return '<button type="button" data-action="cycleDoms" data-val="'+it+'" class="px-3 py-2 rounded-full text-xs font-semibold border chip '+(lv===1?'chip-doms-1':lv===2?'chip-doms-2':lv===3?'chip-doms-3':'chip-inactive')+'">'+it+(lv?' '+lv+'단계':'')+'</button>'; }).join('')+'</div>'; }).join(''); }
+      else if (state.activeSheet==='supps') { var list = SUPPS_MORNING.COMMON.concat(isYouth()?[]:SUPPS_MORNING.GK, db.customMorningSupps); title='보충제 · 루틴'; body = '<div class="flex flex-wrap gap-1.5 mb-3">'+list.map(function(it){ var on=state.suppsMorning.indexOf(it)>=0; return '<button type="button" data-action="toggleSupp" data-val="'+it+'" class="px-3 py-1.5 rounded-full text-xs font-semibold border '+(on?'chip-active':'chip-inactive')+'">'+it+'</button>'; }).join('')+'</div><div class="flex gap-1.5"><input id="customSupp" type="text" placeholder="직접 추가" value="'+escapeHtml(state.customInput)+'" class="flex-1 bg-slate-50 border rounded-xl px-3 py-2 text-xs" /><button type="button" data-action="addSupp" class="px-3.5 py-2 rounded-xl bg-slate-900 text-xs font-bold text-white">추가</button></div>'; }
+      else if (state.activeSheet==='wearable') { title='WHOOP 연동'; body = '<input id="whoopInput" type="number" placeholder="회복도(%)" value="'+escapeHtml(state.whoopRecovery)+'" class="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs" />'; }
+      else if (state.activeSheet==='recordDetail') {
+        var rec=db.records.find(function(x){return String(x.id)===String(state.selectedRecordId);}); if(!rec) return '';
+        var recScore = getEffectiveRecordScore(rec);
+        title=rec.date+' · '+getCheckTypeLabel(rec.checkType);
+        body='<div class="text-xs space-y-1.5 mb-3">'+(rec.checkType==='post'?'<div class="flex justify-between"><span>운동 부위</span><strong>'+(toArr(rec.workoutParts).join(', ')||'-')+'</strong></div><div class="flex justify-between"><span>체감·RPE</span><strong>'+(rec.feel||'-')+' · '+(rec.rpe||'-')+'</strong></div><div class="flex justify-between"><span>총부하(sRPE)</span><strong>'+getDayTotalLoad(rec.date)+'</strong></div>':(rec.checkType==='night'?'<div class="flex justify-between"><span>남은 피로·스트레스</span><strong>'+(rec.fatigue||'-')+'/5 · '+(rec.stress||'-')+'/5</strong></div>':'<div class="flex justify-between"><span>준비도</span><strong>'+(recScore!==null?recScore+'점':'-')+'</strong></div>'))+'<div class="flex justify-between"><span>통증</span><strong>'+formatPainMap(rec.painLevels)+'</strong></div><div class="flex justify-between"><span>근육통</span><strong>'+formatDomsMap(rec.domsLevels)+'</strong></div></div>'+(rec.checkType==='post'?(rec.postReviewReply?renderPostReviewCard(rec.postReviewReply,false):''):(rec.aiReply?formatCoachPlan(rec.aiReply,false,false,false):''));
+      }
+      return '<div class="sheet-backdrop" data-action="closeSheetBackdrop"><div class="sheet-panel"><div class="flex justify-between mb-3"><span class="text-base font-extrabold">'+title+'</span><button type="button" data-action="closeSheet">'+ICONS.close+'</button></div>'+body+(hideDefaultClose?'':'<button type="button" data-action="closeSheet" class="w-full mt-4 py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">닫기</button>')+'</div></div>';
+    }
+
+    function renderStyleRegenPrompt() {
+      if (!state.styleNeedsRegen) return '';
+      return '<div class="surface p-3.5 coach-changed-banner flex items-center justify-between gap-2"><div class="text-xs font-bold text-slate-900">조건이 바뀌었어요. 다시 받기를 눌러 새 처방을 받아주세요</div><div class="flex gap-1.5 shrink-0"><button type="button" data-action="regenAfterStyle" class="px-3 py-1.5 rounded-lg coach-changed-btn text-xs font-bold">다시 받기</button><button type="button" data-action="dismissStyleRegen" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-600">닫기</button></div></div>';
+    }
+
+    function renderRecordChangedBanner(targetMode) {
+      var mode = targetMode || 'physical';
+      var show = false;
+      if (mode === 'nutrition') show = isNutritionPlanInvalidated();
+      else if (mode === 'weekly') show = isWeeklyPlanInvalidated();
+      else show = Boolean(state.recordChangedForCoach || isTodayPlanInvalidated());
+      if (!show) return '';
+      return '<div class="surface p-4 coach-changed-banner flex items-center justify-between gap-3"><div class="flex items-start gap-2 min-w-0"><span class="text-amber-700 mt-0.5">' + ICONS.alert + '</span><div class="min-w-0"><div class="text-xs font-extrabold text-slate-900">조건이 바뀌었어요. 다시 받기를 눌러 새 처방을 받아주세요</div></div></div><button type="button" data-action="regenAfterRecord" data-mode="' + mode + '" class="px-3.5 py-2 rounded-xl coach-changed-btn text-xs font-extrabold shrink-0">다시 받기</button></div>';
+    }
+
+    function render() {
+      var app = document.getElementById('app'), det = getUnifiedReadinessDetail(), sc = det.score, info = getReadinessInfo(sc), subs = getAllSubstitutions();
+      var todayNight = findTodayRecord('night');
+      var profileLine = (isYouth()?'유소년·대학':'프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + getSeasonLabelKo() + ' (' + state.phase + ')';
+      var html = '<div class="flex items-center justify-between mb-3"><div><h1 class="text-xl font-extrabold text-slate-900">컨디션 코치</h1><div class="text-xs text-slate-500 font-medium">'+escapeHtml(profileLine)+'</div></div><button type="button" data-action="tab" data-val="settings" class="px-3 py-1.5 rounded-full border bg-white text-xs font-bold text-slate-600 flex items-center gap-1">'+ICONS.cloud+'<span>'+(state.user?'동기화됨':'로그인')+'</span></button></div>';
+
+      if (state.timerSec > 0) html += '<div class="surface p-3 flex items-center justify-between border-blue-300 bg-blue-50"><span class="text-xs font-bold text-blue-800">휴식 타이머 · '+state.timerSec+'초 남음</span><button type="button" data-action="stopTimer" class="px-3 py-1 rounded-lg bg-blue-600 text-xs font-bold text-white">중지</button></div>';
+
+      if (state.tab === 'check') {
+        var checkStale = isCoachModeStale('physical');
+        html += renderRecordChangedBanner();
+        var yestScore = getYesterdayMorningScore(), diffHtml = '';
+        if (yestScore !== null && sc !== null) {
+          var diff = sc - yestScore;
+          if (diff > 0) diffHtml = '<span class="px-2.5 py-1 rounded-full mint-chip text-xs font-bold">어제(' + yestScore + '점) 대비 +' + diff + '점</span>';
+          else if (diff < 0) diffHtml = '<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 text-xs font-bold">어제(' + yestScore + '점) 대비 ' + diff + '점</span>';
+          else diffHtml = '<span class="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold">어제(' + yestScore + '점)와 동일</span>';
+        }
+        if (checkOverloadWarning()) html += '<div class="surface p-3.5 border-amber-300 bg-amber-50 text-xs font-bold text-amber-800 flex items-center gap-2">' + ICONS.alert + '<span>최근 고강도·sRPE 누적 — 디로딩 권장</span></div>';
+
+        var coachSummaryText = getCoachTopBannerText(getLatestTodayPlan() || db.weeklyProgramReply);
+        var planSum = getLatestTodayPlan() ? extractPlanSummary(getLatestTodayPlan()) : null;
+
+        html += '<div class="surface p-5 cursor-pointer" data-action="toggleReason">'
+          + '<div class="flex items-center justify-between gap-2 mb-3">'
+          + '<div class="flex items-center gap-1.5 flex-wrap"><span class="text-xs font-extrabold mint-chip px-2.5 py-1 rounded-full">오늘 리포트</span>' + diffHtml + '</div>'
+          + '<div class="flex items-center gap-1.5 shrink-0">'
+          + '<button type="button" data-action="toggleTodayRest" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold ' + (state.todayRestDay ? 'chip-rest-active' : 'bg-slate-100 border-slate-200 text-slate-700') + '">' + (state.todayRestDay ? '오늘 휴식 ✓' : '오늘 휴식') + '</button>'
+          + '<button type="button" data-action="editMorning" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700">아침 수정</button>'
+          + '</div>'
+          + '</div>'
+          + '<div class="flex items-baseline justify-between mb-2"><div class="flex items-baseline gap-2"><span class="text-5xl font-extrabold ' + info.color + '" data-countup-score="' + (sc !== null ? sc : 0) + '">' + (sc !== null ? sc : '--') + '</span><span class="text-base font-bold ' + info.color + '">' + info.label + '</span></div><span class="text-[11px] font-bold text-slate-400">' + (state.scoreReasonOpen ? '접기 ▲' : '점수 상세 ▼') + '</span></div>'
+          + '<div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-3"><div class="h-full ' + info.bar + '" style="width:' + (sc !== null ? sc : 0) + '%"></div></div>'
+          + '<div class="grid grid-cols-2 gap-2 mb-3">'
+          + '<button type="button" data-action="openAddSession" class="py-3 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">훈련 RPE 체크</button>'
+          + '<button type="button" data-action="openNightCheck" class="py-3 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">' + (todayNight ? '취침 전 피로도 체크 ✓' : '취침 전 피로도 체크') + '</button>'
+          + '</div>'
+          + '<div class="text-xs font-semibold text-slate-700 mb-1.5">' + escapeHtml(det.reasonLine) + '</div>'
+          + '<div class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 mb-3">' + escapeHtml(getTodayActionLine(sc)) + '</div>'
+          + '<div class="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 mb-2' + (checkStale ? ' stale-coach-body' : '') + '"><div class="flex items-center justify-between mb-1"><span class="text-[11px] font-extrabold text-slate-500">코칭 요약</span>' + (planSum ? '<span class="text-[11px] font-bold text-blue-700">' + escapeHtml(planSum.title + ' · ' + planSum.duration) + '</span>' : '') + '</div><div class="text-xs font-medium text-slate-800 leading-relaxed">' + escapeHtml(coachSummaryText) + '</div></div>'
+          + renderScoreBreakdownHtml(det)
+          + '<button type="button" data-action="goMorningCoach" ' + (checkStale ? 'disabled ' : '') + 'class="w-full py-3 mt-3 rounded-xl bg-blue-600 text-xs font-bold text-white">' + (checkStale ? '조건 변경 · 다시 받기 이용' : '오늘 코칭 받기') + '</button>'
+          + '</div>';
+
+        if (subs.length) html += '<div class="surface p-3.5 border-rose-200 bg-rose-50 text-xs text-rose-800">'+subs.map(function(s){return '<div><strong>제외:</strong> '+s.exclude+' / <strong>대체:</strong> '+s.alt+'</div>';}).join('')+'</div>';
+
+        html += renderTodaySessionsCard();
+        html += '<div class="grid grid-cols-2 gap-2 mb-3.5"><button type="button" data-action="openSheet" data-val="pain" class="py-3 px-3.5 rounded-xl border bg-white text-xs font-bold flex justify-between"><span>'+(isYouth()?'성장기·통증':'통증 부위')+'</span><span class="text-rose-600">'+Object.keys(state.painLevels).length+'</span></button><button type="button" data-action="openSheet" data-val="doms" class="py-3 px-3.5 rounded-xl border bg-white text-xs font-bold flex justify-between"><span>근육통 부위</span><span class="text-amber-600">'+Object.keys(state.domsLevels).length+'</span></button></div>';
+        html += renderMini7DayChart();
+      } else if (state.tab === 'history') {
+        html += renderBriefingCard() + renderChart() + renderCalendar() + '<div class="space-y-3">'+(db.records.slice().reverse().map(function(r){var effScore=getEffectiveRecordScore(r), dayLoad=getDayTotalLoad(r.date);var badgeVal = r.checkType==='morning' ? (effScore!==null?effScore+'점':'-') : (r.checkType==='night' ? '완료' : (r.isRestDay ? '휴식일' : (dayLoad ? '부하 '+dayLoad : (r.feel||'-'))));return '<div class="surface p-4 cursor-pointer" data-action="openRecordDetail" data-val="'+r.id+'"><div class="flex justify-between"><span class="text-sm font-bold">'+r.date+' · '+getCheckTypeLabel(r.checkType)+'</span><span class="text-sm font-extrabold text-blue-600">'+badgeVal+'</span></div>'+(r.workoutParts&&r.workoutParts.length?'<div class="text-xs text-slate-500 mt-1">'+escapeHtml(r.workoutParts.join(', '))+'</div>':'')+(r.memo?'<div class="text-xs text-slate-600 mt-1">'+escapeHtml(r.memo)+'</div>':'')+'<div class="mt-2 flex justify-end"><button type="button" data-action="deleteRecord" data-val="'+r.id+'" class="text-[11px] text-rose-500 font-semibold">삭제</button></div></div>';}).join('')||'<div class="text-center text-xs text-slate-400 py-10">기록 없음</div>')+'</div>';
+      } else if (state.tab === 'coach') {
+        html += '<div class="surface px-4 py-2.5 flex items-center justify-between"><span class="text-xs font-bold text-slate-600">오늘 컨디션 기준 점수</span><span class="text-sm font-extrabold '+info.color+'" data-countup-score="'+(sc!==null?sc:0)+'">'+(sc!==null?sc:'--')+'</span></div>';
+        html += renderRecordChangedBanner(state.coachSub) + renderStyleRegenPrompt();
+        html += '<div class="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-slate-200/80 mb-3.5">'+['physical:피지컬','nutrition:영양','weekly:주간 가이드','videos:영상'].map(function(p){var x=p.split(':');return '<button type="button" data-action="coachSub" data-val="'+x[0]+'" class="py-2 rounded-xl text-xs font-bold '+(state.coachSub===x[0]?'bg-white text-slate-900 shadow-sm':'text-slate-600')+'">'+x[1]+'</button>';}).join('')+'</div>';
+        if (state.aiError) html += '<div class="surface p-3.5 border-rose-300 bg-rose-50 text-xs font-bold text-rose-700">'+escapeHtml(String(state.aiError))+'</div>';
+        if (state.coachSub==='physical') {
+          var isPostMode = (state.checkType === 'post'), activeText = isPostMode ? state.postReviewReply : (getLatestTodayPlan() || state.aiReply || db.lastPhysicalReply || '');
+          var isStalePhysical = isCoachModeStale('physical');
+          var btnLabel = state.aiLoading ? '생성 중...' : (isStalePhysical ? '조건 변경 · 다시 받기 이용' : (isPostMode ? '운동 후 리뷰 받기' : '피지컬 코칭 받기'));
+          html += '<div class="surface p-4 flex gap-2"><button type="button" data-action="askPhysical" ' + (isStalePhysical ? 'disabled ' : '') + 'class="flex-1 py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">'+btnLabel+'</button>'+(activeText?'<button type="button" data-action="copyPhysical" ' + (isStalePhysical ? 'disabled ' : '') + 'class="px-4 py-3.5 rounded-xl bg-slate-100 border text-xs font-bold">평문 복사</button>':'')+'</div>';
+          if (activeText) html += isPostMode ? renderPostReviewCard(activeText,false) : formatCoachPlan(activeText,false,false,isStalePhysical);
+          else if (!state.aiLoading && !state.aiError) html += '<div class="surface p-4 text-xs text-slate-500 text-center">'+(isPostMode?'아직 오늘 운동 후 리뷰가 없습니다. 위 버튼을 눌러 생성하세요.':'아직 오늘 피지컬 처방이 없습니다. 위 버튼을 눌러 생성하세요.')+'</div>';
+        } else if (state.coachSub==='nutrition') {
+          var isStaleNut = isCoachModeStale('nutrition');
+          html += '<div class="surface p-4"><button type="button" data-action="askNutrition" ' + (isStaleNut ? 'disabled ' : '') + 'class="w-full py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">'+(state.nutritionLoading?'영양 분석 중...':(isStaleNut?'조건 변경 · 다시 받기 이용':'영양 코칭 받기'))+'</button></div>'+(state.nutritionReply?formatCoachPlan(state.nutritionReply,true,false,isStaleNut):'');
+        } else if (state.coachSub==='weekly') {
+          var isStaleWk = isCoachModeStale('weekly');
+          html += '<div class="surface p-4"><button type="button" data-action="askWeekly" ' + (isStaleWk ? 'disabled ' : '') + 'class="w-full py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">'+(state.weeklyLoading?'주간 가이드 생성 중...':(isStaleWk?'조건 변경 · 다시 받기 이용':'주간 가이드 만들기'))+'</button></div>' + '<div class="surface px-3.5 py-2.5 mint-chip text-xs font-semibold leading-relaxed' + (isStaleWk ? ' stale-coach-body' : '') + '">' + escapeHtml(getCoachTopBannerText(getLatestTodayPlan() || db.weeklyProgramReply)) + '</div>' + (db.weeklyProgramReply?formatCoachPlan(db.weeklyProgramReply,false,true,isStaleWk):'');
+        } else {
+          var vids = getRecommendedVideos();
+          html += '<div class="surface p-4"><div class="flex gap-1.5"><input id="videoPrefInput" type="text" placeholder="선호 채널/키워드" value="'+escapeHtml(state.videoPrefInput)+'" class="flex-1 bg-slate-50 border rounded-xl px-3 py-2 text-xs" /><button type="button" data-action="addVideoPref" class="px-3.5 py-2 rounded-xl bg-blue-600 text-xs font-bold text-white">추가</button></div></div><div class="space-y-2.5">'+vids.map(function(v){return '<a href="'+escapeHtml(getYoutubeSearchUrl(v.query))+'" target="_blank" rel="noopener noreferrer" class="w-full surface p-4 flex justify-between items-center text-left"><span class="text-sm font-bold text-slate-900">'+escapeHtml(v.title)+'</span><span class="px-3 py-1.5 rounded-xl video-btn-neutral text-xs font-bold flex items-center gap-1">'+ICONS.film+'<span>영상</span></span></a>';}).join('')+'</div>';
+        }
+      } else {
+        var phases = SEASON_PHASES[state.seasonMode] || SEASON_PHASES.offseason, subRoles = ROLES[state.position] || ROLES.GK, styleOpts = getStylesForRole(state.role);
+        html += renderRecordChangedBanner() + renderStyleRegenPrompt();
+        html += '<div class="surface p-4"><div class="text-sm font-bold mb-2.5">화면 테마</div><div class="grid grid-cols-3 gap-1.5">' + ['auto:자동', 'light:라이트', 'dark:다크'].map(function(p){ var x=p.split(':'), on=(db.themeMode===x[0]); var ic = x[0]==='dark'?ICONS.moon:(x[0]==='light'?ICONS.sun:ICONS.settings); return '<button type="button" data-action="themeMode" data-val="'+x[0]+'" class="py-2.5 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 '+(on?'chip-active':'chip-inactive')+'">'+ic+'<span>'+x[1]+'</span></button>'; }).join('') + '</div></div>';
+        html += '<div class="surface p-4"><div class="text-sm font-bold mb-2">선수 구분 · 시즌</div><div class="grid grid-cols-2 gap-1.5 mb-2"><button type="button" data-action="playerLevel" data-val="pro" class="py-2 rounded-xl text-xs font-bold border '+(!isYouth()?'chip-active':'chip-inactive')+'">프로·세미프로</button><button type="button" data-action="playerLevel" data-val="youth" class="py-2 rounded-xl text-xs font-bold border '+(isYouth()?'chip-active':'chip-inactive')+'">유소년·대학</button></div><div class="grid grid-cols-3 gap-1.5 mb-2">'+['offseason:비시즌','camp:전지훈련','inseason:시즌 중'].map(function(p){var x=p.split(':');return '<button type="button" data-action="seasonMode" data-val="'+x[0]+'" class="py-2 rounded-xl text-xs font-bold border '+(state.seasonMode===x[0]?'chip-active':'chip-inactive')+'">'+x[1]+'</button>';}).join('')+'</div><div class="flex flex-wrap gap-1.5 mb-2">'+phases.map(function(ph){return '<button type="button" data-action="phase" data-val="'+ph+'" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border '+(state.phase===ph?'chip-active':'chip-inactive')+'">'+ph+'</button>';}).join('')+'</div><input id="nextMatchInput" type="date" value="'+escapeHtml(state.nextMatchDate)+'" class="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs" /></div>'
+          + '<div class="surface p-4"><div class="text-sm font-bold mb-2">포지션 · 플레이 스타일'+(!isYouth()?' · 3대 기준 중량':' · 안전 상한 적용')+'</div><div class="grid grid-cols-4 gap-1.5 mb-3">'+Object.keys(ROLES).map(function(p){return '<button type="button" data-action="position" data-val="'+p+'" class="py-2 rounded-xl text-xs font-bold border '+(state.position===p?'chip-active':'chip-inactive')+'">'+p+'</button>';}).join('')+'</div><div class="text-xs font-bold text-slate-500 mb-1.5">세부 포지션</div><div class="flex flex-wrap gap-1.5 mb-3">'+subRoles.map(function(r){return '<button type="button" data-action="role" data-val="'+escapeHtml(r)+'" class="px-3 py-2 rounded-xl text-xs font-bold border chip '+(state.role===r?'chip-active':'chip-inactive')+'">'+escapeHtml(r)+'</button>';}).join('')+'</div><div class="text-xs font-bold text-slate-500 mb-1.5">플레이 스타일</div><div class="grid grid-cols-2 gap-1.5 '+(!isYouth()?'mb-3':'')+'">'+styleOpts.map(function(st){var on=(state.style===st.name);return '<button type="button" data-action="style" data-val="'+escapeHtml(st.name)+'" class="p-2.5 rounded-xl border text-left chip '+(on?'chip-active':'chip-inactive')+'"><div class="text-xs font-bold">'+escapeHtml(st.name)+'</div><div class="text-[10.5px] mt-0.5 leading-snug '+(on?'text-white/85':'text-slate-500')+'">'+escapeHtml(st.desc)+'</div></button>';}).join('')+'</div>'+(!isYouth()?'<div class="grid grid-cols-3 gap-2"><input id="squatKgInput" type="number" placeholder="스쿼트kg" value="'+escapeHtml(state.squatKg)+'" class="bg-slate-50 border rounded-xl px-2.5 py-2 text-xs" /><input id="deadliftKgInput" type="number" placeholder="데드kg" value="'+escapeHtml(state.deadliftKg)+'" class="bg-slate-50 border rounded-xl px-2.5 py-2 text-xs" /><input id="benchKgInput" type="number" placeholder="벤치kg" value="'+escapeHtml(state.benchKg)+'" class="bg-slate-50 border rounded-xl px-2.5 py-2 text-xs" /></div>':'')+'</div>'
+          + '<div class="surface p-4"><div class="text-sm font-bold mb-2">내 고정 스택 · 식단 메모</div><input id="stackNoteInput" type="text" placeholder="복용 중인 영양제(중복 추천 방지)" value="'+escapeHtml(state.stackNote)+'" class="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs mb-2" /><input id="dietNoteInput" type="text" placeholder="식단 선호/제외(예: 저유당, 식물성)" value="'+escapeHtml(state.dietNote)+'" class="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs" /></div>'
+          + '<div class="surface p-4">'+(state.user?'<div class="text-xs font-bold mint-chip px-3 py-2 rounded-xl mb-2">'+escapeHtml(state.user.email)+'</div><button type="button" data-action="signOut" class="w-full py-2.5 rounded-xl bg-slate-100 text-xs font-bold">로그아웃</button>':'<input id="authEmail" type="email" placeholder="이메일" value="'+escapeHtml(state.authEmail)+'" class="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs mb-2" /><input id="authPassword" type="password" placeholder="비밀번호" value="'+escapeHtml(state.authPassword)+'" class="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs mb-2" /><div class="grid grid-cols-2 gap-2"><button type="button" data-action="signIn" class="py-2.5 rounded-xl bg-blue-600 text-xs font-bold text-white">로그인</button><button type="button" data-action="signUp" class="py-2.5 rounded-xl bg-slate-100 text-xs font-bold">회원가입</button></div>')+'</div>';
+      }
+
+      html += renderQuickModal() + renderNightModal() + renderSessionModal() + renderBottomSheet() + '<nav class="bottom-nav"><div class="max-w-lg mx-auto grid grid-cols-4">'+['check:체크','history:기록','coach:코치','settings:설정'].map(function(p,i){var x=p.split(':'),ic=[ICONS.check,ICONS.history,ICONS.coach,ICONS.settings][i];return '<button type="button" data-action="tab" data-val="'+x[0]+'" class="py-2.5 flex flex-col items-center gap-0.5 '+(state.tab===x[0]?'text-blue-600':'text-slate-400')+'">'+ic+'<span class="text-[11px] font-bold">'+x[1]+'</span></button>';}).join('')+'</div></nav>';
+      if (state.toast) html += '<div class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 text-xs font-bold text-white">'+state.toast+'</div>';
+      app.innerHTML = html;
+      animateScoreElements();
+
+      var bind = function(id,fn){var el=document.getElementById(id);if(el)el.oninput=fn;};
+      bind('memoInput',function(e){state.memo=e.target.value;});
+      bind('customSupp',function(e){state.customInput=e.target.value;}); bind('videoPrefInput',function(e){state.videoPrefInput=e.target.value;}); bind('whoopInput',function(e){state.whoopRecovery=e.target.value;syncTodayMorningScore();invalidateTodayPlan();render();});
+      bind('nextMatchInput',function(e){state.nextMatchDate=e.target.value;invalidateTodayPlan();syncPrefs();render();}); bind('squatKgInput',function(e){state.squatKg=e.target.value.trim();syncPrefs();});
+      bind('deadliftKgInput',function(e){state.deadliftKg=e.target.value.trim();syncPrefs();}); bind('benchKgInput',function(e){state.benchKg=e.target.value.trim();syncPrefs();});
+      bind('stackNoteInput',function(e){state.stackNote=e.target.value;syncPrefs();}); bind('dietNoteInput',function(e){state.dietNote=e.target.value;syncPrefs();});
+      bind('authEmail',function(e){state.authEmail=e.target.value;}); bind('authPassword',function(e){state.authPassword=e.target.value;});
+      bind('sessStepTimeInput',function(e){state.newSession.time=e.target.value;});
+      bind('sessStepDurInput',function(e){state.newSession.duration=e.target.value;});
+      bind('sessStepNoteInput',function(e){state.newSession.note=e.target.value;});
+      var inc = document.getElementById('incMemo'); if(inc) inc.onchange = function(e){state.includeMemoInReport=e.target.checked;};
+    }
+
+    document.addEventListener('click', async function(e){
+      if (e.target && e.target.dataset && e.target.dataset.action==='closeSheetBackdrop'){state.activeSheet=null;render();return;}
+      var btn = e.target.closest('[data-action]'); if(!btn || btn.disabled) return;
+      var a=btn.dataset.action, v=btn.dataset.val, f=btn.dataset.field;
+      if(a==='tab'){state.tab=v;state.activeSheet=null;render();}
+      else if(a==='themeMode'){db.themeMode=v;saveDB();applyThemeMode();render();}
+      else if(a==='coachSub'){state.coachSub=v;render();}
+      else if(a==='toggleTodayRest'){e.stopPropagation();setPersistedTodayRestDay(!state.todayRestDay);invalidateTodayPlan();showToast(state.todayRestDay?'오늘 휴식 모드로 전환됐어요':'오늘 휴식 모드가 해제됐어요');}
+      else if(a==='toggleEveningWeight'){state.eveningWeightOpen=!state.eveningWeightOpen;render();}
+      else if(a==='editMorning'){e.stopPropagation();hydrateToday('morning');state.morningEditMode=true;state.quickStep=0;state.quickDir='next';state.quickPicked={};state.quickModalOpen=true;render();}
+      else if(a==='openNightCheck'){
+        e.stopPropagation();
+        var tn = findTodayRecord('night');
+        if (tn) { state.fatigue = tn.fatigue; state.stress = tn.stress; }
+        state.nightStep = 0; state.nightDir = 'next'; state.nightPicked = {}; state.nightModalOpen = true; render();
+      }
+      else if(a==='dismissNightModal'){state.nightModalOpen=false;render();}
+      else if(a==='pickNight'){
+        state[f]=Number(v); state.nightPicked[f]=true; state.nightDir='next';
+        if(state.nightStep<NIGHT_STEPS.length-1){state.nightStep++;render();}
+        else{state.nightModalOpen=false;await saveRecord('취침 전 체크 저장 완료', true, 'night');}
+      }
+      else if(a==='prevNight'){if(state.nightStep>0){state.nightDir='prev';state.nightStep--;}render();}
+      else if(a==='finishNightSave'){state.nightModalOpen=false;await saveRecord('취침 전 체크 저장 완료', true, 'night');}
+      else if(a==='goMorningCoach'){e.stopPropagation();if(isCoachModeStale('physical'))return;state.tab='coach';state.coachSub='physical';if(!getValidTodayPlan())runCoach('physical', 0, false);else render();}
+      else if(a==='regenAfterRecord'){var rm=btn.dataset.mode||'physical';state.tab='coach';state.coachSub=rm;runCoach(rm, 0, true);}
+      else if(a==='setPainSide'){state.painSide=v;render();}
+      else if(a==='openAddSession'){
+        e.stopPropagation();
+        state.newSession={type:'',time:new Date().toTimeString().slice(0,5),feel:'',duration:'',rpe:null,note:'',completed:true};
+        state.sessionStep=0;
+        state.sessionDir='next';
+        state.sessionModalOpen=true;
+        render();
+      }
+      else if(a==='dismissSessionModal'){state.sessionModalOpen=false;render();}
+      else if(a==='pickSessStepType'){
+        state.newSession.type=v;
+        state.sessionDir='next';
+        state.sessionStep=1;
+        render();
+      }
+      else if(a==='pickSessStepRpe'){
+        state.newSession.rpe=Number(v);
+        state.sessionDir='next';
+        state.sessionStep=2;
+        render();
+      }
+      else if(a==='pickSessStepDur'){
+        state.newSession.duration=v;
+        render();
+      }
+      else if(a==='prevSessionStep'){
+        if(state.sessionStep>0){state.sessionDir='prev';state.sessionStep--;}
+        render();
+      }
+      else if(a==='skipSaveNewSession' || a==='saveNewSession'){
+        var ns = state.newSession;
+        var isSkip = (a === 'skipSaveNewSession');
+        var dur = isSkip ? 0 : (Number(ns.duration) || 0);
+        var rpe = Math.max(0, Math.min(10, Number(ns.rpe) || 0));
+        var note = isSkip ? '' : String(ns.note || '').trim();
+        var sessType = ns.type || getSessionTypeOptions()[0];
+        var newId = Date.now();
+        db.sessions.push({
+          id: newId,
+          date: getLocalDateStr(0),
+          time: ns.time || new Date().toTimeString().slice(0,5),
+          type: sessType,
+          feel: '',
+          duration: dur,
+          rpe: rpe,
+          load: dur * rpe,
+          note: note,
+          completed: true
+        });
+        state.sessionModalOpen = false;
+        state.rpePromptSessionId = null;
+        invalidateTodayPlan();
+        saveDB();
+        showToast(sessType + (rpe ? (' · RPE ' + rpe) : '') + ' 저장 완료');
+      }
+      else if(a==='toggleSessionDone'){
+        var targetSess = (db.sessions || []).find(function(s){ return String(s.id) === String(v); });
+        if (targetSess) {
+          targetSess.completed = !targetSess.completed;
+          if (targetSess.completed) state.rpePromptSessionId = targetSess.id;
+          else if (String(state.rpePromptSessionId) === String(targetSess.id)) state.rpePromptSessionId = null;
+          invalidateTodayPlan();
+          saveDB();
+          render();
+        }
+      }
+      else if(a==='setSessionFeel'){
+        var sessId = btn.dataset.id;
+        var targetSess = (db.sessions || []).find(function(s){ return String(s.id) === String(sessId); });
+        if (targetSess) {
+          var mappedRpe = FEEL_RPE_MAP[v] || 7;
+          targetSess.feel = v;
+          targetSess.rpe = mappedRpe;
+          targetSess.load = (Number(targetSess.duration) || 0) * mappedRpe;
+          state.rpePromptSessionId = null;
+          invalidateTodayPlan();
+          saveDB();
+          showToast(targetSess.type + ' · ' + v + ' (RPE ' + mappedRpe + ') 기록 완료');
+        }
+      }
+      else if(a==='closeSessionRpePrompt'){state.rpePromptSessionId=null;render();}
+      else if(a==='deleteSession'){
+        if (!confirm('이 세션을 삭제할까요?')) return;
+        db.sessions = (db.sessions || []).filter(function(s){ return String(s.id) !== String(v); });
+        if (String(state.rpePromptSessionId) === String(v)) state.rpePromptSessionId = null;
+        invalidateTodayPlan();
+        saveDB();
+        showToast('세션 삭제 완료');
+      }
+      else if(a==='toggleReason'){state.scoreReasonOpen=!state.scoreReasonOpen;render();}
+      else if(a==='toggleCaffeine'){state.caffeineCutoffOk=!state.caffeineCutoffOk;invalidateTodayPlan();render();}
+      else if(a==='startTimer'){startTimer(Number(v)||60);}
+      else if(a==='stopTimer'){if(timerInterval){clearInterval(timerInterval);timerInterval=null;}state.timerSec=0;render();}
+      else if(a==='dismissQuick'){state.quickModalOpen=false;state.quickDismissed=true;render();}
+      else if(a==='pickQuick'){state[f]=Number(v);state.quickPicked[f]=true;state.quickDir='next';if(state.quickStep<QUICK_STEPS.length-1){state.quickStep++;render();}else{state.quickModalOpen=false;state.quickDismissed=true;await saveRecord('아침 체크 저장 완료', false, 'morning');}}
+      else if(a==='prevQuick'){if(state.quickStep>0){state.quickDir='prev';state.quickStep--;}render();}
+      else if(a==='finishQuickSave'){state.quickModalOpen=false;state.quickDismissed=true;await saveRecord('아침 체크 저장 완료', false, 'morning');}
+      else if(a==='prevMonth'){state.calMonth--;if(state.calMonth<0){state.calMonth=11;state.calYear--;}render();}
+      else if(a==='nextMonth'){state.calMonth++;if(state.calMonth>11){state.calMonth=0;state.calYear++;}render();}
+      else if(a==='openSheet'){state.activeSheet=v;render();}
+      else if(a==='closeSheet'){state.activeSheet=null;render();}
+      else if(a==='openRecordDetail'){state.selectedRecordId=v;state.activeSheet='recordDetail';render();}
+      else if(a==='deleteRecord'){e.stopPropagation();if(confirm('기록을 삭제할까요?'))await deleteRecord(v);}
+      else if(a==='toggleBlockSet'){var k=btn.dataset.key,val=Number(v);db.blockSets[k]=(db.blockSets[k]===val)?val-1:val;saveDB();render();}
+      else if(a==='cyclePain'){var c=state.painLevels[v]||0;if(c>=3)delete state.painLevels[v];else state.painLevels[v]=c+1;syncTodayMorningScore();invalidateTodayPlan();render();}
+      else if(a==='cycleDoms'){var dc=state.domsLevels[v]||0;if(dc>=3)delete state.domsLevels[v];else state.domsLevels[v]=dc+1;syncTodayMorningScore();invalidateTodayPlan();render();}
+      else if(a==='toggleSupp'){state.suppsMorning=state.suppsMorning.indexOf(v)>=0?state.suppsMorning.filter(function(x){return x!==v;}):state.suppsMorning.concat(v);syncPrefs();render();}
+      else if(a==='addSupp'){var val=state.customInput.trim();if(val&&db.customMorningSupps.indexOf(val)<0){db.customMorningSupps.push(val);saveDB();}state.customInput='';render();}
+      else if(a==='addVideoPref'){var pv=state.videoPrefInput.trim();if(pv&&db.videoPrefs.indexOf(pv)<0){db.videoPrefs.push(pv);saveDB();}state.videoPrefInput='';render();}
+      else if(a==='playerLevel'){state.playerLevel=v;invalidateTodayPlan();syncPrefs();render();}
+      else if(a==='seasonMode'){state.seasonMode=v;state.phase=SEASON_PHASES[v][0];invalidateTodayPlan();syncPrefs();render();}
+      else if(a==='phase'){state.phase=v;invalidateTodayPlan();syncPrefs();render();}
+      else if(a==='position'){state.position=v;state.role=ROLES[v][0];state.style=getStylesForRole(state.role)[0].name;if(state.aiReply||db.weeklyProgramReply)state.styleNeedsRegen=true;invalidateTodayPlan();syncPrefs();render();}
+      else if(a==='role'){state.role=v;state.style=getStylesForRole(state.role)[0].name;if(state.aiReply||db.weeklyProgramReply)state.styleNeedsRegen=true;invalidateTodayPlan();syncPrefs();render();}
+      else if(a==='style'){if(state.style!==v){state.style=v;if(state.aiReply||db.weeklyProgramReply)state.styleNeedsRegen=true;invalidateTodayPlan();syncPrefs();}render();}
+      else if(a==='regenAfterStyle'){state.styleNeedsRegen=false;state.tab='coach';state.coachSub='physical';runCoach('physical', 0, true);}
+      else if(a==='dismissStyleRegen'){state.styleNeedsRegen=false;render();}
+      else if(a==='askPhysical'){if(isCoachModeStale('physical'))return;runCoach('physical', 0, true);}
+      else if(a==='askNutrition'){if(isCoachModeStale('nutrition'))return;runCoach('nutrition', 0, true);}
+      else if(a==='askWeekly'){if(isCoachModeStale('weekly'))return;runCoach('weekly', 0, true);}
+      else if(a==='copyPhysical'){if(isCoachModeStale('physical'))return;var txt=(state.checkType==='post'?state.postReviewReply:(getLatestTodayPlan()||state.aiReply||db.lastPhysicalReply||''));if(navigator.clipboard&&txt)navigator.clipboard.writeText(toPlainText(txt)).then(function(){showToast('평문 복사 완료');});}
+      else if(a==='copyBriefing'){if(navigator.clipboard)navigator.clipboard.writeText(buildBriefingText()).then(function(){showToast('브리핑 복사 완료');});}
+      else if(a==='saveReportImg'){var card=document.getElementById('weeklyReportCapture');if(card&&typeof html2canvas==='function')html2canvas(card,{backgroundColor:'#ffffff',scale:2}).then(function(c){var a=document.createElement('a');a.download='condition-briefing.png';a.href=c.toDataURL('image/png');a.click();});}
+      else if(a==='signIn'&&sb){var si=await sb.auth.signInWithPassword({email:state.authEmail.trim(),password:state.authPassword});if(!si.error&&si.data&&si.data.user){state.user=si.data.user;await syncFromCloud();}showToast(si.error?'로그인 실패':'로그인 및 기록 동기화 완료');render();}
+      else if(a==='signUp'&&sb){var su=await sb.auth.signUp({email:state.authEmail.trim(),password:state.authPassword});showToast(su.error?'회원가입 실패':'이메일 확인 후 로그인');render();}
+      else if(a==='signOut'&&sb){await sb.auth.signOut();state.user=null;render();}
+    });
+
+    (async function(){
+      state.todayRestDay = getPersistedTodayRestDay();
+      var hadMorning = hydrateToday('morning');
+      if (state.tab === 'check' && !hadMorning && !state.quickDismissed) { state.quickPicked = {}; state.quickModalOpen = true; }
+      render();
+      if (sb) {
+        try {
+          var sr = await sb.auth.getSession();
+          if (sr && sr.data && sr.data.session) { state.user = sr.data.session.user; await syncFromCloud(); }
+          render();
+        } catch (e) {}
+      }
+    })();
+  </script>
+  <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');</script>
+</body>
+</html>
