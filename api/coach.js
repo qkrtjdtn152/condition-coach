@@ -1942,12 +1942,15 @@ ${SAFETY_LINES}
 }
 
 function cleanCoachText(text) {
-  return text
+  return String(text || '')
     .replace(/\*\*/g, '')
     .replace(/\*/g, '')
     .replace(/^#+\s*/gm, '')
     .replace(/^>\s*/gm, '')
     .replace(/^\s*[-–—]{2,}\s*$/gm, '')
+    .replace(/\b이하\s+이하\b/g, '이하')
+    .replace(/RPE\s*(\d+(?:\.\d+)?)\s*이하\s*의?\s*고강도/gi, 'RPE $1 이하 회복·저강도')
+    .replace(/회복\s*우선[^\n]*고강도/g, (m) => m.replace(/고강도/g, '저강도'))
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
