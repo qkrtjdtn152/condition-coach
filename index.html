@@ -504,12 +504,13 @@
     }
 
     var PAIN_SITES = {
-      '하체/관절': ['발가락/발바닥', '발목(외측/내측)', '아킬레스건', '무릎(전방/슬개건)', '무릎(내측/외측)', '사타구니(내전근 건)', '고관절'],
+      '하체/관절': ['발가락/발바닥', '발목(외측/내측)', '아킬레스건', '종아리', '햄스트링', '허벅지 앞쪽', '무릎(전방/슬개건)', '무릎(내측/외측)', '사타구니(내전근 건)', '고관절'],
       '상체/코어·GK': ['허리(요추)', '골반/천장관절', '어깨(회전근개)', '팔꿈치', '손목', '손가락']
     };
     var BILATERAL_PAIN_SITES = [
-      '발가락/발바닥', '발목(외측/내측)', '아킬레스건', '무릎(전방/슬개건)', '무릎(내측/외측)',
-      '사타구니(내전근 건)', '고관절', '어깨(회전근개)', '팔꿈치', '손목', '손가락'
+      '발가락/발바닥', '발목(외측/내측)', '아킬레스건', '종아리', '햄스트링', '허벅지 앞쪽',
+      '무릎(전방/슬개건)', '무릎(내측/외측)', '사타구니(내전근 건)', '고관절',
+      '어깨(회전근개)', '팔꿈치', '손목', '손가락'
     ];
     function isBilateralPainSite(site) {
       return BILATERAL_PAIN_SITES.indexOf(site) >= 0;
@@ -517,8 +518,9 @@
     var DOMS_SITES = { '하체': ['종아리', '햄스트링', '대퇴사두근', '내전근', '둔근(엉덩이)'], '상체/코어': ['허리(척추기립근)', '복부/코어', '등/광배근', '어깨(삼각근)', '전완근/팔'] };
     var WORKOUT_PARTS = ['트레이닝 센터', '하체(근력/파워)', '상체(등/가슴)', '어깨/팔/손목', '코어/모빌리티', '유산소/러닝', '팀/GK 훈련'];
     var PAIN_SUB_RULES = [
-      { sites: ['무릎(전방/슬개건)', '무릎(내측/외측)'], exclude: '백 스쿼트 · 점프 착지', alt: '글루트 브릿지 · 데드 버그' },
-      { sites: ['아킬레스건', '발목(외측/내측)', '발가락/발바닥'], exclude: '플라이오메트릭 · 고강도 스프린트', alt: '고정식 사이클 · 착지 없는 근력' },
+      { sites: ['무릎(전방/슬개건)', '무릎(내측/외측)', '허벅지 앞쪽'], exclude: '백 스쿼트 · 점프 착지', alt: '글루트 브릿지 · 데드 버그' },
+      { sites: ['햄스트링'], exclude: '노르딕 컬 · 고중량 RDL · 스프린트', alt: '글루트 브릿지 · 가벼운 이완' },
+      { sites: ['아킬레스건', '발목(외측/내측)', '발가락/발바닥', '종아리'], exclude: '플라이오메트릭 · 고강도 스프린트', alt: '고정식 사이클 · 착지 없는 근력' },
       { sites: ['사타구니(내전근 건)', '고관절'], exclude: '사이드 런지 · 코펜하겐 고강도', alt: '글루트 브릿지 · 가벼운 이완' },
       { sites: ['허리(요추)', '골반/천장관절'], exclude: '바벨 데드리프트 · 고중량 스쿼트', alt: '힙 쓰러스트 · 버드독/맥길 빅3' },
       { sites: ['어깨(회전근개)', '팔꿈치', '손목', '손가락'], exclude: '오버헤드 프레스 · 딥스', alt: '데드 버그 · 글루트 브릿지(하체·코어 중심)' }
@@ -719,6 +721,7 @@
       styleNeedsRegen: false, recordChangedForCoach: false,
       nutritionChangedForCoach: false, weeklyChangedForCoach: false,
       rateLimitedNotice: false,
+      todayRestDay: false,
       eveningWeightOpen: false,
       painSide: '왼쪽',
       scoreReasonOpen: false, postDetailOpen: false, rpePromptSessionId: null,
@@ -922,7 +925,7 @@
       var painKeys = Object.keys(state.painLevels || {}).sort();
       var painSig = painKeys.map(function(k){ return k + ':' + state.painLevels[k]; }).join(',');
       var sessSig = getTodayCompletedSessions().map(function(s){ return [s.time, s.type, s.feel || '', s.duration, s.rpe, s.note || ''].join(':'); }).join(',');
-      return [getLocalDateStr(0), state.playerLevel, state.position, state.role, state.style, state.seasonMode, state.phase, state.nextMatchDate || '', sc !== null ? sc : 'null', painSig, sessSig].join('|');
+      return [getLocalDateStr(0), state.todayRestDay ? 'REST' : 'TRAIN', state.playerLevel, state.position, state.role, state.style, state.seasonMode, state.phase, state.nextMatchDate || '', sc !== null ? sc : 'null', painSig, sessSig].join('|');
     }
     function getLatestTodayPlan() {
       var plan = state.aiReply || db.lastPhysicalReply || '';
@@ -1031,6 +1034,7 @@
         state.nightModalOpen = false;
         state.sessionModalOpen = false;
         state.rpePromptSessionId = null;
+        state.todayRestDay = false;
         state.eveningWeightOpen = false;
         state.suppsMorning = [];
         db.lastPhysicalSig = '';
@@ -1149,6 +1153,7 @@
 
     function getTodayActionLine(score) {
       var phase = state.phase || '기본';
+      if (state.todayRestDay) return '오늘 휴식 · 훈련 없이 회복 처방 · ' + phase;
       var latestPlan = getLatestTodayPlan();
       if (latestPlan) {
         var sum = extractPlanSummary(latestPlan);
@@ -1263,18 +1268,23 @@
       var big3Txt = hasWeight ? ('스쿼트 ' + (state.squatKg||'-') + 'kg / 데드 ' + (state.deadliftKg||'-') + 'kg / 벤치 ' + (state.benchKg||'-') + 'kg') : '기준 중량 미입력(임의 kg 생성 금지, RPE만 제시)';
       var completedSessTxt = getTodayCompletedSessionsText();
       var yestPostRpeTxt = getYesterdayPostRpeText();
-      var offRule = state.seasonMode === 'offseason'
-        ? '비시즌은 근력·파워를 쌓는 시기야. 메인 블록은 바벨 스쿼트, 데드리프트, 벤치프레스, 풀업 같은 복합 운동 중심으로, 보조 블록에 움직임·코어·플라이오로 짜. 세션 총 시간은 75~90분 수준으로 맞추고, 점수가 낮아도 강도는 유지한 채 바퀴 수만 1바퀴 정도 살짝 줄여.'
-        : (state.seasonMode === 'inseason'
-          ? '시즌 중(' + state.phase + ')에는 "비시즌"이라는 표현을 절대 쓰지 마. 워밍업·메인·보조·마무리 본체를 유지하되 훈련 전 보강(10~15분)과 선택형 저녁 웨이트를 분리해.'
-          : '전지훈련 주기에 맞춰 강도와 볼륨을 조절해.');
+      var restRule = state.todayRestDay
+        ? '오늘은 휴식일(오늘 휴식 선택됨)이야. 훈련 없이 회복·가동성·호흡 위주로만 처방하고, 판단 문구도 회복 우선으로 맞춰.'
+        : '';
+      var offRule = state.todayRestDay
+        ? restRule
+        : (state.seasonMode === 'offseason'
+          ? '비시즌은 근력·파워를 쌓는 시기야. 메인 블록은 바벨 스쿼트, 데드리프트, 벤치프레스, 풀업 같은 복합 운동 중심으로, 보조 블록에 움직임·코어·플라이오로 짜. 세션 총 시간은 75~90분 수준으로 맞추고, 점수가 낮아도 강도는 유지한 채 바퀴 수만 1바퀴 정도 살짝 줄여.'
+          : (state.seasonMode === 'inseason'
+            ? '시즌 중(' + state.phase + ')에는 "비시즌"이라는 표현을 절대 쓰지 마. 워밍업·메인·보조·마무리 본체를 유지하되 훈련 전 보강(10~15분)과 선택형 저녁 웨이트를 분리해.'
+            : '전지훈련 주기에 맞춰 강도와 볼륨을 조절해.'));
       if (state.checkType === 'post') {
         return '[역할] EPL 1군 피지컬 코치가 선수에게 직접 말하는 구어체로 리뷰해줘. 보고서 말투(~합니다, 반영합니다) 금지. 통증 부위는 질환명 단정 금지.\n[선수 정보] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + getMdContextText() + ')\n[오늘 완료 내역] 휴식일:' + (state.isRestDay?'YES':'NO') + ' · 부위:' + partsTxt + ' · 체감:' + (state.feel||'-') + ' · RPE:' + (state.rpe||'-') + ' · 시간:' + (state.duration||'-') + '분\n[오늘 이미 완료한 세션]\n' + completedSessTxt + '\n[통증/근육통] 통증:' + formatPainMap(state.painLevels) + ' / 근육통:' + formatDomsMap(state.domsLevels) + '\n[제외/대체] ' + subTxt + '\n[최근 7일 추이] ' + getRecent7DayScoreTrend() + '\n\n판정: [적정/주의/과부하] - 코치 말투 한 줄\n다음 세션: [증량/유지/감량] - 조건 한 줄\n오늘 밤 액션: 핵심 2가지';
       }
       var seasonBodySpec = state.seasonMode === 'inseason'
         ? '오늘의 판단\n요약: 오늘은 이렇게 가자 + ' + state.phase + ' 기준 설명 + 오늘 이미 완료한 세션/전날 RPE/점수/통증 반영 이유\n워밍업 블록\n요약: 1바퀴 · 가동성·활성화 목적\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동인지 한 줄\n메인 블록\n요약: 부하·MD 기준 본체 볼륨\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동인지 한 줄\n보조 블록\n요약: 보완·예방 목적\n- 종목명 | 2~3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동인지 한 줄\n마무리 블록\n요약: 1바퀴 · 회복·이완 목적\n- 종목명 | 1바퀴×시간/횟수 | RPE | 실행 큐\n훈련 전 보강\n요약: 활성화·예방 큐\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n저녁 웨이트\n요약: 선택형\n- 종목명 | 바퀴×횟수 | RPE | 실행 큐\n주의사항\n요약: 통증 부위 주의점과 중단 기준\n내일 체크 포인트\n요약: 내일 아침 볼 지표'
         : '오늘의 판단\n요약: 오늘은 이렇게 가자 + 총 소요 시간(예: 80분) + 오늘 이미 완료한 세션/전날 RPE/점수/통증/시즌 반영 이유\n워밍업 블록\n요약: 1바퀴 · 가동성·활성화 목적과 순서 이유\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n메인 블록\n요약: 3바퀴 · 복합 운동 묶음 · 종목 사이 짧게, 바퀴 사이 길게 휴식\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n보조 블록\n요약: 3바퀴 · 움직임·코어·플라이오 보완 목적과 순서 이유\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n마무리 블록\n요약: 1바퀴 · 회복·스트레칭 목적\n- 종목명 | 1바퀴×시간/횟수 | RPE | 실행 큐\n주의사항\n요약: 통증 부위 주의점과 대체 이유\n내일 체크 포인트\n요약: 내일 아침 볼 지표';
-      return '[역할] 너는 EPL 1군 피지컬 코치야. 선수에게 직접 말하듯 자연스러운 구어체("오늘은 이렇게 가자", "~해", "~야")로 써줘. 보고서 말투 금지.\n[원칙] 1) 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. 2) 통증 부위 질환명 단정 금지. 3) ' + (hasWeight ? '기준 중량 기반 kg 표기 가능.' : '기준 중량이 없으니 kg를 절대 만들지 말고 RPE만 적어줘.') + ' 4) ' + offRule + ' 5) 점수가 낮을 때 왜 더 안 하는지(내일 점수 하락 등)와 컨디션 좋을 때 왜 강도를 올리는지 짧게 설명.\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[항목별 원점수] ' + (det.rawScoresLine || '미입력') + '\n[전날 운동 후 RPE] ' + yestPostRpeTxt + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + subTxt + '\n[기준 중량] ' + big3Txt + '\n[스타일 비중] ' + styleRule.focus + '\n[오늘 이미 완료한 세션]\n' + completedSessTxt + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[7일 추이] ' + getRecent7DayScoreTrend() + '\n\n아래 블록 제목과 형식을 그대로 써줘:\n' + seasonBodySpec;
+      return '[역할] 너는 EPL 1군 피지컬 코치야. 선수에게 직접 말하듯 자연스러운 구어체("오늘은 이렇게 가자", "~해", "~야")로 써줘. 보고서 말투 금지.\n[오늘 휴식 여부] ' + (state.todayRestDay ? 'YES (훈련 없이 회복 처방만)' : 'NO') + '\n[원칙] 1) 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. 2) 통증 부위 질환명 단정 금지. 3) ' + (hasWeight ? '기준 중량 기반 kg 표기 가능.' : '기준 중량이 없으니 kg를 절대 만들지 말고 RPE만 적어줘.') + ' 4) ' + offRule + ' 5) 점수가 낮을 때 왜 더 안 하는지(내일 점수 하락 등)와 컨디션 좋을 때 왜 강도를 올리는지 짧게 설명.\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[항목별 원점수] ' + (det.rawScoresLine || '미입력') + '\n[전날 운동 후 RPE] ' + yestPostRpeTxt + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + subTxt + '\n[기준 중량] ' + big3Txt + '\n[스타일 비중] ' + styleRule.focus + '\n[오늘 이미 완료한 세션]\n' + completedSessTxt + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[7일 추이] ' + getRecent7DayScoreTrend() + '\n\n아래 블록 제목과 형식을 그대로 써줘:\n' + seasonBodySpec;
     }
 
     function buildNutritionPrompt() {
@@ -1924,7 +1934,10 @@
         html += '<div class="surface p-5 cursor-pointer" data-action="toggleReason">'
           + '<div class="flex items-center justify-between gap-2 mb-3">'
           + '<div class="flex items-center gap-1.5 flex-wrap"><span class="text-xs font-extrabold mint-chip px-2.5 py-1 rounded-full">오늘 리포트</span>' + diffHtml + '</div>'
-          + '<button type="button" data-action="editMorning" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 shrink-0">아침 수정</button>'
+          + '<div class="flex items-center gap-1.5 shrink-0">'
+          + '<button type="button" data-action="toggleTodayRest" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold ' + (state.todayRestDay ? 'chip-rest-active' : 'bg-slate-100 border-slate-200 text-slate-700') + '">' + (state.todayRestDay ? '오늘 휴식 ✓' : '오늘 휴식') + '</button>'
+          + '<button type="button" data-action="editMorning" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700">아침 수정</button>'
+          + '</div>'
           + '</div>'
           + '<div class="flex items-baseline justify-between mb-2"><div class="flex items-baseline gap-2"><span class="text-5xl font-extrabold ' + info.color + '" data-countup-score="' + (sc !== null ? sc : 0) + '">' + (sc !== null ? sc : '--') + '</span><span class="text-base font-bold ' + info.color + '">' + info.label + '</span></div><span class="text-[11px] font-bold text-slate-400">' + (state.scoreReasonOpen ? '접기 ▲' : '점수 상세 ▼') + '</span></div>'
           + '<div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-3"><div class="h-full ' + info.bar + '" style="width:' + (sc !== null ? sc : 0) + '%"></div></div>'
@@ -2003,6 +2016,7 @@
       if(a==='tab'){state.tab=v;state.activeSheet=null;render();}
       else if(a==='themeMode'){db.themeMode=v;saveDB();applyThemeMode();render();}
       else if(a==='coachSub'){state.coachSub=v;render();}
+      else if(a==='toggleTodayRest'){e.stopPropagation();state.todayRestDay=!state.todayRestDay;invalidateTodayPlan();showToast(state.todayRestDay?'오늘 휴식 모드로 전환됐어요':'오늘 휴식 모드가 해제됐어요');}
       else if(a==='toggleEveningWeight'){state.eveningWeightOpen=!state.eveningWeightOpen;render();}
       else if(a==='editMorning'){e.stopPropagation();hydrateToday('morning');state.morningEditMode=true;state.quickStep=0;state.quickDir='next';state.quickPicked={};state.quickModalOpen=true;render();}
       else if(a==='openNightCheck'){
