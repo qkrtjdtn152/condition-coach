@@ -949,7 +949,7 @@
     function isWeeklyPlanInvalidated() { return Boolean(db.weeklyProgramReply && (state.weeklyChangedForCoach || db.lastWeeklySig !== getTodayPlanSignature())); }
     function isCoachModeStale(mode) {
       if (mode === 'nutrition') return Boolean(isNutritionPlanInvalidated() || state.rateLimitedNotice);
-      if (mode === 'weekly') return Boolean(isWeeklyPlanInvalidated() || state.rateLimitedNotice);
+      if (mode === 'weekly') return false;
       if (state.checkType === 'post') return false;
       return Boolean(state.recordChangedForCoach || isTodayPlanInvalidated() || state.rateLimitedNotice);
     }
@@ -1833,7 +1833,7 @@
           html += '<div class="surface p-4"><button type="button" data-action="askNutrition" ' + (isStaleNut ? 'disabled ' : '') + 'class="w-full py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">'+(state.nutritionLoading?'영양 분석 중...':(isStaleNut?'조건 변경 · 다시 받기 이용':'영양 코칭 받기'))+'</button></div>'+(state.nutritionReply?formatCoachPlan(state.nutritionReply,true,false,isStaleNut):'');
         } else if (state.coachSub==='weekly') {
           var isStaleWk = isCoachModeStale('weekly');
-          html += '<div class="surface p-4 flex flex-wrap gap-2"><button type="button" data-action="askWeekly" ' + (isStaleWk ? 'disabled ' : '') + 'class="flex-1 py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">'+(state.weeklyLoading?'주간 가이드 생성 중...':(isStaleWk?'조건 변경 · 다시 받기 이용':'주간 가이드 만들기'))+'</button><button type="button" data-action="toggleNoEquipment" class="px-4 py-3.5 rounded-xl border text-xs font-bold ' + (state.noEquipmentMode ? 'chip-active' : 'bg-slate-100 border-slate-200 text-slate-800') + '">' + (state.noEquipmentMode ? '도구 없음 ✓' : '도구 없음') + '</button></div>' + '<div class="surface px-3.5 py-2.5 mint-chip text-xs font-semibold leading-relaxed' + (isStaleWk ? ' stale-coach-body' : '') + '">' + escapeHtml(getCoachTopBannerText(getLatestTodayPlan() || db.weeklyProgramReply)) + '</div>' + (db.weeklyProgramReply?formatCoachPlan(db.weeklyProgramReply,false,true,isStaleWk):'');
+          html += '<div class="surface p-4 flex flex-wrap gap-2"><button type="button" data-action="askWeekly" class="flex-1 py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">'+(state.weeklyLoading?'주간 가이드 생성 중...':'주간 가이드 만들기')+'</button><button type="button" data-action="toggleNoEquipment" class="px-4 py-3.5 rounded-xl border text-xs font-bold ' + (state.noEquipmentMode ? 'chip-active' : 'bg-slate-100 border-slate-200 text-slate-800') + '">' + (state.noEquipmentMode ? '도구 없음 ✓' : '도구 없음') + '</button></div>' + '<div class="surface px-3.5 py-2.5 mint-chip text-xs font-semibold leading-relaxed' + (isStaleWk ? ' stale-coach-body' : '') + '">' + escapeHtml(getCoachTopBannerText(getLatestTodayPlan() || db.weeklyProgramReply)) + '</div>' + (db.weeklyProgramReply?formatCoachPlan(db.weeklyProgramReply,false,true,isStaleWk):'<div class="surface p-4 text-xs text-slate-500 text-center">아직 생성된 주간 가이드가 없습니다. 위 버튼을 눌러 생성하세요.</div>');
         } else {
           var vids = getRecommendedVideos();
           html += '<div class="surface p-4"><div class="flex gap-1.5"><input id="videoPrefInput" type="text" placeholder="선호 채널/키워드" value="'+escapeHtml(state.videoPrefInput)+'" class="flex-1 bg-slate-50 border rounded-xl px-3 py-2 text-xs" /><button type="button" data-action="addVideoPref" class="px-3.5 py-2 rounded-xl bg-blue-600 text-xs font-bold text-white">추가</button></div></div><div class="space-y-2.5">'+vids.map(function(v){return '<a href="'+escapeHtml(getYoutubeSearchUrl(v.query))+'" target="_blank" rel="noopener noreferrer" class="w-full surface p-4 flex justify-between items-center text-left"><span class="text-sm font-bold text-slate-900">'+escapeHtml(v.title)+'</span><span class="px-3 py-1.5 rounded-xl video-btn-neutral text-xs font-bold flex items-center gap-1">'+ICONS.film+'<span>영상</span></span></a>';}).join('')+'</div>';
@@ -2013,7 +2013,7 @@
       else if(a==='dismissStyleRegen'){state.styleNeedsRegen=false;render();}
       else if(a==='askPhysical'){if(isCoachModeStale('physical'))return;runCoach('physical', 0, true);}
       else if(a==='askNutrition'){if(isCoachModeStale('nutrition'))return;runCoach('nutrition', 0, true);}
-      else if(a==='askWeekly'){if(isCoachModeStale('weekly'))return;runCoach('weekly', 0, true);}
+      else if(a==='askWeekly'){runCoach('weekly', 0, true);}
       else if(a==='copyPhysical'){if(isCoachModeStale('physical'))return;var txt=(state.checkType==='post'?state.postReviewReply:(getLatestTodayPlan()||state.aiReply||db.lastPhysicalReply||''));if(navigator.clipboard&&txt)navigator.clipboard.writeText(toPlainText(txt)).then(function(){showToast('평문 복사 완료');});}
       else if(a==='copyBriefing'){if(navigator.clipboard)navigator.clipboard.writeText(buildBriefingText()).then(function(){showToast('브리핑 복사 완료');});}
       else if(a==='saveReportImg'){var card=document.getElementById('weeklyReportCapture');if(card&&typeof html2canvas==='function')html2canvas(card,{backgroundColor:'#ffffff',scale:2}).then(function(c){var a=document.createElement('a');a.download='condition-briefing.png';a.href=c.toDataURL('image/png');a.click();});}
