@@ -441,8 +441,9 @@ function computeBodyMetricsFromPrescription(text, prompt) {
     cardCount += 1;
     const setMatch = trimmed.match(/(\d+)\s*(?:바퀴|세트)/) || trimmed.match(/(\d+)\s*[x×*]\s*\d+/i);
     const sets = setMatch ? Math.max(1, Math.min(8, Number(setMatch[1]))) : (currentBlock === 'warmup' || currentBlock === 'finish' ? 1 : 3);
-    const minPerSet = currentBlock === 'main' ? 3.5 : currentBlock === 'aux' ? 2.5 : 1.5;
-    totalMinutes += sets * minPerSet;
+    const workPerSet = currentBlock === 'main' ? 1.2 : currentBlock === 'aux' ? 1.0 : 0.8;
+    const restPerSet = currentBlock === 'main' ? 1.5 : currentBlock === 'aux' ? 1.0 : 0.5;
+    totalMinutes += sets * (workPerSet + restPerSet);
 
     if (currentBlock === 'main' || currentBlock === 'aux') {
       const rpeMatches = [...trimmed.matchAll(/RPE\s*(\d+(?:\.\d+)?)/gi)];
@@ -468,9 +469,10 @@ function computeBodyMetricsFromPrescription(text, prompt) {
     return { hasBody: false, durationText: null, rpeRangeText: null, pctRangeText: null, maxRpe: null };
   }
 
-  const estMin = Math.max(10, Math.round((totalMinutes + 4) / 5) * 5);
-  const lowMin = Math.max(10, estMin - 5);
-  const highMin = estMin + 5;
+  const transitionBuffer = Math.min(6, Math.max(2, Math.round(cardCount * 0.5)));
+  const estMin = Math.max(12, Math.round((totalMinutes + transitionBuffer) / 5) * 5);
+  const lowMin = Math.max(10, estMin - 4);
+  const highMin = estMin + 4;
   const durationText = `${lowMin}~${highMin}분`;
 
   let rpeRangeText = null;
@@ -525,7 +527,7 @@ function syncJudgmentWithMetrics(text, metrics, isRecovery, offPolicy) {
       if (metrics.rpeRangeText) {
         line = line.replace(/RPE\s*\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?/gi, metrics.rpeRangeText);
       }
-      if (offPolicy) {
+      if (offPolicy && line.indexOf('기준)') < 0) {
         line = `${line} (${offPolicy.labelKo} 기준)`;
       }
       lines[i] = stripEmptyParens(line).trim();
@@ -538,6 +540,7 @@ function syncJudgmentWithMetrics(text, metrics, isRecovery, offPolicy) {
 
 function classifyExerciseFunction(cardName) {
   const n = String(cardName || '').toLowerCase();
+  if (/카프\s*레이즈|종아리|아킬레스/.test(n)) return 'calf';
   if (/벤치|프레스|푸시|딥스/.test(n)) return 'push';
   if (/레그\s*컬|햄스트링|노르딕/.test(n)) return 'hamstring';
   if (/스쿼트|레그프레스|월\s*싯|런지|스플릿/.test(n)) return 'squat';
@@ -549,14 +552,19 @@ function classifyExerciseFunction(cardName) {
   return 'general';
 }
 
+function isGenericBalanceReason(text) {
+  return /(?:시즌\s*중|비시즌)\s*(?:MD[-+\d]*\s*)?기준\s*전체\s*(?:균형|근력)|전체\s*균형\s*유지|무난한\s*컨디션\s*유지/i.test(String(text || ''));
+}
+
 function isReasonMatchingExerciseFunction(reasonText, cardName) {
   const r = String(reasonText || '').replace(/^근거\s*:\s*/, '').trim();
-  if (!r) return false;
+  if (!r || isGenericBalanceReason(r)) return false;
   const fn = classifyExerciseFunction(cardName);
-  if (/비시즌\s*전체\s*근력\s*균형|스위퍼형\s*GK|뒷공간\s*커버\s*스텝|발밑\s*패스/.test(r) && !/스위퍼/.test(cardName)) {
+  if (/스위퍼형\s*GK|뒷공간\s*커버\s*스텝|발밑\s*패스/.test(r) && !/스위퍼/.test(cardName)) {
     return false;
   }
   const fnPatterns = {
+    calf: /발목|종아리|제동|점프|아킬레스/,
     push: /상체\s*미는|견갑\s*안정|프레스|가슴|삼두/,
     hamstring: /햄스트링|감속|신장성|후면\s*사슬/,
     squat: /하체\s*기본|지면\s*반력|대퇴|스쿼트|착지/,
@@ -592,7 +600,7 @@ function isDuplicateReason(reasonText, seenReasons) {
     let inter = 0;
     tokens.forEach((t) => { if (prev.tokens.has(t)) inter += 1; });
     const union = tokens.size + prev.tokens.size - inter;
-    if (union > 0 && inter / union >= 0.7) return true;
+    if (union > 0 && inter / union >= 0.65) return true;
   }
   return false;
 }
@@ -611,56 +619,61 @@ function generateUniqueExerciseReason(cardName, blockName, prompt, seenReasons, 
     const painName = activeKeys.includes('knee') ? '무릎' : activeKeys.includes('shoulder') ? '어깨' : activeKeys.includes('ankle') ? '발목' : '통증 부위';
     condList.push(`${painName} 무통증 범위`);
   }
-  if (mdTag) condList.push(`${mdTag} 일정`);
-  if (offPolicy) condList.push(`${offPolicy.labelKo} 단계`);
+  if (mdTag) condList.push(`${mdTag} 주기`);
+  if (offPolicy) condList.push(`${offPolicy.labelKo}`);
   if (sig.totalLoad >= 500) condList.push(`누적 부하 ${sig.totalLoad}`);
-  condList.push(`${role} 기준`);
+  condList.push(`${role} 동선`);
 
   const templatesByFn = {
+    calf: [
+      '발목·종아리 반발력과 감속 제동을 살리려고 {c} 기준으로 넣었어.',
+      '착지·스텝 전환 시 아킬레스 부담을 줄이려 {c}에 맞춰 배치했어.',
+      '지면 접지 탄성을 깨우기 위해 {c} 안에서 구성했어.'
+    ],
     push: [
-      '상체 미는 출력과 견갑 안정성을 챙기면서 {c}로 배치했어.',
-      '프레스 동작의 어깨 정렬을 지키려고 {c}에 맞춰 넣었어.',
-      '가슴·견갑 협응을 유지하려고 {c} 기준으로 잡았어.'
+      '상체 미는 출력과 견갑 고정을 챙기면서 {c} 기준으로 넣었어.',
+      '프레스 시 어깨 정렬을 지키려고 {c}에 맞춰 배치했어.',
+      '가슴·견갑 협응을 다듬기 위해 {c} 안에서 구성했어.'
     ],
     hamstring: [
-      '햄스트링 신장성 버팀과 감속 내성을 위해 {c}로 넣었어.',
-      '스프린트 제동 시 햄스트링 부담을 줄이려 {c}에 맞춰 배치했어.',
-      '후면 햄스트링 피로 대비를 위해 {c} 기준으로 구성했어.'
+      '햄스트링 신장성 버팀과 스프린트 감속 내성을 위해 {c} 기준으로 넣었어.',
+      '빠른 제동 구간에서 햄스트링 보호를 위해 {c}에 맞춰 배치했어.',
+      '후면 햄스트링 피로 대비를 살리려 {c} 안에서 구성했어.'
     ],
     squat: [
-      '하체 기본 힘과 지면 반력을 유지하려고 {c}로 넣었어.',
-      '무릎·고관절 동시 펴는 힘을 다듬으려 {c}에 맞춰 잡았어.',
-      '착지·전환 버팀을 위해 {c} 기준으로 구성했어.'
+      '하체 기본 힘과 지면 반력을 유지하려고 {c} 기준으로 넣었어.',
+      '무릎·고관절 동시 펴는 힘을 다듬으려 {c}에 맞춰 배치했어.',
+      '착지·전환 버팀을 위해 {c} 안에서 구성했어.'
     ],
     hinge: [
-      '고관절 힌지 리듬과 후면 사슬 버팀을 위해 {c}로 넣었어.',
+      '고관절 힌지 리듬과 후면 사슬 버팀을 위해 {c} 기준으로 넣었어.',
       '허리 과신전 없이 엉덩이 뒤쪽 텐션을 살리려 {c}에 맞춰 배치했어.',
-      '후면 체인 내구성을 유지하려고 {c} 기준으로 잡았어.'
+      '후면 체인 내구성을 유지하려고 {c} 안에서 구성했어.'
     ],
     glute: [
-      '둔근 신전 출력과 골반 정렬을 맞추려 {c}로 넣었어.',
-      '엉덩이 주도 힘 전달을 깨우기 위해 {c}에 맞춰 구성했어.',
-      '골반 좌우 흔들림을 줄이려 {c} 기준으로 배치했어.'
+      '둔근 신전 출력과 골반 정렬을 맞추려 {c} 기준으로 넣었어.',
+      '엉덩이 주도 힘 전달을 깨우기 위해 {c}에 맞춰 배치했어.',
+      '골반 좌우 흔들림을 줄이려 {c} 안에서 구성했어.'
     ],
     pull: [
-      '등·견갑 당기는 힘과 상체 균형을 잡으려 {c}로 넣었어.',
-      '후면 견갑 안정화를 위해 {c}에 맞춰 넣었어.',
-      '당기는 체인과 자세 유지를 위해 {c} 기준으로 구성했어.'
+      '등·견갑 당기는 힘과 상체 균형을 잡으려 {c} 기준으로 넣었어.',
+      '후면 견갑 안정화를 위해 {c}에 맞춰 배치했어.',
+      '당기는 체인과 자세 유지를 위해 {c} 안에서 구성했어.'
     ],
     core: [
-      '몸통 흔들림을 줄이고 척추 안정성을 지키려 {c}로 넣었어.',
+      '코어 안정성과 몸통 흔들림 억제를 위해 {c} 기준으로 넣었어.',
       '복압 유지와 항회전 제어를 위해 {c}에 맞춰 배치했어.',
-      '코어 전달력을 다듬으려 {c} 기준으로 구성했어.'
+      '힘 전달 손실을 줄이려 {c} 안에서 구성했어.'
     ],
     mobility: [
-      '관절 가동 범위와 긴장 완화를 위해 {c}로 넣었어.',
+      '관절 가동 범위와 긴장 완화를 위해 {c} 기준으로 넣었어.',
       '호흡과 함께 근육 톤을 낮추려 {c}에 맞춰 배치했어.',
-      '다음 동작 준비를 위해 {c} 기준으로 구성했어.'
+      '다음 동작 준비를 위해 {c} 안에서 구성했어.'
     ],
     general: [
-      '{b} 흐름에 맞춰 {c}로 넣었어.',
-      '동작 연결과 균형 감각을 위해 {c}에 맞춰 배치했어.',
-      '불필요한 과부하 없이 {c} 기준으로 구성했어.'
+      '{b}의 연결 구간으로 {c} 기준에 맞춰 넣었어.',
+      '동작 전환과 균형 감각을 위해 {c} 기준으로 배치했어.',
+      '불필요한 피로 없이 {c} 안에서 구성했어.'
     ]
   };
 
@@ -671,54 +684,73 @@ function generateUniqueExerciseReason(cardName, blockName, prompt, seenReasons, 
     const cond = condList[(seedIndex + cIdx) % condList.length];
     for (let tIdx = 0; tIdx < bank.length; tIdx++) {
       const tpl = bank[(seedIndex + tIdx) % bank.length];
-      const text = `근거: ${tpl.replace('{c}', cond).replace('{b}', blockLabel)}`;
-      if (!isDuplicateReason(text, seenReasons)) return text;
+      const candidate = `근거: ${tpl.replace('{c}', cond).replace('{b}', blockLabel)}`;
+      if (!isDuplicateReason(candidate, seenReasons)) return candidate;
     }
   }
 
-  return `근거: ${cardName} 기능(${blockLabel} #${seedIndex + 1})을 ${condList[0]}에 맞춰 반영했어.`;
+  return `근거: ${cardName} 기능(${blockLabel} #${seedIndex + 1})을 ${condList[0]}에 맞춰 분리했어.`;
 }
 
-function reconcileExerciseReasons(text, prompt) {
+function dedupeAndGroundReasons(text, prompt) {
   const lines = String(text || '').split(/\r?\n/);
   let currentBlock = '';
   let lastCardName = '';
   const seenReasons = [];
+  const out = [];
   let cursor = 0;
 
   for (let i = 0; i < lines.length; i++) {
-    const trimmed = lines[i].trim();
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+
     if (isPhysicalBlockHeader(trimmed) || isWeeklySectionHeader(trimmed)) {
       currentBlock = trimmed;
+      out.push(rawLine);
       continue;
     }
+
     if (isExerciseCardLine(trimmed)) {
       lastCardName = trimmed.replace(/^[-*•·]\s*|\d+[.)]\s*/, '').split('|')[0].trim();
+      out.push(rawLine);
+
+      const nextTrimmed = (lines[i + 1] || '').trim();
+      if (lastCardName && !isReasonLine(nextTrimmed)) {
+        const generated = generateUniqueExerciseReason(lastCardName, currentBlock, prompt, seenReasons, cursor++);
+        out.push(generated);
+        seenReasons.push({
+          norm: normalizeNoSpace(generated.replace(/^근거\s*:\s*/, '')),
+          tokens: new Set(tokenizeReason(generated))
+        });
+      }
       continue;
     }
-    if (!isReasonLine(trimmed)) continue;
 
-    let currentLine = stripForeignPositionLeak(lines[i], prompt);
+    if (!isReasonLine(trimmed)) {
+      out.push(rawLine);
+      continue;
+    }
+
+    let currentLine = stripForeignPositionLeak(trimmed, prompt);
     if (!lastCardName) {
-      lines[i] = currentLine;
+      out.push(currentLine);
       continue;
     }
 
     const matchesFn = isReasonMatchingExerciseFunction(currentLine, lastCardName);
     const dup = isDuplicateReason(currentLine, seenReasons);
-
     if (!matchesFn || dup) {
       currentLine = generateUniqueExerciseReason(lastCardName, currentBlock, prompt, seenReasons, cursor++);
     }
 
-    lines[i] = currentLine;
+    out.push(currentLine);
     seenReasons.push({
       norm: normalizeNoSpace(currentLine.replace(/^근거\s*:\s*/, '')),
       tokens: new Set(tokenizeReason(currentLine))
     });
   }
 
-  return lines.join('\n');
+  return out.join('\n');
 }
 
 function extractMdRationale(prompt) {
@@ -1080,8 +1112,8 @@ function syncPreTrainingDurationToVolume(text) {
 }
 
 function resolveCanonicalDuration(prompt, text, mode, policy, bodyMetrics, offPolicy) {
-  if (policy && policy.active && policy.duration) return policy.duration;
   if (bodyMetrics && bodyMetrics.hasBody && bodyMetrics.durationText) return bodyMetrics.durationText;
+  if (policy && policy.active && policy.duration) return policy.duration;
   if (offPolicy && offPolicy.duration) return offPolicy.duration;
   const bodyOnly = String(text || '').replace(/훈련\s*전\s*보강\s*메뉴[\s\S]*?(?=\n(?:저녁\s*웨이트\s*메뉴|선택\s*회복\s*메뉴|워밍업\s*블록|메인\s*블록|주의사항))/i, '');
   const matches = [...bodyOnly.matchAll(/(\d{2,3})\s*(?:~|-)\s*(\d{2,3})\s*분|(\d{2,3})\s*분/g)];
@@ -1389,7 +1421,6 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
   out = sanitizeSeasonMismatchText(out, prompt);
   out = sanitizeNonExerciseSections(out, prompt);
   out = syncPreTrainingDurationToVolume(out);
-  out = reconcileExerciseReasons(out, prompt);
 
   const bodyMetrics = mode === 'weekly' ? null : computeBodyMetricsFromPrescription(out, prompt);
   if (bodyMetrics && bodyMetrics.hasBody) {
@@ -1432,6 +1463,11 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
     out = out.replace(/(오늘의 판단[^\n]*\n(?:요약\s*:\s*[^\n]*))/i, `$1${mdNote}`);
   }
 
+  out = dedupeAndGroundReasons(out, prompt);
+  if (bodyMetrics && bodyMetrics.hasBody) {
+    out = syncJudgmentWithMetrics(out, bodyMetrics, isRecovery, offPolicy);
+    out = unifyDurationText(out, canonicalDuration);
+  }
   out = sanitizeNonExerciseSections(out, prompt);
   return cleanCoachText(stripEmptyParens(out));
 }
