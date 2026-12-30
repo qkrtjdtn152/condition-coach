@@ -335,6 +335,13 @@
     ];
     var EQUIPMENT_CHIPS = ['헬스장', '덤벨·밴드', '맨몸'];
     var DURATION_CHIPS = [15, 30, 45, 60];
+    function normalizePositionPrefsWithMap(prefs) {
+  var p = normalizePositionPrefs(prefs);
+  var map = (prefs && typeof prefs.styleByPosition === 'object') ? Object.assign({}, prefs.styleByPosition) : {};
+  map[p.position] = p.style;
+  p.styleByPosition = map;
+  return p;
+    }
     function getSessionTypeOptions() {
       return state.seasonMode === 'offseason' ? SESSION_TYPES_OFFSEASON : SESSION_TYPES_INSEASON;
     }
@@ -761,7 +768,7 @@
           d.lastPrefs = Object.assign(d.lastPrefs, p.lastPrefs || {});
         }
       } catch (e) {}
-      d.lastPrefs = normalizePositionPrefs(d.lastPrefs);
+      d.lastPrefs = normalizePositionPrefsWithMap(d.lastPrefs);
       return d;
     }
     function saveDB() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {} }
