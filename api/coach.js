@@ -306,6 +306,7 @@ function stripEmptyParens(text) {
 }
 
 function isRecoveryJudgment(text, policy, offPolicy) {
+  if (policy && policy.isRecoveryCap) return true;
   if (offPolicy && offPolicy.phase === 'rest') return true;
   if (policy && policy.active && policy.tier >= 2) return true;
   const judgeMatch = String(text || '').match(/오늘의\s*판단[\s\S]*?(?=\n(?:워밍업|메인|보조|마무리|훈련\s*전\s*보강|선택\s*회복|저녁\s*웨이트|주의사항))/i);
@@ -313,18 +314,87 @@ function isRecoveryJudgment(text, policy, offPolicy) {
   return /(회복\s*우선|완전\s*휴식|디로딩|회복·가동성|회복\s*중심|가동성\s*중심)/.test(judgeText);
 }
 
+function computeUnifiedCoachPolicy(prompt) {
+  const sig = parseLoadSignals(prompt);
+  const offPolicy = computeOffseasonPolicy(prompt);
+  let tier = 0;
+  const reasons = [];
+
+  if (sig.lowReadiness) {
+    tier = Math.max(tier, 2);
+    reasons.push(`준비도 ${sig.readinessScore}점`);
+  }
+  if (sig.lowWhoop) {
+    tier = Math.max(tier, 2);
+    reasons.push(`WHOOP ${sig.whoopRecovery}%`);
+  }
+  if (sig.totalLoad >= 800 || sig.sessionCount >= 3) {
+    tier = Math.max(tier, 2);
+    reasons.push(`누적 부하 ${sig.totalLoad || '800+'}·세션 ${sig.sessionCount || 3}회`);
+  } else if (sig.totalLoad >= 500) {
+    tier = Math.max(tier, 1);
+    reasons.push(`누적 부하 ${sig.totalLoad}`);
+  }
+  if (sig.yestHighRpe && sig.sleepLow) {
+    tier = Math.min(3, Math.max(tier, 1) + 1);
+    reasons.push('전날 RPE 9+ 및 수면 부족');
+  }
+  if (sig.pain2Count >= 2) {
+    reasons.push(`2단계 통증 ${sig.pain2Count}곳`);
+  }
+
+  const isRecoveryCap = tier >= 2 || (offPolicy && offPolicy.phase === 'rest');
+  let maxRpe = offPolicy ? offPolicy.maxRpe : null;
+  let maxPct = offPolicy ? offPolicy.maxPct : null;
+  let duration = offPolicy ? offPolicy.duration : '60분';
+  let durationRange = offPolicy ? offPolicy.duration : '50~65분';
+  let focusMode = offPolicy ? offPolicy.focusMode : 'MD 기준';
+  let sessionTitle = sig.isInSeason ? '시즌 중 보강' : '전신 복합 근력';
+
+  if (tier === 1) {
+    maxRpe = maxRpe === null ? 5 : Math.min(maxRpe, 5);
+    maxPct = maxPct === null ? 60 : Math.min(maxPct, 60);
+    duration = '35분';
+    durationRange = '30~40분';
+    focusMode = '절제된 보강·가동성';
+    sessionTitle = '가동성·절제 보강';
+  }
+  if (sig.pain2Count >= 2) {
+    maxRpe = maxRpe === null ? 5 : Math.min(maxRpe, 5);
+  }
+  if (isRecoveryCap) {
+    maxRpe = maxRpe === null ? 4 : Math.min(maxRpe, 4);
+    maxPct = maxPct === null ? 45 : Math.min(maxPct, 45);
+    duration = tier >= 3 ? '20분' : '25분';
+    durationRange = tier >= 3 ? '15~25분' : '20~30분';
+    focusMode = '회복·가동성 전용';
+    sessionTitle = '회복·모빌리티';
+  }
+
+  return {
+    active: tier > 0 || sig.pain2Count >= 2 || Boolean(offPolicy && offPolicy.phase === 'rest'),
+    isRecoveryCap,
+    tier,
+    maxRpe,
+    maxPct,
+    duration,
+    durationRange,
+    focusMode,
+    sessionTitle,
+    judgmentTone: isRecoveryCap ? '회복 우선 · 강도 축소' : (tier === 1 ? '절제 유지' : '기준 유지'),
+    reasons,
+    isInSeason: sig.isInSeason,
+    offPolicy
+  };
+}
+
 function enforceOffseasonPhasePrescription(text, offPolicy, isRecovery, policy) {
   if (!offPolicy) return text;
   const lines = String(text || '').split(/\r?\n/);
   let currentBlock = '';
 
-  const loadCapPct = policy && policy.active
-    ? (policy.tier >= 2 ? 45 : policy.tier === 1 ? 60 : offPolicy.maxPct)
-    : offPolicy.maxPct;
-  const effectiveMaxPct = isRecovery ? Math.min(offPolicy.maxPct, 45) : Math.min(offPolicy.maxPct, loadCapPct);
-  const effectiveMaxRpe = isRecovery
-    ? Math.min(offPolicy.maxRpe, 4, policy && policy.maxRpe ? policy.maxRpe : 4)
-    : (policy && policy.active && policy.maxRpe ? Math.min(offPolicy.maxRpe, policy.maxRpe) : offPolicy.maxRpe);
+  const effectiveMaxPct = policy && policy.maxPct !== null ? policy.maxPct : offPolicy.maxPct;
+  const effectiveMaxRpe = policy && policy.maxRpe !== null ? policy.maxRpe : offPolicy.maxRpe;
 
   return lines.map((line) => {
     const trimmed = line.trim();
@@ -343,7 +413,7 @@ function enforceOffseasonPhasePrescription(text, offPolicy, isRecovery, policy) 
     if (!isTarget) return line;
 
     let out = line;
-    if (offPolicy.phase === 'rest' || (isRecovery && policy && policy.tier >= 2)) {
+    if (isRecovery || offPolicy.phase === 'rest') {
       out = out
         .replace(/\b\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?\s*kg\b/gi, '')
         .replace(/\(\s*의?\s*\d{2,3}\s*%\s*수준\s*\)/gi, '')
@@ -400,9 +470,9 @@ function enforceRecoveryPrescription(text, isRecovery, policy) {
         .replace(/\b\d{2,3}(?:\s*(?:~|-)\s*\d{2,3})?\s*%/g, '');
     } else {
       out = out.replace(/\b(\d{2,3})(?:\s*(?:~|-)\s*(\d{2,3}))?\s*%/g, (_, p1, p2) => {
-        const c1 = Math.min(Number(p1), 50);
+        const c1 = Math.min(Number(p1), 45);
         if (!p2) return `${c1}%`;
-        const c2 = Math.min(Number(p2), 55);
+        const c2 = Math.min(Number(p2), 45);
         return c1 === c2 ? `${c1}%` : `${c1}~${c2}%`;
       });
     }
@@ -412,8 +482,9 @@ function enforceRecoveryPrescription(text, isRecovery, policy) {
   }).join('\n');
 }
 
-function reconcilePrescriptionWeights(text, prompt) {
+function reconcilePrescriptionWeights(text, prompt, policy) {
   const baseWeights = parseBaseWeights(prompt);
+  const stripHeavy = Boolean(policy && policy.isRecoveryCap);
   const lines = String(text || '').split(/\r?\n/);
   let currentBlock = '';
   let blockSaysBodyweight = false;
@@ -441,7 +512,7 @@ function reconcilePrescriptionWeights(text, prompt) {
 
     if (!isExerciseCardLine(trimmed)) return stripEmptyParens(line);
 
-    const cardSaysBodyweight = blockSaysBodyweight || /맨몸/.test(line);
+    const cardSaysBodyweight = blockSaysBodyweight || /맨몸/.test(line) || (stripHeavy && (currentBlock === 'main' || currentBlock === 'aux' || currentBlock === 'evening'));
     if (cardSaysBodyweight) {
       let cleanCard = line
         .replace(/\b\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?\s*kg\b/gi, '')
@@ -604,8 +675,9 @@ function buildPositionFocusNote(prompt) {
   return `${role}의 실제 움직임과 전환 흐름을 중심으로 정리했어.`;
 }
 
-function syncJudgmentWithMetrics(text, metrics, isRecovery, offPolicy, prompt) {
+function syncJudgmentWithMetrics(text, metrics, isRecovery, policy, prompt) {
   if (!metrics || !metrics.hasBody) return text;
+  const offPolicy = policy && policy.offPolicy ? policy.offPolicy : null;
   const lines = String(text || '').split(/\r?\n/);
   let inJudge = false;
   const actualHighRpe = typeof metrics.maxRpe === 'number' && metrics.maxRpe >= 7 && !isRecovery;
@@ -622,11 +694,13 @@ function syncJudgmentWithMetrics(text, metrics, isRecovery, offPolicy, prompt) {
     }
     if (inJudge && /^요약\s*:/.test(trimmed)) {
       let line = lines[i];
-      if (metrics.durationText) {
-        line = line.replace(/\d{1,3}\s*(?:~|-)\s*\d{1,3}\s*분|\d{2,3}\s*분/g, metrics.durationText);
+      const targetDuration = (policy && policy.isRecoveryCap && policy.durationRange) ? policy.durationRange : metrics.durationText;
+      if (targetDuration) {
+        line = line.replace(/\d{1,3}\s*(?:~|-)\s*\d{1,3}\s*분|\d{2,3}\s*분/g, targetDuration);
       }
       if (isRecovery) {
         line = line
+          .replace(/하체\s*근력/g, policy.sessionTitle || '회복·모빌리티')
           .replace(/강도는\s*유지[^.!\n]*[.!]?/g, '강도를 낮춰 회복 위주로 가져갈게.')
           .replace(/고강도\s*유지/g, '회복 위주')
           .replace(/강도\s*유지/g, '회복 위주');
@@ -638,10 +712,12 @@ function syncJudgmentWithMetrics(text, metrics, isRecovery, offPolicy, prompt) {
       }
       if (isRecovery && offPolicy && offPolicy.phase === 'rest') {
         line = line.replace(/\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*%\s*[,·]?\s*|\d{2,3}\s*%\s*[,·]?\s*/g, '');
-      } else if (metrics.pctRangeText) {
+      } else if (metrics.pctRangeText && !isRecovery) {
         line = line.replace(/\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*%|\d{2,3}\s*%/g, metrics.pctRangeText);
       }
-      if (metrics.rpeRangeText) {
+      if (policy && policy.maxRpe !== null && policy.maxRpe !== undefined) {
+        line = line.replace(/RPE\s*\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?/gi, `RPE ${policy.maxRpe} 이하`);
+      } else if (metrics.rpeRangeText) {
         line = line.replace(/RPE\s*\d+(?:\.\d+)?(?:\s*(?:~|-)\s*\d+(?:\.\d+)?)?/gi, metrics.rpeRangeText);
       }
       if (offPolicy && line.indexOf('기준)') < 0) {
@@ -857,31 +933,27 @@ function buildPainMicroLoadGuidance(prompt) {
 }
 
 function buildSeasonAwarePrompt(prompt, mode) {
-  const policy = computeLoadCapPolicy(prompt);
-  const guardLine = policy.active
-    ? `[컨디션 경고 상한] ${policy.durationRange}, RPE ${policy.maxRpe} 이하(${policy.reasons.join(' · ')})로 제한하고 판단 문구도 회복·축소로 맞춰.`
+  const policy = computeUnifiedCoachPolicy(prompt);
+  const unifiedLine = policy.active
+    ? `[통합 처방 기준] 제목:${policy.sessionTitle} · 판단:${policy.judgmentTone} · 시간:${policy.durationRange} · RPE ${policy.maxRpe} 이하 · 주간가이드/저녁웨이트 동일 상한 적용(${policy.reasons.join(' · ')})`
     : '';
 
-  const offPolicy = computeOffseasonPolicy(prompt);
+  const offPolicy = policy.offPolicy;
   if (offPolicy) {
     const offGuide = [
       '[비시즌 단계별 강도 지침]',
-      `- 단계 이름: ${offPolicy.labelKo} (${offPolicy.focusMode})`,
-      offPolicy.phase === 'rest'
-        ? '- 휴식기는 회복·가동성 중심 저강도(RPE 4 이하, 고% 바벨 중량 금지)로 짜고 판단 문구와 처방 강도를 일치시켜.'
-        : (offPolicy.phase === 'base_strength'
-          ? `- 기초 근력/체력 단계는 ${offPolicy.maxPct}% 이하·RPE ${offPolicy.maxRpe} 이하로 판단 문구와 처방 강도를 일치시켜.`
-          : (offPolicy.phase === 'camp_prep'
-            ? `- 전지훈련 대비 단계는 ${offPolicy.maxPct}% 이하·RPE ${offPolicy.maxRpe} 이하로 짜고 판단 문구와 일치시켜.`
-            : `- 연습경기 단계는 ${offPolicy.maxPct}% 이하·RPE ${offPolicy.maxRpe} 이하로 짜고 판단 문구와 일치시켜.`)),
-      guardLine
+      `- 단계 이름: ${offPolicy.labelKo} (${policy.focusMode})`,
+      policy.isRecoveryCap
+        ? `- 회복 우선 판단: ${policy.sessionTitle}, ${policy.durationRange}, RPE ${policy.maxRpe} 이하로 통일해.`
+        : `- ${offPolicy.labelKo} 단계는 ${policy.maxPct}% 이하·RPE ${policy.maxRpe} 이하로 판단 문구와 처방 강도를 일치시켜.`,
+      unifiedLine
     ].filter(Boolean).join('\n');
     return `${prompt}\n\n${offGuide}`;
   }
 
-  if (!isInSeasonPrompt(prompt)) return guardLine ? `${prompt}\n\n${guardLine}` : prompt;
+  if (!isInSeasonPrompt(prompt)) return unifiedLine ? `${prompt}\n\n${unifiedLine}` : prompt;
   const sig = parseLoadSignals(prompt);
-  const shouldSwitchEveningToRecovery = sig.totalLoad >= 800 || sig.sessionCount >= 3 || sig.pain2Count >= 2 || /MD-1|MD\+1|MD\b/.test(prompt);
+  const shouldSwitchEveningToRecovery = policy.isRecoveryCap || sig.totalLoad >= 800 || sig.sessionCount >= 3 || sig.pain2Count >= 2 || /MD-1|MD\+1|MD\b/.test(prompt);
   const mdRationale = extractMdRationale(prompt);
   const roleCue = buildRoleStyleCue(prompt);
   const painGuidance = buildPainMicroLoadGuidance(prompt);
@@ -897,7 +969,7 @@ function buildSeasonAwarePrompt(prompt, mode) {
     `- 포지션·스타일 큐: 훈련 전 보강에 "${roleCue}".`,
     painGuidance,
     buildPositionExamplesGuide(),
-    policy.active ? `- 안전 상한: ${policy.durationRange}, RPE ${policy.maxRpe} 이하(${policy.reasons.join(' · ')})` : ''
+    unifiedLine
   ].filter(Boolean).join('\n');
 
   return `${prompt}\n\n${menuGuide}`;
@@ -1021,52 +1093,7 @@ function parseLoadSignals(prompt) {
 }
 
 function computeLoadCapPolicy(prompt) {
-  const sig = parseLoadSignals(prompt);
-  let tier = 0;
-  const reasons = [];
-
-  if (sig.lowReadiness) {
-    tier = Math.max(tier, 2);
-    reasons.push(`준비도 ${sig.readinessScore}점`);
-  }
-  if (sig.lowWhoop) {
-    tier = Math.max(tier, 2);
-    reasons.push(`WHOOP ${sig.whoopRecovery}%`);
-  }
-
-  if (sig.totalLoad >= 800 || sig.sessionCount >= 3) {
-    tier = 2;
-    reasons.push(`누적 부하 ${sig.totalLoad || '800+'}·세션 ${sig.sessionCount || 3}회`);
-  } else if (sig.totalLoad >= 500) {
-    tier = Math.max(tier, 1);
-    reasons.push(`누적 부하 ${sig.totalLoad}`);
-  }
-
-  if (sig.yestHighRpe && sig.sleepLow) {
-    tier = Math.min(3, Math.max(tier, 1) + 1);
-    reasons.push('전날 RPE 9+ 및 수면 부족');
-  }
-
-  let maxRpe = tier === 0 ? null : tier === 1 ? 5 : tier === 2 ? 4 : 3;
-  let duration = tier === 0 ? null : tier === 1 ? '35분' : tier === 2 ? '25분' : '20분';
-  let durationRange = tier === 0 ? null : tier === 1 ? '30~40분' : tier === 2 ? '20~30분' : '15~25분';
-  let focusMode = tier === 0 ? '기존 MD 곡선' : tier === 1 ? '절제된 보강·가동성' : '회복·가동성 전용';
-
-  if (sig.pain2Count >= 2) {
-    maxRpe = maxRpe === null ? 5 : Math.min(maxRpe, 5);
-    reasons.push(`2단계 통증 ${sig.pain2Count}곳`);
-  }
-
-  return {
-    active: tier > 0 || sig.pain2Count >= 2,
-    tier,
-    maxRpe,
-    duration,
-    durationRange,
-    focusMode,
-    reasons,
-    isInSeason: sig.isInSeason
-  };
+  return computeUnifiedCoachPolicy(prompt);
 }
 
 function getBlockedListForPrompt(prompt) {
@@ -1179,6 +1206,7 @@ function syncPreTrainingDurationToVolume(text) {
 }
 
 function resolveCanonicalDuration(prompt, text, mode, policy, bodyMetrics, offPolicy) {
+  if (policy && policy.isRecoveryCap && policy.durationRange) return policy.durationRange;
   if (policy && policy.active && policy.tier >= 2 && policy.duration) return policy.duration;
   if (bodyMetrics && bodyMetrics.hasBody && bodyMetrics.durationText) return bodyMetrics.durationText;
   if (policy && policy.active && policy.duration) return policy.duration;
@@ -1428,8 +1456,8 @@ function fillEmptyBlocksWithFallback(text, mode, blockedList, minCountForBlock =
 
 function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
   const blockedList = getBlockedListForPrompt(prompt);
-  const policy = computeLoadCapPolicy(prompt);
-  const offPolicy = computeOffseasonPolicy(prompt);
+  const policy = computeUnifiedCoachPolicy(prompt);
+  const offPolicy = policy.offPolicy;
   const rawLines = String(text || '').split(/\r?\n/);
   const filteredLines = [];
   let skipFollowingReason = false;
@@ -1472,20 +1500,16 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
     mode,
     blockedList,
     mode === 'weekly' ? 3 : 2,
-    offPolicy ? offPolicy.maxRpe : policy.maxRpe
+    policy.maxRpe
   );
 
   const isRecovery = mode !== 'weekly' && isRecoveryJudgment(out, policy, offPolicy);
   out = enforceRecoveryPrescription(out, isRecovery, policy);
   out = enforceOffseasonPhasePrescription(out, offPolicy, isRecovery, policy);
 
-  const effectiveMaxRpe = offPolicy
-    ? (isRecovery
-      ? Math.min(offPolicy.maxRpe, 4, policy && policy.maxRpe ? policy.maxRpe : 4)
-      : (policy && policy.active && policy.maxRpe ? Math.min(offPolicy.maxRpe, policy.maxRpe) : offPolicy.maxRpe))
-    : (isRecovery ? Math.min(policy.maxRpe || 4, 4) : policy.maxRpe);
+  const effectiveMaxRpe = policy.maxRpe;
   out = clampRpeInPrescription(out, effectiveMaxRpe);
-  out = reconcilePrescriptionWeights(out, prompt);
+  out = reconcilePrescriptionWeights(out, prompt, policy);
   out = sanitizeSeasonMismatchText(out, prompt);
   out = reconcileLowPriorRpeText(out, prompt);
   out = sanitizeNonExerciseSections(out, prompt);
@@ -1493,7 +1517,7 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
 
   const bodyMetrics = mode === 'weekly' ? null : computeBodyMetricsFromPrescription(out, prompt);
   if (bodyMetrics && bodyMetrics.hasBody) {
-    out = syncJudgmentWithMetrics(out, bodyMetrics, isRecovery, offPolicy, prompt);
+    out = syncJudgmentWithMetrics(out, bodyMetrics, isRecovery, policy, prompt);
   }
 
   const canonicalDuration = resolveCanonicalDuration(prompt, out, mode, policy, bodyMetrics, offPolicy);
@@ -1523,7 +1547,7 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
     .join('\n');
 
   if (policy.active && policy.reasons.length && !/오늘의 판단[\s\S]*?(?:누적 부하|전날 RPE|통증|준비도|WHOOP)/.test(out)) {
-    const rationale = `상한 반영 이유: ${policy.reasons.join(' · ')}라서 ${canonicalDuration} · RPE ${effectiveMaxRpe} 이하 ${policy.focusMode}으로 조율했어.`;
+    const rationale = `${policy.sessionTitle} · ${policy.reasons.join(' · ')}라서 ${canonicalDuration} · RPE ${effectiveMaxRpe} 이하 ${policy.focusMode}으로 조율했어.`;
     out = out.replace(/(오늘의 판단[^\n]*\n(?:요약\s*:\s*[^\n]*))/i, `$1 ${rationale}`);
   }
 
@@ -1534,9 +1558,10 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
 
   out = dedupeAndGroundReasons(out, prompt);
   if (bodyMetrics && bodyMetrics.hasBody) {
-    out = syncJudgmentWithMetrics(out, bodyMetrics, isRecovery, offPolicy, prompt);
+    out = syncJudgmentWithMetrics(out, bodyMetrics, isRecovery, policy, prompt);
     out = unifyDurationText(out, canonicalDuration);
   }
+  out = clampRpeInPrescription(out, effectiveMaxRpe);
   out = reconcileLowPriorRpeText(out, prompt);
   out = stripJudgmentBlockLabels(out);
   out = sanitizeNonExerciseSections(out, prompt);
@@ -1599,13 +1624,13 @@ async function callGeminiText({ apiKey, models, systemInstruction, userText, tem
 }
 
 async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, draft, temperature }) {
-  const policy = computeLoadCapPolicy(prompt);
+  const policy = computeUnifiedCoachPolicy(prompt);
   let current = enforcePainSafetyPostProcess(prompt, draft, mode);
   const blockedList = getBlockedListForPrompt(prompt);
   const conflicts = containsBlockedExercise(current, blockedList);
 
   const policyNote = policy.active
-    ? `- 컨디션 경고/누적 부하 상한: ${policy.durationRange}, RPE ${policy.maxRpe} 이하(${policy.focusMode}) 안에서만 짜고 '왜 오늘은 이만큼만 하는지' 이유를 설명해.`
+    ? `- 통합 상한: ${policy.sessionTitle}, ${policy.durationRange}, RPE ${policy.maxRpe} 이하(${policy.focusMode}) 안에서만 짜고 주간 가이드·저녁 웨이트도 같은 상한을 지켜.`
     : '';
 
   if (conflicts.length || policy.active) {
@@ -1669,7 +1694,7 @@ ${mode === 'weekly' ? '- 주간 가이드의 모든 요일/MD 항목은 최소 3
 }
 
 async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
-  const policy = computeLoadCapPolicy(prompt);
+  const policy = computeUnifiedCoachPolicy(prompt);
   const auditInstruction = `
 너는 EPL 1군 수석 피지컬 코치 겸 검수관이다.
 1차 초안을 아래 [입력 조건]과 대조해 충돌만 조용히 고쳐 최종본만 출력해.
@@ -1677,7 +1702,7 @@ async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
 1. 통증/제외 부위에 고위험 하중·압박·착지 부담이 가는 종목이 섞여 있으면 안전한 경량 대체 종목으로 교체해.
 2. '제외했다' 또는 '부담 없다'고 쓴 문장이 실제 처방과 다르면 해당 문장을 수정하거나 삭제해.
 3. mode가 weekly이고 [오늘 처방 기준]에 확정 처방이 있으면, 오늘 요일(또는 오늘 MD) 결론·강도·볼륨을 그와 맞추고 모든 요일/MD가 최소 3종목 이상인지 확인해.
-${policy.active ? `4. 컨디션 경고·누적 부하·통증 상한(${policy.durationRange}, RPE ${policy.maxRpe} 이하)을 넘지 않게 맞추고 왜 이만큼만 하는지 이유를 남겨.\n` : ''}5. 시즌 맥락과 어긋나는 '비시즌 전체 근력 균형' 문구는 시즌 중/회복 맥락에 맞게 고쳐.
+${policy.active ? `4. 통합 상한(${policy.sessionTitle}, ${policy.durationRange}, RPE ${policy.maxRpe} 이하)을 넘지 않게 맞추고 주간 가이드·저녁 웨이트도 같은 상한을 지켜.\n` : ''}5. 시즌 맥락과 어긋나는 '비시즌 전체 근력 균형' 문구는 시즌 중/회복 맥락에 맞게 고쳐.
 6. 완전 휴식/추가 운동 금지인데 저녁 웨이트를 주면 '선택 회복'으로 통일하고, 시즌 중에도 워밍업·메인·보조·마무리 본체를 유지해.
 7. 종목별 근거는 기능 사전의 기능으로만 쓰고 범용 문구·내부 용어(블록, 본체 볼륨, 실제 볼륨 기반 시간, 별도 세팅, 선택 회복 전환 사유)는 제거해. 전날 RPE 3~4는 가벼운 훈련으로 해석하고, 회복 판단이면 메인 RPE도 4 이하로 맞춰. 마크다운(*, **, #, \`, >) 금지.
 충돌이 없으면 초안의 형식과 내용을 유지해 그대로 반환해.
@@ -1712,7 +1737,7 @@ function getModeConfig(mode) {
   const SAFETY_LINES = `
 [안전선·일관성]
 - MD-5~4: 메인 75~85%, RPE≤8, 60~75분 / MD-3: 메인 65~75%, RPE≤7, 50~60분 / MD-2: 메인 60~70%, RPE≤6.5, 40~50분 / MD-1: 가동성·활성화, RPE≤5, 25~35분 / MD+1: 회복, RPE≤5 / 비시즌 휴식기: 회복·가동성 RPE≤4, 30~40분 / 기초 근력/체력: ≤70%, RPE≤6.5, 55~70분 / 전지훈련 대비: ≤82%, RPE≤7.5, 65~80분 / 연습경기: ≤88%, RPE≤8.5, 75~90분(MD 언급 금지).
-- 준비도 50 미만 또는 WHOOP 45% 이하: 비시즌이어도 20~30분, RPE≤4 회복·가동성 위주 / 누적 부하 800 이상 또는 세션 3회 이상: 추가 세션 20~30분, RPE≤4 회복·가동성만 / 500~800: 30~40분, RPE≤5 / 500 미만: 기존 MD 곡선. 전날 RPE 9+ & 수면 부족 시 1단계 하향, 통증 2단계 2곳 이상 시 RPE≤5.
+- 준비도 50 미만 또는 WHOOP 45% 이하: 비시즌이어도 20~30분, RPE≤4 회복·가동성 위주(주간 가이드·저녁 웨이트 동일 상한) / 누적 부하 800 이상 또는 세션 3회 이상: 추가 세션 20~30분, RPE≤4 회복·가동성만 / 500~800: 30~40분, RPE≤5 / 500 미만: 기존 MD 곡선. 전날 RPE 9+ & 수면 부족 시 1단계 하향, 통증 2단계 2곳 이상 시 RPE≤5.
 - 시즌 중에도 워밍업·메인·보조·마무리 본체를 유지하고, '훈련 전 보강 메뉴(실제 볼륨 기반 시간)'와 '저녁 웨이트 메뉴(선택형·부하 과다 시 선택 회복)'는 분리해.
 - 통증·제외 부위에 고위험 하중/지지가 가는 종목은 빼고 대체하되, 통증 없는 범위 경량 강화는 살려. 실제 제외한 것만 "제외했다"고 말해.
 - 이미 완료한 세션의 종류·시간·RPE·누적 부하를 먼저 반영해 추가 세션을 줄이거나 쉬게 해.
