@@ -805,6 +805,9 @@ function syncJudgmentWithMetrics(text, metrics, isRecovery, policy, prompt) {
 
 const EXERCISE_FUNCTION_DICTIONARY = [
   { pattern: /핵\s*스쿼트|핵스쿼트|hack\s*squat/i, fn: '하체 기본 힘·지면 반력.' },
+  { pattern: /러닝머신|트레드밀/, fn: '유산소 지구력과 리듬 유지.' },
+  { pattern: /인클라인\s*걷기|인클라인/, fn: '저충격 경사 유산소와 둔근·종아리 지구력.' },
+  { pattern: /자전거|사이클/, fn: '착지 부담 없는 유산소 순환과 하체 피로 해소.' },
   { pattern: /밴드\s*풀\s*아파트|풀아파트|페이스\s*풀/, fn: '어깨 뒤쪽과 등 상부를 깨우는 종목이야.' },
   { pattern: /몬스터\s*워크|몬스터워크|사이드\s*밴드\s*워크/, fn: '엉덩이 옆 근육을 깨워 무릎이 안으로 무너지지 않게 해줘.' },
   { pattern: /데드\s*버그|버드\s*독|팔로프|코어|안티/, fn: '코어 안정성.' },
@@ -834,6 +837,7 @@ function isReasonMatchingDictionaryFunction(reasonText, dictFn) {
   const d = String(dictFn || '').replace(/\.$/, '').trim();
   if (!r || !d) return false;
   if (r === d) return true;
+  if (/유산소|순환|지구력/.test(d)) return /유산소|심폐|지구력|순환|걷기|사이클/.test(r);
   if (/하체\s*기본\s*힘|지면\s*반력/.test(d)) return /하체|지면|스쿼트|대퇴/.test(r) && !/코어|몸통|척추/.test(r);
   if (/코어\s*안정성/.test(d)) return /코어|몸통|척추|복압/.test(r);
   if (/햄스트링\s*유연성/.test(d)) return /햄스트링|유연|스트레칭/.test(r);
@@ -991,6 +995,15 @@ function buildPositionExamplesGuide() {
   ].join('\n');
 }
 
+function buildCardioPoolGuide(prompt) {
+  if (!isOffseasonPrompt(prompt)) return '';
+  return [
+    '[비시즌 유산소 종목 풀 · 세션 목적에 따라 선택·강도 판단]',
+    '- 후보: 러닝머신, 인클라인 걷기, 자전거',
+    '- 투입 여부와 강도(RPE·시간)는 피로도·통증·세션 목적에 맞춰 코치가 스스로 결정해.'
+  ].join('\n');
+}
+
 function buildPainMicroLoadGuidance(prompt) {
   const text = String(prompt || '');
   const activeKeys = getActivePainKeys(text);
@@ -1021,6 +1034,7 @@ function buildSeasonAwarePrompt(prompt, mode) {
   const policy = computeUnifiedCoachPolicy(prompt);
   const roleFocus = buildRoleSpecificFocus(prompt);
   const hierarchyLine = '[시즌 강도 위계] 비시즌 강화기(최대) > 전지훈련(중간) > 시즌 중(경기 일정 연동) 순서로 유지하고, 포지션 특화(' + roleFocus + ')는 시즌과 무관하게 반영해.';
+  const cardioLine = buildCardioPoolGuide(prompt);
   const unifiedLine = policy.active
     ? `[통합 처방 기준] 제목:${policy.sessionTitle} · 판단:${policy.judgmentTone} · 시간:${policy.durationRange} · RPE ${policy.maxRpe} 이하 · 주간가이드/저녁웨이트 동일 상한 적용(${policy.reasons.join(' · ')})`
     : '';
@@ -1033,6 +1047,7 @@ function buildSeasonAwarePrompt(prompt, mode) {
       policy.isRecoveryCap
         ? `- 회복 우선 판단: ${policy.sessionTitle}, ${policy.durationRange}, RPE ${policy.maxRpe} 이하로 통일해.`
         : `- ${offPolicy.labelKo} 단계는 ${policy.maxPct}% 이하·RPE ${policy.maxRpe} 이하로 판단 문구와 처방 강도를 일치시켜.`,
+      cardioLine,
       hierarchyLine,
       unifiedLine
     ].filter(Boolean).join('\n');
@@ -1040,7 +1055,7 @@ function buildSeasonAwarePrompt(prompt, mode) {
   }
 
   if (!isInSeasonPrompt(prompt)) {
-    return [prompt, hierarchyLine, unifiedLine].filter(Boolean).join('\n\n');
+    return [prompt, cardioLine, hierarchyLine, unifiedLine].filter(Boolean).join('\n\n');
   }
   const sig = parseLoadSignals(prompt);
   const shouldSwitchEveningToRecovery = policy.isRecoveryCap || sig.totalLoad >= 800 || sig.sessionCount >= 3 || sig.pain2Count >= 2 || /MD-1|MD\+1|MD\b/.test(prompt);
@@ -1113,25 +1128,31 @@ const PAIN_SITE_MATCHERS = [
   { key: 'ankle', pattern: /발목|아킬레스/ }
 ];
 
+const CARDIO_POOL_LINES = [
+  '- 인클라인 걷기 | 15분 | RPE 4 | 경사·속도를 낮춰 저충격 지구력을 채워',
+  '- 자전거 | 15분 | RPE 4 | 착지 부담 없이 하체 순환과 피로 해소에 집중해',
+  '- 러닝머신 | 20분 | RPE 5 | 일정 리듬으로 유산소 베이스를 유지해'
+];
+
 const BLOCK_SAFE_CANDIDATES = {
   warmup: [
     '- 누운 호흡 | 1바퀴×5회 | 맨몸 RPE 2 | 갈비뼈 좌우 확장과 복식 호흡으로 긴장을 내려',
-    '- 골반 틸트 모빌리티 | 1바퀴×10회 | 맨몸 RPE 3 | 허리 과신전 없이 골반 앞뒤 기울기만 부드럽게 움직여',
-    '- 발목 서클·펌핑 | 1바퀴×10회 | 맨몸 RPE 3 | 가동 범위를 부드럽게 열어'
+    '- 인클라인 걷기 | 10분 | RPE 3 | 가벼운 경사로 체온과 관절 가동을 먼저 올려',
+    '- 골반 틸트 모빌리티 | 1바퀴×10회 | 맨몸 RPE 3 | 허리 과신전 없이 골반 앞뒤 기울기만 부드럽게 움직여'
   ],
   main: [
     '- 글루트 브릿지 | 3바퀴×12회 | 맨몸 RPE 4 | 골반 중립 유지하며 둔근 힘으로만 천천히 들어 올려',
     '- 데드 버그 | 3바퀴×8회 | 맨몸 RPE 4 | 허리가 뜨지 않게 복압을 잡고 반대 팔·다리만 제어해',
-    '- 힙 힌지 호흡 드릴 | 3바퀴×10회 | 맨몸 RPE 4 | 무릎 잠그지 말고 엉덩이 뒤쪽 텐션만 느끼며 펴'
+    '- 자전거 | 15분 | RPE 4 | 착지 부담 없이 하체 순환과 피로 해소에 집중해'
   ],
   aux: [
+    '- 인클라인 걷기 | 15분 | RPE 4 | 경사·속도를 낮춰 저충격 지구력을 채워',
     '- 데드 버그 | 2바퀴×8회 | 맨몸 RPE 3 | 호흡을 끊지 않고 몸통 흔들림 없이 유지해',
-    '- 글루트 브릿지 | 2바퀴×12회 | 맨몸 RPE 3 | 상단 1초 멈춤으로 둔근 자극만 깔끔하게 챙겨',
     '- 누운 고관절 외회전 스트레칭 | 2바퀴×30초 | 맨몸 RPE 3 | 통증 없는 범위에서 고관절 바깥쪽만 풀어'
   ],
   finish: [
-    '- 누운 호흡 | 1바퀴×5회 | 맨몸 RPE 2 | 날숨을 길게 가져가며 심박과 근육 긴장을 낮춰',
-    '- 햄스트링 가벼운 이완 | 1바퀴×30초 | 맨몸 RPE 3 | 반동 없이 당기는 느낌이 오기 직전까지만 유지해'
+    '- 자전거 | 10분 | RPE 3 | 낮은 저항으로 쿨다운하며 젖산과 긴장을 털어',
+    '- 누운 호흡 | 1바퀴×5회 | 맨몸 RPE 2 | 날숨을 길게 가져가며 심박과 근육 긴장을 낮춰'
   ]
 };
 
@@ -1514,6 +1535,7 @@ function fillEmptyBlocksWithFallback(text, mode, blockedList, minCountForBlock =
       const poolKey = resolveBlockPoolKey(currentHeader, mode);
       const poolOrder = [
         ...(BLOCK_SAFE_CANDIDATES[poolKey] || []),
+        ...CARDIO_POOL_LINES,
         ...BLOCK_SAFE_CANDIDATES.main,
         ...BLOCK_SAFE_CANDIDATES.aux,
         ...BLOCK_SAFE_CANDIDATES.warmup,
@@ -1741,6 +1763,9 @@ async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, dra
   const policyNote = policy.active
     ? `- 통합 상한: ${policy.sessionTitle}, ${policy.durationRange}, RPE ${policy.maxRpe} 이하(${policy.focusMode}) 안에서만 짜고 주간 가이드·저녁 웨이트도 같은 상한을 지켜.`
     : '';
+  const cardioNote = isOffseasonPrompt(prompt)
+    ? '- 비시즌 세션 목적에 따라 러닝머신·인클라인 걷기·자전거 중 필요한 유산소를 자연스럽게 섞어(투입 여부와 강도는 코치 판단).'
+    : '';
 
   if (conflicts.length || policy.active) {
     const conflictSummary = conflicts.length
@@ -1751,7 +1776,7 @@ async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, dra
 처방 목록에서 통증 부위 금지 운동과 겹치는 항목을 빼고 대체 운동으로 다시 작성해.
 - 워밍업·메인·보조·마무리 본체를 유지하되 훈련 전 보강 메뉴·저녁 웨이트 메뉴는 분리해.
 - 비시즌 강화기(최대) > 전지훈련(중간) > 시즌 중(경기 일정 연동) 강도 순서를 지키고, 포지션 특화(${buildRoleSpecificFocus(prompt)})는 시즌과 무관하게 반영해.
-- 점수가 50 미만이나 WHOOP 회복도가 낮거나 누적 부하가 높으면 비시즌이어도 강도와 RPE 상한을 낮춰.
+${cardioNote ? `${cardioNote}\n` : ''}- 점수가 50 미만이나 WHOOP 회복도가 낮거나 누적 부하가 높으면 비시즌이어도 강도와 RPE 상한을 낮춰.
 - 종목별 근거는 기능 사전의 기능으로만 쓰고 포지션·주기 템플릿은 오늘의 판단에만 한 번 써.
 - 기준 중량이 있는 종목만 %와 실제 kg를 일치시켜 쓰고, 기준 중량이 없는 종목은 kg 대신 RPE만 써.
 - 주의사항에는 허용 범위와 중단 신호(날카로운 통증·붓기·저림 시 즉시 중단 및 의료진 확인)를 구분해 적어.
