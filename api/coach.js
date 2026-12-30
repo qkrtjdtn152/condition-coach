@@ -441,7 +441,7 @@ function computeBodyMetricsFromPrescription(text, prompt) {
     cardCount += 1;
     const setMatch = trimmed.match(/(\d+)\s*(?:바퀴|세트)/) || trimmed.match(/(\d+)\s*[x×*]\s*\d+/i);
     const sets = setMatch ? Math.max(1, Math.min(8, Number(setMatch[1]))) : (currentBlock === 'warmup' || currentBlock === 'finish' ? 1 : 3);
-    const workPerSet = currentBlock === 'main' ? 1.2 : currentBlock === 'aux' ? 1.0 : 0.8;
+    const workPerSet = currentBlock === 'main' ? 1.0 : currentBlock === 'aux' ? 0.8 : 0.6;
     const restPerSet = currentBlock === 'main' ? 1.5 : currentBlock === 'aux' ? 1.0 : 0.5;
     totalMinutes += sets * (workPerSet + restPerSet);
 
@@ -469,10 +469,10 @@ function computeBodyMetricsFromPrescription(text, prompt) {
     return { hasBody: false, durationText: null, rpeRangeText: null, pctRangeText: null, maxRpe: null };
   }
 
-  const transitionBuffer = Math.min(6, Math.max(2, Math.round(cardCount * 0.5)));
-  const estMin = Math.max(12, Math.round((totalMinutes + transitionBuffer) / 5) * 5);
-  const lowMin = Math.max(10, estMin - 4);
-  const highMin = estMin + 4;
+  const transitionBuffer = Math.min(5, Math.max(1, Math.round(cardCount * 0.4)));
+  const exactMin = Math.max(8, Math.round(totalMinutes + transitionBuffer));
+  const lowMin = Math.max(8, exactMin - 3);
+  const highMin = exactMin + 4;
   const durationText = `${lowMin}~${highMin}분`;
 
   let rpeRangeText = null;
@@ -493,7 +493,15 @@ function computeBodyMetricsFromPrescription(text, prompt) {
   return { hasBody: true, durationText, rpeRangeText, pctRangeText, maxRpe };
 }
 
-function syncJudgmentWithMetrics(text, metrics, isRecovery, offPolicy) {
+function buildPositionFocusNote(prompt) {
+  const role = extractPromptRoleLabel(prompt);
+  if (/GK|골키퍼/i.test(role) && /스위퍼/.test(prompt)) {
+    return '스위퍼형 GK는 높은 라인·뒷공간 커버 전환을 기준으로 한 번만 짚어.';
+  }
+  return `${role} 실제 움직임·전환 흐름을 기준으로 한 번만 짚어.`;
+}
+
+function syncJudgmentWithMetrics(text, metrics, isRecovery, offPolicy, prompt) {
   if (!metrics || !metrics.hasBody) return text;
   const lines = String(text || '').split(/\r?\n/);
   let inJudge = false;
@@ -530,6 +538,9 @@ function syncJudgmentWithMetrics(text, metrics, isRecovery, offPolicy) {
       if (offPolicy && line.indexOf('기준)') < 0) {
         line = `${line} (${offPolicy.labelKo} 기준)`;
       }
+      if (prompt && !/뒷공간\s*커버|높은\s*라인|전환\s*흐름/.test(line)) {
+        line = `${line} ${buildPositionFocusNote(prompt)}`;
+      }
       lines[i] = stripEmptyParens(line).trim();
       break;
     }
@@ -548,31 +559,33 @@ function classifyExerciseFunction(cardName) {
   if (/힙\s*쓰러스트|브릿지/.test(n)) return 'glute';
   if (/로우|풀업|친업|랫풀|페이스\s*풀/.test(n)) return 'pull';
   if (/플랭크|데드\s*버그|버드\s*독|팔로프|코어|안티/.test(n)) return 'core';
-  if (/호흡|모빌리티|스트레칭|이완|서클|폼롤러/.test(n)) return 'mobility';
+  if (/호흡|복식/.test(n)) return 'breath';
+  if (/모빌리티|스트레칭|이완|서클|폼롤러/.test(n)) return 'mobility';
   return 'general';
 }
 
 function isGenericBalanceReason(text) {
-  return /(?:시즌\s*중|비시즌)\s*(?:MD[-+\d]*\s*)?기준\s*전체\s*(?:균형|근력)|전체\s*균형\s*유지|무난한\s*컨디션\s*유지/i.test(String(text || ''));
+  return /(?:시즌\s*중|비시즌)\s*(?:MD[-+\d]*\s*)?기준\s*전체\s*(?:균형|근력)|전체\s*균형\s*유지|무난한\s*컨디션\s*유지|동선\s*기준|주기\s*기준/i.test(String(text || ''));
 }
 
 function isReasonMatchingExerciseFunction(reasonText, cardName) {
   const r = String(reasonText || '').replace(/^근거\s*:\s*/, '').trim();
   if (!r || isGenericBalanceReason(r)) return false;
   const fn = classifyExerciseFunction(cardName);
-  if (/스위퍼형\s*GK|뒷공간\s*커버\s*스텝|발밑\s*패스/.test(r) && !/스위퍼/.test(cardName)) {
+  if (/스위퍼형\s*GK|뒷공간\s*커버\s*스텝|발밑\s*패스|MD[-+\d]+/i.test(r) && !/스위퍼/.test(cardName)) {
     return false;
   }
   const fnPatterns = {
     calf: /발목|종아리|제동|점프|아킬레스/,
-    push: /상체\s*미는|견갑\s*안정|프레스|가슴|삼두/,
-    hamstring: /햄스트링|감속|신장성|후면\s*사슬/,
+    push: /상체\s*미는|견갑|프레스|가슴|삼두/,
+    hamstring: /햄스트링|감속|신장성|후면/,
     squat: /하체\s*기본|지면\s*반력|대퇴|스쿼트|착지/,
-    hinge: /힌지|후면\s*사슬|기립근|rdl|데드/,
-    glute: /둔근|골반\s*정렬|신전|브릿지/,
-    pull: /등|견갑\s*당기|전완|로우|풀업/,
-    core: /몸통|척추|코어|복압|항회전/,
-    mobility: /가동|이완|긴장\s*완화|호흡|관절/
+    hinge: /힌지|후면|기립근|rdl|데드/,
+    glute: /둔근|골반|신전|브릿지/,
+    pull: /등|견갑|당기|전완|로우|풀업/,
+    core: /코어|몸통|척추|복압|항회전/,
+    breath: /호흡|이완|횡격막|갈비뼈/,
+    mobility: /가동|이완|긴장|관절|폼롤러/
   };
   if (fn !== 'general' && fnPatterns[fn] && !fnPatterns[fn].test(r)) {
     return false;
@@ -594,107 +607,76 @@ function isDuplicateReason(reasonText, seenReasons) {
   if (seenReasons.some((s) => s.norm === norm)) return true;
 
   const tokens = new Set(tokenizeReason(reasonText));
-  if (tokens.size < 3) return false;
+  if (tokens.size < 2) return false;
 
   for (const prev of seenReasons) {
     let inter = 0;
     tokens.forEach((t) => { if (prev.tokens.has(t)) inter += 1; });
     const union = tokens.size + prev.tokens.size - inter;
-    if (union > 0 && inter / union >= 0.65) return true;
+    if (union > 0 && inter / union >= 0.6) return true;
   }
   return false;
 }
 
-function generateUniqueExerciseReason(cardName, blockName, prompt, seenReasons, seedIndex) {
-  const role = extractPromptRoleLabel(prompt);
-  const activeKeys = getActivePainKeys(prompt);
-  const sig = parseLoadSignals(prompt);
-  const mdMatch = String(prompt || '').match(/MD([+-]\d+)?/i);
-  const mdTag = mdMatch ? `MD${mdMatch[1] || ''}` : '';
-  const offPolicy = computeOffseasonPolicy(prompt);
+function generateUniqueExerciseReason(cardName, seenReasons, seedIndex) {
   const fn = classifyExerciseFunction(cardName);
-
-  const condList = [];
-  if (activeKeys.length) {
-    const painName = activeKeys.includes('knee') ? '무릎' : activeKeys.includes('shoulder') ? '어깨' : activeKeys.includes('ankle') ? '발목' : '통증 부위';
-    condList.push(`${painName} 무통증 범위`);
-  }
-  if (mdTag) condList.push(`${mdTag} 주기`);
-  if (offPolicy) condList.push(`${offPolicy.labelKo}`);
-  if (sig.totalLoad >= 500) condList.push(`누적 부하 ${sig.totalLoad}`);
-  condList.push(`${role} 동선`);
-
-  const templatesByFn = {
+  const bankByFn = {
     calf: [
-      '발목·종아리 반발력과 감속 제동을 살리려고 {c} 기준으로 넣었어.',
-      '착지·스텝 전환 시 아킬레스 부담을 줄이려 {c}에 맞춰 배치했어.',
-      '지면 접지 탄성을 깨우기 위해 {c} 안에서 구성했어.'
+      '근거: 발목·점프 반발력과 감속 제동.',
+      '근거: 종아리 탄성 유지와 아킬레스 부하 분산.'
     ],
     push: [
-      '상체 미는 출력과 견갑 고정을 챙기면서 {c} 기준으로 넣었어.',
-      '프레스 시 어깨 정렬을 지키려고 {c}에 맞춰 배치했어.',
-      '가슴·견갑 협응을 다듬기 위해 {c} 안에서 구성했어.'
+      '근거: 상체 미는 출력과 견갑 안정성.',
+      '근거: 프레스 동작의 어깨 정렬 유지.'
     ],
     hamstring: [
-      '햄스트링 신장성 버팀과 스프린트 감속 내성을 위해 {c} 기준으로 넣었어.',
-      '빠른 제동 구간에서 햄스트링 보호를 위해 {c}에 맞춰 배치했어.',
-      '후면 햄스트링 피로 대비를 살리려 {c} 안에서 구성했어.'
+      '근거: 햄스트링 감속과 신장성 내성.',
+      '근거: 후면 햄스트링 제동 버팀.'
     ],
     squat: [
-      '하체 기본 힘과 지면 반력을 유지하려고 {c} 기준으로 넣었어.',
-      '무릎·고관절 동시 펴는 힘을 다듬으려 {c}에 맞춰 배치했어.',
-      '착지·전환 버팀을 위해 {c} 안에서 구성했어.'
+      '근거: 하체 기본 힘과 지면 반력.',
+      '근거: 무릎·고관절 동시 펴는 출력.'
     ],
     hinge: [
-      '고관절 힌지 리듬과 후면 사슬 버팀을 위해 {c} 기준으로 넣었어.',
-      '허리 과신전 없이 엉덩이 뒤쪽 텐션을 살리려 {c}에 맞춰 배치했어.',
-      '후면 체인 내구성을 유지하려고 {c} 안에서 구성했어.'
+      '근거: 고관절 힌지와 후면 사슬 버팀.',
+      '근거: 엉덩이 뒤쪽 텐션 유지.'
     ],
     glute: [
-      '둔근 신전 출력과 골반 정렬을 맞추려 {c} 기준으로 넣었어.',
-      '엉덩이 주도 힘 전달을 깨우기 위해 {c}에 맞춰 배치했어.',
-      '골반 좌우 흔들림을 줄이려 {c} 안에서 구성했어.'
+      '근거: 둔근 신전 출력과 골반 정렬.',
+      '근거: 골반 좌우 흔들림 억제.'
     ],
     pull: [
-      '등·견갑 당기는 힘과 상체 균형을 잡으려 {c} 기준으로 넣었어.',
-      '후면 견갑 안정화를 위해 {c}에 맞춰 배치했어.',
-      '당기는 체인과 자세 유지를 위해 {c} 안에서 구성했어.'
+      '근거: 등·견갑 당기는 힘과 자세 유지.',
+      '근거: 후면 견갑 고정력.'
     ],
     core: [
-      '코어 안정성과 몸통 흔들림 억제를 위해 {c} 기준으로 넣었어.',
-      '복압 유지와 항회전 제어를 위해 {c}에 맞춰 배치했어.',
-      '힘 전달 손실을 줄이려 {c} 안에서 구성했어.'
+      '근거: 코어 안정성과 몸통 흔들림 억제.',
+      '근거: 복압 유지와 항회전 제어.'
+    ],
+    breath: [
+      '근거: 호흡·이완과 교감 긴장 완화.',
+      '근거: 갈비뼈 확장과 횡격막 리듬 회복.'
     ],
     mobility: [
-      '관절 가동 범위와 긴장 완화를 위해 {c} 기준으로 넣었어.',
-      '호흡과 함께 근육 톤을 낮추려 {c}에 맞춰 배치했어.',
-      '다음 동작 준비를 위해 {c} 안에서 구성했어.'
+      '근거: 관절 가동 범위와 근막 이완.',
+      '근거: 뭉친 부위 톤 낮추기.'
     ],
     general: [
-      '{b}의 연결 구간으로 {c} 기준에 맞춰 넣었어.',
-      '동작 전환과 균형 감각을 위해 {c} 기준으로 배치했어.',
-      '불필요한 피로 없이 {c} 안에서 구성했어.'
+      '근거: 기본 움직임 연결과 균형.',
+      '근거: 동작 제어력 유지.'
     ]
   };
 
-  const bank = templatesByFn[fn] || templatesByFn.general;
-  const blockLabel = blockName || '본체';
-
-  for (let cIdx = 0; cIdx < condList.length; cIdx++) {
-    const cond = condList[(seedIndex + cIdx) % condList.length];
-    for (let tIdx = 0; tIdx < bank.length; tIdx++) {
-      const tpl = bank[(seedIndex + tIdx) % bank.length];
-      const candidate = `근거: ${tpl.replace('{c}', cond).replace('{b}', blockLabel)}`;
-      if (!isDuplicateReason(candidate, seenReasons)) return candidate;
-    }
+  const bank = bankByFn[fn] || bankByFn.general;
+  for (let i = 0; i < bank.length; i++) {
+    const candidate = bank[(seedIndex + i) % bank.length];
+    if (!isDuplicateReason(candidate, seenReasons)) return candidate;
   }
-
-  return `근거: ${cardName} 기능(${blockLabel} #${seedIndex + 1})을 ${condList[0]}에 맞춰 분리했어.`;
+  return `근거: ${cardName} 기능 유지 (${seedIndex + 1}).`;
 }
 
 function dedupeAndGroundReasons(text, prompt) {
   const lines = String(text || '').split(/\r?\n/);
-  let currentBlock = '';
   let lastCardName = '';
   const seenReasons = [];
   const out = [];
@@ -705,7 +687,6 @@ function dedupeAndGroundReasons(text, prompt) {
     const trimmed = rawLine.trim();
 
     if (isPhysicalBlockHeader(trimmed) || isWeeklySectionHeader(trimmed)) {
-      currentBlock = trimmed;
       out.push(rawLine);
       continue;
     }
@@ -716,7 +697,7 @@ function dedupeAndGroundReasons(text, prompt) {
 
       const nextTrimmed = (lines[i + 1] || '').trim();
       if (lastCardName && !isReasonLine(nextTrimmed)) {
-        const generated = generateUniqueExerciseReason(lastCardName, currentBlock, prompt, seenReasons, cursor++);
+        const generated = generateUniqueExerciseReason(lastCardName, seenReasons, cursor++);
         out.push(generated);
         seenReasons.push({
           norm: normalizeNoSpace(generated.replace(/^근거\s*:\s*/, '')),
@@ -740,7 +721,7 @@ function dedupeAndGroundReasons(text, prompt) {
     const matchesFn = isReasonMatchingExerciseFunction(currentLine, lastCardName);
     const dup = isDuplicateReason(currentLine, seenReasons);
     if (!matchesFn || dup) {
-      currentLine = generateUniqueExerciseReason(lastCardName, currentBlock, prompt, seenReasons, cursor++);
+      currentLine = generateUniqueExerciseReason(lastCardName, seenReasons, cursor++);
     }
 
     out.push(currentLine);
@@ -1054,7 +1035,7 @@ function resolveBlockPoolKey(header, mode) {
 }
 
 function estimateVolumeBasedDuration(cards) {
-  if (!cards.length) return '2~3분';
+  if (!cards.length) return '1~2분';
   let totalMinutes = 0;
 
   for (const card of cards) {
@@ -1062,18 +1043,18 @@ function estimateVolumeBasedDuration(cards) {
     const setMatch = s.match(/(\d+)\s*(?:바퀴|세트)/) || s.match(/(\d+)\s*[x×*]\s*\d+/i);
     const sets = setMatch ? Math.max(1, Math.min(8, Number(setMatch[1]))) : 1;
     const repMatch = s.match(/(?:바퀴|세트|[x×*])\s*[×x*]?\s*(\d+)\s*(?:회|초)/i);
-    const reps = repMatch ? Math.max(1, Number(repMatch[1])) : 8;
+    const reps = repMatch ? Math.max(1, Number(repMatch[1])) : 6;
     const isSec = /초/.test(s);
-    const workMin = isSec ? (sets * reps) / 60 : (sets * reps * 3) / 60;
-    totalMinutes += Math.max(1.2, workMin + sets * 0.5);
+    const workMin = isSec ? (sets * reps) / 60 : (sets * reps * 2.5) / 60;
+    totalMinutes += workMin + sets * 0.4;
   }
 
-  totalMinutes += Math.max(0, cards.length - 1) * 0.5;
-  if (totalMinutes <= 3.5) return '2~3분';
-  if (totalMinutes <= 6) return '4~6분';
-  if (totalMinutes <= 9) return '6~9분';
-  if (totalMinutes <= 15) return '10~15분';
-  return `${Math.min(25, Math.round(totalMinutes))}분`;
+  totalMinutes += Math.max(0, cards.length - 1) * 0.3;
+  if (totalMinutes <= 2.5) return '1~2분';
+  if (totalMinutes <= 4.5) return '2~4분';
+  if (totalMinutes <= 7.5) return '5~7분';
+  if (totalMinutes <= 12) return '8~12분';
+  return `${Math.min(20, Math.round(totalMinutes))}분`;
 }
 
 function syncPreTrainingDurationToVolume(text) {
@@ -1424,7 +1405,7 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
 
   const bodyMetrics = mode === 'weekly' ? null : computeBodyMetricsFromPrescription(out, prompt);
   if (bodyMetrics && bodyMetrics.hasBody) {
-    out = syncJudgmentWithMetrics(out, bodyMetrics, isRecovery, offPolicy);
+    out = syncJudgmentWithMetrics(out, bodyMetrics, isRecovery, offPolicy, prompt);
   }
 
   const canonicalDuration = resolveCanonicalDuration(prompt, out, mode, policy, bodyMetrics, offPolicy);
@@ -1465,7 +1446,7 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
 
   out = dedupeAndGroundReasons(out, prompt);
   if (bodyMetrics && bodyMetrics.hasBody) {
-    out = syncJudgmentWithMetrics(out, bodyMetrics, isRecovery, offPolicy);
+    out = syncJudgmentWithMetrics(out, bodyMetrics, isRecovery, offPolicy, prompt);
     out = unifyDurationText(out, canonicalDuration);
   }
   out = sanitizeNonExerciseSections(out, prompt);
@@ -1547,7 +1528,7 @@ async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, dra
 - 워밍업·메인·보조·마무리 본체를 유지하되 훈련 전 보강 메뉴·저녁 웨이트 메뉴는 분리해.
 - 비시즌 단계 이름은 휴식기, 기초 근력/체력, 전지훈련 대비, 연습경기로 통일하고 판단 문구와 처방 강도를 일치시켜.
 - 누적 부하가 높으면 모든 단계에서 강도와 RPE 상한을 낮춰.
-- 종목별 근거는 그 종목 기능과 선수 조건(통증·포지션·MD·누적 부하)에 연결하고 중복·타 포지션 문구를 피해야 해.
+- 종목별 근거는 그 종목 기능 하나로만 쓰고 포지션·주기 템플릿은 오늘의 판단에만 한 번 써.
 - 기준 중량이 있는 종목만 %와 실제 kg를 일치시켜 쓰고, 기준 중량이 없는 종목은 kg 대신 RPE만 써.
 - 주의사항에는 허용 범위와 중단 신호(날카로운 통증·붓기·저림 시 즉시 중단 및 의료진 확인)를 구분해 적어.
 ${policyNote ? `${policyNote}\n` : ''}- '배제했다', '부담 없다'는 표현은 실제 처방 목록에 해당 종목·하중이 없을 때만 써.
@@ -1608,7 +1589,7 @@ async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
 3. mode가 weekly이고 [오늘 처방 기준]에 확정 처방이 있으면, 오늘 요일(또는 오늘 MD) 결론·강도·볼륨을 그와 맞추고 모든 요일/MD가 최소 3종목 이상인지 확인해.
 ${policy.active ? `4. 누적 부하·통증 상한(${policy.durationRange}, RPE ${policy.maxRpe} 이하)을 넘지 않게 맞추고 왜 이만큼만 하는지 이유를 남겨.\n` : ''}5. 시즌 맥락과 어긋나는 '비시즌 전체 근력 균형' 문구는 시즌 중/회복 맥락에 맞게 고쳐.
 6. 완전 휴식/추가 운동 금지인데 저녁 웨이트를 주면 '선택 회복'으로 통일하고, 시즌 중에도 워밍업·메인·보조·마무리 본체를 유지해.
-7. 종목별 근거는 종목 기능·선수 조건과 맞고 중복·타 포지션 문구가 없어야 해. 판단 문구의 강도 표현은 실제 처방 RPE와 일치시켜. 빈 괄호 ()는 제거해. 마크다운(*, **, #, \`, >) 금지.
+7. 종목별 근거는 종목 기능 하나로만 쓰고 포지션·주기 템플릿은 오늘의 판단에만 남겨. 판단 문구의 강도 표현은 실제 처방 RPE와 일치시켜. 빈 괄호 ()는 제거해. 마크다운(*, **, #, \`, >) 금지.
 충돌이 없으면 초안의 형식과 내용을 유지해 그대로 반환해.
 `.trim();
 
