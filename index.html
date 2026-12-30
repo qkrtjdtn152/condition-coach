@@ -618,25 +618,6 @@
     }
     var toPlainText = function(md) { return sanitizeCoachText(md); };
 
-    function extractNutritionOnlyText(text) {
-      var raw = String(text || '');
-      var nutMatch = raw.match(/---영양---([\s\S]*)$/);
-      var src = nutMatch ? nutMatch[1] : raw;
-      src = src.replace(/---주간---[\s\S]*$/i, '');
-      var lines = sanitizeCoachText(src).split(/\r?\n/);
-      var filtered = [];
-      for (var i = 0; i < lines.length; i++) {
-        var tr = lines[i].trim();
-        if (!tr) continue;
-        if (/^(?:오늘의\s*판단|워밍업\s*블록|메인\s*블록|보조\s*블록|마무리\s*블록|훈련\s*전\s*보강|저녁\s*웨이트|선택\s*회복|주의사항|내일\s*체크\s*포인트)/.test(tr)) {
-          break;
-        }
-        if (/^-\s*[^|\n]+\s*\|\s*\d+\s*바퀴/.test(tr)) continue;
-        filtered.push(tr);
-      }
-      return filtered.join('\n').trim();
-    }
-
     function parseRoundOrSetInfo(meta, blockHeading, metaLinesText) {
       var s = String(meta || '');
       var b = String(blockHeading || '') + ' ' + String(metaLinesText || '');
@@ -693,7 +674,7 @@
     }
 
     function parseNutritionSections(text) {
-      var lines = extractNutritionOnlyText(text).split(/\r?\n/).map(function(l){ return l.trim(); }).filter(Boolean);
+      var lines = sanitizeCoachText(text).split(/\r?\n/).map(function(l){ return l.trim(); }).filter(Boolean);
       var timing = [], supplements = [], mode = 'timing';
       lines.forEach(function(line){
         if (/보충제|도핑/.test(line) && line.length < 28) { mode = 'supplements'; return; }
@@ -807,7 +788,7 @@
       workoutParts: [], painLevels: {}, domsLevels: {}, treatments: [], whoopRecovery: '',
       suppsMorning: initialSuppsMorning, customInput: '', memo: '', toast: '',
       calYear: nowObj.getFullYear(), calMonth: nowObj.getMonth(),
-      aiReply: db.lastPhysicalReply || '', postReviewReply: db.lastPostReviewReply || '', nutritionReply: extractNutritionOnlyText(db.lastNutritionReply || ''),
+      aiReply: db.lastPhysicalReply || '', postReviewReply: db.lastPostReviewReply || '', nutritionReply: db.lastNutritionReply || '',
       aiError: '', aiLoading: false, nutritionLoading: false, weeklyLoading: false,
       user: null, authEmail: '', authPassword: ''
     };
@@ -1523,7 +1504,7 @@
         state.weeklyChangedForCoach = false;
       }
       if (nutMatch && nutMatch[1].trim()) {
-        var cleanedNut = extractNutritionOnlyText(nutMatch[1].trim());
+        var cleanedNut = sanitizeCoachText(nutMatch[1].trim());
         state.nutritionReply = cleanedNut;
         db.lastNutritionReply = cleanedNut;
         db.lastNutritionSig = sigNow;
@@ -1582,7 +1563,7 @@
             state.aiError = '';
             state.rateLimitedNotice = false;
             if (mode === 'nutrition') {
-              var cleanedNut = extractNutritionOnlyText(d.reply);
+              var cleanedNut = sanitizeCoachText(d.reply);
               state.nutritionReply = cleanedNut;
               db.lastNutritionReply = cleanedNut;
               db.lastNutritionSig = sigNow;
@@ -1851,8 +1832,7 @@
           else if (!state.aiLoading && !state.aiError) html += '<div class="surface p-4 text-xs text-slate-500 text-center">'+(isPostMode?'아직 오늘 운동 후 리뷰가 없습니다. 위 버튼을 눌러 생성하세요.':'아직 오늘 피지컬 처방이 없습니다. 위 버튼을 눌러 생성하세요.')+'</div>';
         } else if (state.coachSub==='nutrition') {
           var isStaleNut = isCoachModeStale('nutrition');
-          var cleanNutText = extractNutritionOnlyText(state.nutritionReply || db.lastNutritionReply || '');
-          html += '<div class="surface p-4"><button type="button" data-action="askNutrition" ' + (isStaleNut ? 'disabled ' : '') + 'class="w-full py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">'+(state.nutritionLoading?'영양 분석 중...':(isStaleNut?'조건 변경 · 다시 받기 이용':'영양 코칭 받기'))+'</button></div>'+(cleanNutText?formatCoachPlan(cleanNutText,true,false,isStaleNut):'<div class="surface p-4 text-xs text-slate-500 text-center">아직 오늘 영양 코칭이 없습니다. 위 버튼을 눌러 생성하세요.</div>');
+          html += '<div class="surface p-4"><button type="button" data-action="askNutrition" ' + (isStaleNut ? 'disabled ' : '') + 'class="w-full py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">'+(state.nutritionLoading?'영양 분석 중...':(isStaleNut?'조건 변경 · 다시 받기 이용':'영양 코칭 받기'))+'</button></div>'+(state.nutritionReply?formatCoachPlan(state.nutritionReply,true,false,isStaleNut):'');
         } else if (state.coachSub==='weekly') {
           var isStaleWk = isCoachModeStale('weekly');
           html += '<div class="surface p-4 flex flex-wrap gap-2"><button type="button" data-action="askWeekly" class="flex-1 py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">'+(state.weeklyLoading?'주간 가이드 생성 중...':'주간 가이드 만들기')+'</button></div>' + '<div class="surface px-3.5 py-2.5 mint-chip text-xs font-semibold leading-relaxed' + (isStaleWk ? ' stale-coach-body' : '') + '">' + escapeHtml(getCoachTopBannerText(getLatestTodayPlan() || db.weeklyProgramReply)) + '</div>' + (db.weeklyProgramReply?formatCoachPlan(db.weeklyProgramReply,false,true,isStaleWk):'<div class="surface p-4 text-xs text-slate-500 text-center">아직 생성된 주간 가이드가 없습니다. 위 버튼을 눌러 생성하세요.</div>');
