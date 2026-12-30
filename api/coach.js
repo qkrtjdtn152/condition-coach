@@ -299,6 +299,7 @@ function matchLiftBaseWeight(cardLine, baseWeights) {
 function stripEmptyParens(text) {
   return String(text || '')
     .replace(/\(\s*(?:[·,|/-]\s*)*\)/g, '')
+    .replace(/기준\s*중량\s*(?:·|\||-|:)?\s*(?=\||$|\n)/g, '')
     .replace(/(?:·|\|)\s*(?:·|\|)/g, ' · ')
     .replace(/\s+([·|])/g, ' $1')
     .replace(/([·|])\s*$/g, '')
@@ -388,6 +389,10 @@ function computeUnifiedCoachPolicy(prompt) {
   };
 }
 
+function isPriorRpeLine(line) {
+  return /^(?:\[?전날|어제)[^\n]*RPE/i.test(String(line || '').trim());
+}
+
 function enforceOffseasonPhasePrescription(text, offPolicy, isRecovery, policy) {
   if (!offPolicy) return text;
   const lines = String(text || '').split(/\r?\n/);
@@ -398,6 +403,7 @@ function enforceOffseasonPhasePrescription(text, offPolicy, isRecovery, policy) 
 
   return lines.map((line) => {
     const trimmed = line.trim();
+    if (isPriorRpeLine(trimmed)) return line;
     if (isPhysicalBlockHeader(trimmed) || isWeeklySectionHeader(trimmed)) {
       if (/워밍업\s*블록/.test(trimmed)) currentBlock = 'warmup';
       else if (/메인\s*블록/.test(trimmed)) currentBlock = 'main';
@@ -442,6 +448,7 @@ function enforceRecoveryPrescription(text, isRecovery, policy) {
 
   return lines.map((line) => {
     const trimmed = line.trim();
+    if (isPriorRpeLine(trimmed)) return line;
     if (isPhysicalBlockHeader(trimmed) || isWeeklySectionHeader(trimmed)) {
       if (/워밍업\s*블록/.test(trimmed)) currentBlock = 'warmup';
       else if (/메인\s*블록/.test(trimmed)) currentBlock = 'main';
@@ -491,6 +498,7 @@ function reconcilePrescriptionWeights(text, prompt, policy) {
 
   return lines.map((line) => {
     const trimmed = line.trim();
+    if (isPriorRpeLine(trimmed)) return line;
     if (isPhysicalBlockHeader(trimmed) || isWeeklySectionHeader(trimmed)) {
       if (/워밍업\s*블록/.test(trimmed)) currentBlock = 'warmup';
       else if (/메인\s*블록/.test(trimmed)) currentBlock = 'main';
@@ -612,11 +620,19 @@ function computeBodyMetricsFromPrescription(text, prompt) {
     if (!currentBlock || !isExerciseCardLine(trimmed)) continue;
 
     cardCount += 1;
-    const setMatch = trimmed.match(/(\d+)\s*(?:바퀴|세트)/) || trimmed.match(/(\d+)\s*[x×*]\s*\d+/i);
-    const sets = setMatch ? Math.max(1, Math.min(8, Number(setMatch[1]))) : (currentBlock === 'warmup' || currentBlock === 'finish' ? 1 : 3);
-    const workPerSet = currentBlock === 'main' ? 1.0 : currentBlock === 'aux' ? 0.8 : 0.6;
-    const restPerSet = currentBlock === 'main' ? 1.5 : currentBlock === 'aux' ? 1.0 : 0.5;
-    totalMinutes += sets * (workPerSet + restPerSet);
+    const explicitMinMatch = trimmed.match(/(\d{1,3})\s*분/);
+    const explicitSecMatch = trimmed.match(/(\d{1,3})\s*초/);
+    if (explicitMinMatch) {
+      totalMinutes += Number(explicitMinMatch[1]);
+    } else if (explicitSecMatch) {
+      totalMinutes += Number(explicitSecMatch[1]) / 60 + 0.5;
+    } else {
+      const setMatch = trimmed.match(/(\d+)\s*(?:바퀴|세트)/) || trimmed.match(/(\d+)\s*[x×*]\s*\d+/i);
+      const sets = setMatch ? Math.max(1, Math.min(8, Number(setMatch[1]))) : (currentBlock === 'warmup' || currentBlock === 'finish' ? 1 : 3);
+      const workPerSet = currentBlock === 'main' ? 1.0 : currentBlock === 'aux' ? 0.8 : 0.6;
+      const restPerSet = currentBlock === 'main' ? 1.5 : currentBlock === 'aux' ? 1.0 : 0.5;
+      totalMinutes += sets * (workPerSet + restPerSet);
+    }
 
     if (currentBlock === 'main' || currentBlock === 'aux') {
       const rpeMatches = [...trimmed.matchAll(/RPE\s*(\d+(?:\.\d+)?)/gi)];
@@ -643,10 +659,10 @@ function computeBodyMetricsFromPrescription(text, prompt) {
     return { hasBody: false, durationText: null, rpeRangeText: null, pctRangeText: null, maxRpe: null };
   }
 
-  const transitionBuffer = Math.min(5, Math.max(1, Math.round(cardCount * 0.4)));
-  const exactMin = Math.max(8, Math.round(totalMinutes + transitionBuffer));
-  const lowMin = Math.max(8, exactMin - 3);
-  const highMin = exactMin + 4;
+  const transitionBuffer = Math.min(4, Math.max(1, Math.round(cardCount * 0.35)));
+  const exactMin = Math.max(5, Math.round(totalMinutes + transitionBuffer));
+  const lowMin = Math.max(5, exactMin - 2);
+  const highMin = exactMin + 3;
   const durationText = `${lowMin}~${highMin}분`;
 
   let rpeRangeText = null;
@@ -694,7 +710,7 @@ function syncJudgmentWithMetrics(text, metrics, isRecovery, policy, prompt) {
     }
     if (inJudge && /^요약\s*:/.test(trimmed)) {
       let line = lines[i];
-      const targetDuration = (policy && policy.isRecoveryCap && policy.durationRange) ? policy.durationRange : metrics.durationText;
+      const targetDuration = metrics.durationText;
       if (targetDuration) {
         line = line.replace(/\d{1,3}\s*(?:~|-)\s*\d{1,3}\s*분|\d{2,3}\s*분/g, targetDuration);
       }
@@ -1153,6 +1169,11 @@ function estimateVolumeBasedDuration(cards) {
 
   for (const card of cards) {
     const s = String(card || '');
+    const explicitMin = s.match(/(\d{1,3})\s*분/);
+    if (explicitMin) {
+      totalMinutes += Number(explicitMin[1]);
+      continue;
+    }
     const setMatch = s.match(/(\d+)\s*(?:바퀴|세트)/) || s.match(/(\d+)\s*[x×*]\s*\d+/i);
     const sets = setMatch ? Math.max(1, Math.min(8, Number(setMatch[1]))) : 1;
     const repMatch = s.match(/(?:바퀴|세트|[x×*])\s*[×x*]?\s*(\d+)\s*(?:회|초)/i);
@@ -1167,7 +1188,7 @@ function estimateVolumeBasedDuration(cards) {
   if (totalMinutes <= 4.5) return '2~4분';
   if (totalMinutes <= 7.5) return '5~7분';
   if (totalMinutes <= 12) return '8~12분';
-  return `${Math.min(20, Math.round(totalMinutes))}분`;
+  return `${Math.min(25, Math.round(totalMinutes))}분`;
 }
 
 function syncPreTrainingDurationToVolume(text) {
@@ -1206,9 +1227,9 @@ function syncPreTrainingDurationToVolume(text) {
 }
 
 function resolveCanonicalDuration(prompt, text, mode, policy, bodyMetrics, offPolicy) {
+  if (bodyMetrics && bodyMetrics.hasBody && bodyMetrics.durationText) return bodyMetrics.durationText;
   if (policy && policy.isRecoveryCap && policy.durationRange) return policy.durationRange;
   if (policy && policy.active && policy.tier >= 2 && policy.duration) return policy.duration;
-  if (bodyMetrics && bodyMetrics.hasBody && bodyMetrics.durationText) return bodyMetrics.durationText;
   if (policy && policy.active && policy.duration) return policy.duration;
   if (offPolicy && offPolicy.duration) return offPolicy.duration;
   const bodyOnly = String(text || '').replace(/훈련\s*전\s*보강\s*메뉴[\s\S]*?(?=\n(?:저녁\s*웨이트\s*메뉴|선택\s*회복\s*메뉴|워밍업\s*블록|메인\s*블록|주의사항))/i, '');
@@ -1245,11 +1266,14 @@ function unifyDurationText(text, canonicalDuration) {
 
 function clampRpeInPrescription(text, maxRpe) {
   if (!maxRpe) return text;
-  return String(text || '').replace(/RPE\s*(\d+(?:\.\d+)?)/gi, (full, numStr) => {
-    const val = Number(numStr);
-    if (Number.isNaN(val) || val <= maxRpe) return full;
-    return `RPE ${maxRpe}`;
-  });
+  return String(text || '').split(/\r?\n/).map((line) => {
+    if (isPriorRpeLine(line)) return line;
+    return line.replace(/RPE\s*(\d+(?:\.\d+)?)/gi, (full, numStr) => {
+      const val = Number(numStr);
+      if (Number.isNaN(val) || val <= maxRpe) return full;
+      return `RPE ${maxRpe}`;
+    });
+  }).join('\n');
 }
 
 function sanitizeSeasonMismatchText(text, prompt) {
