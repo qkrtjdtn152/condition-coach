@@ -607,7 +607,7 @@
         if (/^(?:\d+[.)]\s*)?선택\s*회복(?:\s*메뉴)?$/.test(tr)) return '선택 회복';
         return stripUiInternalLabels(line);
       }).join('\n');
-      if (state.seasonMode === 'inseason') {
+       if (typeof state !== 'undefined' && state && state.seasonMode === 'inseason') {
         out = out
           .replace(/비시즌\s*GK\s*스위퍼형/g, '시즌 중 ' + (state.phase || 'MD') + ' GK 스위퍼형')
           .replace(/비시즌\s*근력\s*블록/g, '시즌 중 ' + (state.phase || 'MD') + ' 보강 블록')
