@@ -509,10 +509,16 @@
     var getYoutubeSearchUrl = function(q) { return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q || ''); };
     var hasAnyBaseWeight = function() { return !isYouth() && Boolean((state.squatKg && Number(state.squatKg) > 0) || (state.deadliftKg && Number(state.deadliftKg) > 0) || (state.benchKg && Number(state.benchKg) > 0)); };
 
+    function isHiddenUiLabelLine(text) {
+      var s = String(text || '').replace(/^요약\s*:\s*/i, '').trim();
+      if (!s) return true;
+      return /^(?:운동\s*시간\s*·\s*활성화·예방\s*큐(?:\s*·\s*\d+\s*(?:~|-)\s*\d+\s*분)?|선택\s*회복|선택형\s*·\s*MD\s*부하\s*통증\s*기준\s*또는\s*회복\s*전환\s*사유|통증\s*부위\s*주의점과\s*중단\s*기준|\d+\s*(?:~|-)\s*\d+\s*분)$/.test(s);
+    }
+
     function stripUiInternalLabels(text) {
       return String(text || '')
-        .replace(/\s*·?\s*(?:본체\s*구간|분리\s*메뉴|선택\s*메뉴|선택\s*회복\s*전환\s*사유|실제\s*볼륨\s*기반\s*시간|본체\s*볼륨)\s*/g, ' ')
-        .replace(/\s*·\s*(?:훈련\s*전\s*보강\s*메뉴|저녁\s*웨이트\s*메뉴)(?=\s|$)/g, '')
+        .replace(/\s*·?\s*(?:본체\s*구간|분리\s*메뉴|선택\s*메뉴|선택\s*회복\s*전환\s*사유|실제\s*볼륨\s*기반\s*시간|본체\s*볼륨|운동\s*시간\s*·\s*활성화·예방\s*큐|통증\s*부위\s*주의점과\s*중단\s*기준)\s*/g, ' ')
+        .replace(/\s*·\s*(?:훈련\s*전\s*보강(?:\s*메뉴)?|저녁\s*웨이트(?:\s*메뉴)?)(?=\s|$)/g, '')
         .replace(/\s{2,}/g, ' ')
         .trim();
     }
@@ -528,7 +534,9 @@
         .replace(/\n{3,}/g, '\n\n').trim();
       out = out.split(/\r?\n/).map(function(line){
         var tr = line.trim();
-        if (/^(?:\d+[.)]\s*)?(?:훈련\s*전\s*보강\s*메뉴|저녁\s*웨이트\s*메뉴|선택\s*회복\s*메뉴)$/.test(tr)) return tr;
+        if (/^(?:\d+[.)]\s*)?훈련\s*전\s*보강(?:\s*메뉴)?$/.test(tr)) return '훈련 전 보강';
+        if (/^(?:\d+[.)]\s*)?저녁\s*웨이트(?:\s*메뉴)?$/.test(tr)) return '저녁 웨이트';
+        if (/^(?:\d+[.)]\s*)?선택\s*회복(?:\s*메뉴)?$/.test(tr)) return '선택 회복';
         return stripUiInternalLabels(line);
       }).join('\n');
       if (state.seasonMode === 'inseason') {
@@ -935,16 +943,16 @@
         if (inJudge) {
           if (isPhysicalSectionHeading(ln)) break;
           var clean = stripUiInternalLabels(ln.replace(/^요약\s*:\s*/, '')).trim();
-          if (clean) return clean;
+          if (clean && !isHiddenUiLabelLine(clean)) return clean;
         }
       }
-      var sumLine = lines.find(function(l){ return /^요약\s*:/.test(l); });
+      var sumLine = lines.find(function(l){ return /^요약\s*:/.test(l) && !isHiddenUiLabelLine(l); });
       if (sumLine) return stripUiInternalLabels(sumLine.replace(/^요약\s*:\s*/, '')).trim();
       return getStyleProgramRule(state.style).reason;
     }
     function extractPlanSummary(reply) {
       var cleaned = sanitizeCoachText(reply);
-      var bodyOnly = cleaned.replace(/훈련\s*전\s*보강\s*메뉴[\s\S]*?(?=\n(?:저녁\s*웨이트\s*메뉴|선택\s*회복\s*메뉴|워밍업\s*블록|메인\s*블록|주의사항))/i, '');
+      var bodyOnly = cleaned.replace(/훈련\s*전\s*보강[\s\S]*?(?=\n(?:저녁\s*웨이트|선택\s*회복|워밍업\s*블록|메인\s*블록|주의사항))/i, '');
       var recMatch = bodyOnly.match(/(?:권장\s*시간|총\s*(?:권장\s*)?시간|세션\s*시간)\s*[:：]?\s*(\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*분|\d{2,3}\s*분)/);
       var durMatch = recMatch || bodyOnly.match(/(\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*분|\d{2,3}\s*분)/);
       var duration = durMatch ? durMatch[1].replace(/\s+/g, '') : (state.seasonMode === 'offseason' ? '75~90분' : (state.seasonMode === 'inseason' ? '45~60분' : '45분'));
@@ -1223,13 +1231,13 @@
       var offRule = state.seasonMode === 'offseason'
         ? '비시즌은 근력·파워를 쌓는 시기야. 메인 블록은 바벨 스쿼트, 데드리프트, 벤치프레스, 풀업 같은 복합 운동 중심으로, 보조 블록에 움직임·코어·플라이오로 짜. 세션 총 시간은 75~90분 수준으로 맞추고, 점수가 낮아도 강도는 유지한 채 바퀴 수만 1바퀴 정도 살짝 줄여.'
         : (state.seasonMode === 'inseason'
-          ? '시즌 중(' + state.phase + ')에는 "비시즌"이라는 표현을 절대 쓰지 마. 워밍업·메인·보조·마무리 본체를 유지하되 훈련 전 보강 메뉴(10~15분)와 선택형 저녁 웨이트 메뉴를 분리해.'
+          ? '시즌 중(' + state.phase + ')에는 "비시즌"이라는 표현을 절대 쓰지 마. 워밍업·메인·보조·마무리 본체를 유지하되 훈련 전 보강(10~15분)과 선택형 저녁 웨이트를 분리해.'
           : '전지훈련 주기에 맞춰 강도와 볼륨을 조절해.');
       if (state.checkType === 'post') {
         return '[역할] EPL 1군 피지컬 코치가 선수에게 직접 말하는 구어체로 리뷰해줘. 보고서 말투(~합니다, 반영합니다) 금지. 통증 부위는 질환명 단정 금지.\n[선수 정보] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + getMdContextText() + ')\n[오늘 완료 내역] 휴식일:' + (state.isRestDay?'YES':'NO') + ' · 부위:' + partsTxt + ' · 체감:' + (state.feel||'-') + ' · RPE:' + (state.rpe||'-') + ' · 시간:' + (state.duration||'-') + '분\n[오늘 이미 완료한 세션]\n' + completedSessTxt + '\n[통증/근육통] 통증:' + formatPainMap(state.painLevels) + ' / 근육통:' + formatDomsMap(state.domsLevels) + '\n[제외/대체] ' + subTxt + '\n[최근 7일 추이] ' + getRecent7DayScoreTrend() + '\n\n판정: [적정/주의/과부하] - 코치 말투 한 줄\n다음 세션: [증량/유지/감량] - 조건 한 줄\n오늘 밤 액션: 핵심 2가지';
       }
       var seasonBodySpec = state.seasonMode === 'inseason'
-        ? '오늘의 판단\n요약: 오늘은 이렇게 가자 + ' + state.phase + ' 기준 설명 + 오늘 이미 완료한 세션/전날 RPE/점수/통증 반영 이유\n워밍업 블록\n요약: 1바퀴 · 가동성·활성화 목적\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동인지 한 줄\n메인 블록\n요약: 부하·MD 기준 본체 볼륨\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동인지 한 줄\n보조 블록\n요약: 보완·예방 목적\n- 종목명 | 2~3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동인지 한 줄\n마무리 블록\n요약: 1바퀴 · 회복·이완 목적\n- 종목명 | 1바퀴×시간/횟수 | RPE | 실행 큐\n훈련 전 보강 메뉴\n요약: 실제 볼륨 기반 시간 · 활성화·예방 큐\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n저녁 웨이트 메뉴\n요약: 선택형 · MD/부하/통증 기준 또는 회복 전환 사유\n- 종목명 | 바퀴×횟수 | RPE | 실행 큐\n주의사항\n요약: 통증 부위 주의점과 중단 기준\n내일 체크 포인트\n요약: 내일 아침 볼 지표'
+        ? '오늘의 판단\n요약: 오늘은 이렇게 가자 + ' + state.phase + ' 기준 설명 + 오늘 이미 완료한 세션/전날 RPE/점수/통증 반영 이유\n워밍업 블록\n요약: 1바퀴 · 가동성·활성화 목적\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동인지 한 줄\n메인 블록\n요약: 부하·MD 기준 본체 볼륨\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동인지 한 줄\n보조 블록\n요약: 보완·예방 목적\n- 종목명 | 2~3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동인지 한 줄\n마무리 블록\n요약: 1바퀴 · 회복·이완 목적\n- 종목명 | 1바퀴×시간/횟수 | RPE | 실행 큐\n훈련 전 보강\n요약: 활성화·예방 큐\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n저녁 웨이트\n요약: 선택형\n- 종목명 | 바퀴×횟수 | RPE | 실행 큐\n주의사항\n요약: 통증 부위 주의점과 중단 기준\n내일 체크 포인트\n요약: 내일 아침 볼 지표'
         : '오늘의 판단\n요약: 오늘은 이렇게 가자 + 총 소요 시간(예: 80분) + 오늘 이미 완료한 세션/전날 RPE/점수/통증/시즌 반영 이유\n워밍업 블록\n요약: 1바퀴 · 가동성·활성화 목적과 순서 이유\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n메인 블록\n요약: 3바퀴 · 복합 운동 묶음 · 종목 사이 짧게, 바퀴 사이 길게 휴식\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n보조 블록\n요약: 3바퀴 · 움직임·코어·플라이오 보완 목적과 순서 이유\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n근거: 왜 이 운동이고 이 순서인지 한 줄\n마무리 블록\n요약: 1바퀴 · 회복·스트레칭 목적\n- 종목명 | 1바퀴×시간/횟수 | RPE | 실행 큐\n주의사항\n요약: 통증 부위 주의점과 대체 이유\n내일 체크 포인트\n요약: 내일 아침 볼 지표';
       return '[역할] 너는 EPL 1군 피지컬 코치야. 선수에게 직접 말하듯 자연스러운 구어체("오늘은 이렇게 가자", "~해", "~야")로 써줘. 보고서 말투 금지.\n[원칙] 1) 확정 점수(' + (sc!==null?sc+'점':'미입력') + ') 재계산 금지. 2) 통증 부위 질환명 단정 금지. 3) ' + (hasWeight ? '기준 중량 기반 kg 표기 가능.' : '기준 중량이 없으니 kg를 절대 만들지 말고 RPE만 적어줘.') + ' 4) ' + offRule + ' 5) 점수가 낮을 때 왜 더 안 하는지(내일 점수 하락 등)와 컨디션 좋을 때 왜 강도를 올리는지 짧게 설명.\n[프로필] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + '\n[점수/근거] ' + (sc!==null?sc+'점':'미입력') + ' | ' + det.reasonLine + '\n[항목별 원점수] ' + (det.rawScoresLine || '미입력') + '\n[전날 운동 후 RPE] ' + yestPostRpeTxt + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + subTxt + '\n[기준 중량] ' + big3Txt + '\n[스타일 비중] ' + styleRule.focus + '\n[오늘 이미 완료한 세션]\n' + completedSessTxt + '\n[최근 3일 수행 종목] ' + getRecent3DayExercisesText() + '\n[7일 추이] ' + getRecent7DayScoreTrend() + '\n\n아래 블록 제목과 형식을 그대로 써줘:\n' + seasonBodySpec;
     }
@@ -1294,16 +1302,21 @@
       var prefSuffix = db.videoPrefs.length ? (' ' + db.videoPrefs[0]) : '', metaLines = [], exLines = [];
       lines.forEach(function(raw){
         var l = raw.trim();
-        if (/^(?:>\s*)?요약\s*:/.test(l)) metaLines.push(stripUiInternalLabels(l.replace(/^(?:>\s*)?요약\s*:\s*/, '').replace(/^·\s*/, '')));
-        else if (/^>\s*/.test(l)) metaLines.push(stripUiInternalLabels(l.replace(/^>\s*/, '').replace(/^·\s*/, '')));
-        else exLines.push(l);
+        if (/^(?:>\s*)?요약\s*:/.test(l)) {
+          var cleanSum = stripUiInternalLabels(l.replace(/^(?:>\s*)?요약\s*:\s*/, '').replace(/^·\s*/, ''));
+          if (cleanSum && !isHiddenUiLabelLine(cleanSum)) metaLines.push(cleanSum);
+        } else if (/^>\s*/.test(l)) {
+          var cleanQuote = stripUiInternalLabels(l.replace(/^>\s*/, '').replace(/^·\s*/, ''));
+          if (cleanQuote && !isHiddenUiLabelLine(cleanQuote)) metaLines.push(cleanQuote);
+        } else exLines.push(l);
       });
       var headParts = metaLines.filter(Boolean);
       var headMeta = headParts.length ? '<div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 mb-2.5 leading-relaxed">' + headParts.map(function(p){ return escapeHtml(p); }).join('<br>') + '</div>' : '';
 
       if (isNonExerciseNoteSection(blockHeading)) {
         var noteLines = exLines.map(function(l){
-          return stripUiInternalLabels(sanitizeCoachText(l.replace(/^\s*[-*•·]\s*/, '').replace(/^(?:근거|이유|왜\s*이\s*운동인지|포인트)\s*:\s*/, '').replace(/\|/g, ' · ')));
+          var cleanNote = stripUiInternalLabels(sanitizeCoachText(l.replace(/^\s*[-*•·]\s*/, '').replace(/^(?:근거|이유|왜\s*이\s*운동인지|포인트)\s*:\s*/, '').replace(/\|/g, ' · ')));
+          return isHiddenUiLabelLine(cleanNote) ? '' : cleanNote;
         }).filter(Boolean);
         var notesHtml = noteLines.map(function(t){ return '<div class="md-li"><span class="md-dot">•</span><span>' + escapeHtml(t) + '</span></div>'; }).join('');
         return headMeta + notesHtml;
@@ -1319,7 +1332,7 @@
           lastCardItem = item;
         } else {
           var cleanedNote = stripUiInternalLabels(sanitizeCoachText(line.replace(/^\s*[-*•·]\s*/, '').replace(/^(?:근거|이유|왜\s*이\s*운동인지|포인트)\s*:\s*/, '')));
-          if (!cleanedNote) return;
+          if (!cleanedNote || isHiddenUiLabelLine(cleanedNote)) return;
           if (lastCardItem) lastCardItem.extraNotes.push(cleanedNote);
           else items.push({ type: 'bullet', text: cleanedNote });
         }
@@ -1365,7 +1378,7 @@
       return s;
     }
     function isPhysicalSectionHeading(line) {
-      return /^(?:(?:\d+[.)]\s*)?(?:훈련\s*전\s*보강\s*메뉴|저녁\s*웨이트\s*메뉴|워밍업\s*블록|메인\s*블록|보조\s*블록|마무리\s*블록)|오늘의 판단|세션 구성|종목별 처방|주의사항|내일 체크 포인트|[1-6]\.\s*[^\s|]{2,})/.test(line) && line.indexOf('|') < 0;
+      return /^(?:(?:\d+[.)]\s*)?(?:훈련\s*전\s*보강(?:\s*메뉴)?|저녁\s*웨이트(?:\s*메뉴)?|선택\s*회복(?:\s*메뉴)?|워밍업\s*블록|메인\s*블록|보조\s*블록|마무리\s*블록)|오늘의 판단|세션 구성|종목별 처방|주의사항|내일 체크 포인트|[1-6]\.\s*[^\s|]{2,})/.test(line) && line.indexOf('|') < 0;
     }
 
     function formatCoachPlan(text, isNutritionMode, isWeeklyMode, isStale) {
@@ -1402,7 +1415,7 @@
         var todaySummary = latestTodayPlan ? extractPlanSummary(latestTodayPlan) : null;
         var introHtml = introLines.length ? '<div class="surface p-4 bg-slate-50 border-slate-200"><div class="text-xs font-extrabold text-slate-700 mb-1.5 flex items-center gap-1.5">' + ICONS.calendar + '<span>주간 가이드 안내</span></div>' + introLines.map(function(l){ return '<p class="!mb-1 text-xs text-slate-600">' + escapeHtml(l) + '</p>'; }).join('') + '</div>' : '';
         return '<div class="ai-md' + (isStale ? ' stale-coach-body' : '') + '">' + introHtml + daySections.map(function(sec, idx){
-          var isToday = hasMatch ? ((hasMdSections && todayMd) ? (sec.mdKey === todayMd) : (s.heading.indexOf(todayKo + '요일') >= 0 || todayRegex.test(sec.heading))) : (idx === 0);
+          var isToday = hasMatch ? ((hasMdSections && todayMd) ? (sec.mdKey === todayMd) : (sec.heading.indexOf(todayKo + '요일') >= 0 || todayRegex.test(sec.heading))) : (idx === 0);
           var displayHeading = sec.heading;
           var bodyContent = '';
           if (isToday && latestTodayPlan) {
@@ -1427,47 +1440,48 @@
       var cardsHtml = sections.map(function(sec, idx){
         if (isNonExerciseNoteSection(sec.heading)) {
           var meaningful = (sec.lines || []).map(function(l){
-            return sanitizeCoachText(l.replace(/^요약\s*:\s*/i, '').replace(/^[-*•·]\s*/, '').replace(/\|/g, ' · '));
+            var c = sanitizeCoachText(l.replace(/^요약\s*:\s*/i, '').replace(/^[-*•·]\s*/, '').replace(/\|/g, ' · '));
+            return isHiddenUiLabelLine(c) ? '' : c;
           }).filter(Boolean);
           if (!meaningful.length) return '';
         }
 
         if (isInSeasonView && isPreTrainingMenuHeading(sec.heading)) {
           renderedPreCard = true;
-          var preLines = (sec.lines && sec.lines.length) ? sec.lines : ['요약: 본운동 전 10~15분 활성화·부상 예방 큐로 진행해.'];
-          return '<div class="block-box"><div class="flex items-center justify-between gap-2 mb-2.5"><h3>훈련 전 보강 메뉴</h3></div>' + renderBlockCards(preLines, 'blk_pre_' + idx, true, '훈련 전 보강 메뉴') + '</div>';
+          var preLines = (sec.lines || []).filter(function(l){ return !isHiddenUiLabelLine(l); });
+          return '<div class="block-box"><div class="flex items-center justify-between gap-2 mb-2.5"><h3>훈련 전 보강</h3></div>' + renderBlockCards(preLines, 'blk_pre_' + idx, true, '훈련 전 보강') + '</div>';
         }
 
         if (isInSeasonView && isEveningWeightMenuHeading(sec.heading)) {
           renderedEveCard = true;
           if (!state.eveningWeightOpen) {
-            return '<div class="block-box"><div class="flex items-center justify-between gap-2"><div><h3>저녁 웨이트 메뉴</h3><div class="text-xs text-slate-500 mt-0.5">원할 때만 펼쳐서 확인하세요.</div></div><button type="button" data-action="toggleEveningWeight" class="px-3.5 py-2 rounded-xl bg-blue-600 text-xs font-bold text-white shrink-0">저녁 웨이트 할래요</button></div></div>';
+            return '<div class="block-box"><div class="flex items-center justify-between gap-2"><div><h3>저녁 웨이트</h3></div><button type="button" data-action="toggleEveningWeight" class="px-3.5 py-2 rounded-xl bg-blue-600 text-xs font-bold text-white shrink-0">저녁 웨이트 할래요</button></div></div>';
           }
           if (isStale) {
-            return '<div class="block-box border-amber-300 bg-amber-50/70"><div class="flex items-center justify-between gap-2 mb-2"><h3>저녁 웨이트 메뉴</h3><button type="button" data-action="toggleEveningWeight" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 shrink-0">저녁 웨이트 접기</button></div><div class="text-xs font-semibold text-amber-900 leading-relaxed mb-3">조건이 바뀌어 이전 저녁 웨이트 종목은 숨겼어요. 빈 화면 대신 최신 기준으로 다시 받아주세요.</div><button type="button" data-action="regenAfterRecord" data-mode="physical" class="w-full py-2.5 rounded-xl coach-changed-btn text-xs font-bold">다시 받기</button></div>';
+            return '<div class="block-box border-amber-300 bg-amber-50/70"><div class="flex items-center justify-between gap-2 mb-2"><h3>저녁 웨이트</h3><button type="button" data-action="toggleEveningWeight" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 shrink-0">접기</button></div><div class="text-xs font-semibold text-amber-900 leading-relaxed mb-3">조건이 바뀌어 최신 기준으로 다시 받아야 해요.</div><button type="button" data-action="regenAfterRecord" data-mode="physical" class="w-full py-2.5 rounded-xl coach-changed-btn text-xs font-bold">다시 받기</button></div>';
           }
-          return '<div class="block-box"><div class="flex items-center justify-between gap-2 mb-2.5"><h3>저녁 웨이트 메뉴</h3><button type="button" data-action="toggleEveningWeight" class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 shrink-0">저녁 웨이트 접기</button></div>' + renderBlockCards(sec.lines, 'blk_eve_' + idx, false, '저녁 웨이트 메뉴') + '</div>';
+          var eveCleanLines = (sec.lines || []).filter(function(l){ return !isHiddenUiLabelLine(l); });
+          return '<div class="block-box"><div class="flex items-center justify-between gap-2 mb-2.5"><h3>저녁 웨이트</h3><button type="button" data-action="toggleEveningWeight" class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 shrink-0">접기</button></div>' + renderBlockCards(eveCleanLines, 'blk_eve_' + idx, false, '저녁 웨이트') + '</div>';
         }
 
-        return '<div class="block-box"><div class="mb-2.5"><h3>' + escapeHtml(sec.heading || '세션 가이드') + '</h3></div>' + renderBlockCards(sec.lines, 'blk_' + idx, idx === 0, sec.heading) + '</div>';
+        var cleanHeading = stripUiInternalLabels(sec.heading || '세션 가이드');
+        return '<div class="block-box"><div class="mb-2.5"><h3>' + escapeHtml(cleanHeading) + '</h3></div>' + renderBlockCards(sec.lines, 'blk_' + idx, idx === 0, cleanHeading) + '</div>';
       }).filter(Boolean);
 
       if (isInSeasonView && !renderedPreCard) {
-        var preCardHtml = '<div class="block-box"><div class="flex items-center justify-between gap-2 mb-2.5"><h3>훈련 전 보강 메뉴</h3></div>' + renderBlockCards(['요약: 본운동 전 활성화·예방 큐로 진행해.'], 'blk_pre_auto', true, '훈련 전 보강 메뉴') + '</div>';
+        var preCardHtml = '<div class="block-box"><div class="flex items-center justify-between gap-2 mb-2.5"><h3>훈련 전 보강</h3></div>' + renderBlockCards([], 'blk_pre_auto', true, '훈련 전 보강') + '</div>';
         var noteIdxPre = cardsHtml.findIndex(function(h){ return h.indexOf('주의사항') >= 0; });
         if (noteIdxPre >= 0) cardsHtml.splice(noteIdxPre, 0, preCardHtml);
         else cardsHtml.push(preCardHtml);
       }
 
       if (isInSeasonView && !renderedEveCard) {
-        var eveLines = (eveSec && eveSec.lines && eveSec.lines.length)
-          ? eveSec.lines
-          : ['요약: MD 일정·누적 부하·통증을 확인한 뒤 필요할 때만 선택하세요.'];
+        var eveLines = (eveSec && eveSec.lines ? eveSec.lines : []).filter(function(l){ return !isHiddenUiLabelLine(l); });
         var eveCardHtml = !state.eveningWeightOpen
-          ? '<div class="block-box"><div class="flex items-center justify-between gap-2"><div><h3>저녁 웨이트 메뉴</h3><div class="text-xs text-slate-500 mt-0.5">원할 때만 펼쳐서 확인하세요.</div></div><button type="button" data-action="toggleEveningWeight" class="px-3.5 py-2 rounded-xl bg-blue-600 text-xs font-bold text-white shrink-0">저녁 웨이트 할래요</button></div></div>'
+          ? '<div class="block-box"><div class="flex items-center justify-between gap-2"><div><h3>저녁 웨이트</h3></div><button type="button" data-action="toggleEveningWeight" class="px-3.5 py-2 rounded-xl bg-blue-600 text-xs font-bold text-white shrink-0">저녁 웨이트 할래요</button></div></div>'
           : (isStale
-            ? '<div class="block-box border-amber-300 bg-amber-50/70"><div class="flex items-center justify-between gap-2 mb-2"><h3>저녁 웨이트 메뉴</h3><button type="button" data-action="toggleEveningWeight" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 shrink-0">저녁 웨이트 접기</button></div><div class="text-xs font-semibold text-amber-900 leading-relaxed mb-3">조건이 바뀌어 이전 저녁 웨이트 종목은 숨겼어요. 빈 화면 대신 최신 기준으로 다시 받아주세요.</div><button type="button" data-action="regenAfterRecord" data-mode="physical" class="w-full py-2.5 rounded-xl coach-changed-btn text-xs font-bold">다시 받기</button></div>'
-            : '<div class="block-box"><div class="flex items-center justify-between gap-2 mb-2.5"><h3>저녁 웨이트 메뉴</h3><button type="button" data-action="toggleEveningWeight" class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 shrink-0">저녁 웨이트 접기</button></div>' + renderBlockCards(eveLines, 'blk_eve_auto', false, '저녁 웨이트 메뉴') + '</div>');
+            ? '<div class="block-box border-amber-300 bg-amber-50/70"><div class="flex items-center justify-between gap-2 mb-2"><h3>저녁 웨이트</h3><button type="button" data-action="toggleEveningWeight" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 shrink-0">접기</button></div><div class="text-xs font-semibold text-amber-900 leading-relaxed mb-3">조건이 바뀌어 최신 기준으로 다시 받아야 해요.</div><button type="button" data-action="regenAfterRecord" data-mode="physical" class="w-full py-2.5 rounded-xl coach-changed-btn text-xs font-bold">다시 받기</button></div>'
+            : '<div class="block-box"><div class="flex items-center justify-between gap-2 mb-2.5"><h3>저녁 웨이트</h3><button type="button" data-action="toggleEveningWeight" class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 shrink-0">접기</button></div>' + renderBlockCards(eveLines, 'blk_eve_auto', false, '저녁 웨이트') + '</div>');
         var noteIdx = cardsHtml.findIndex(function(h){ return h.indexOf('주의사항') >= 0; });
         if (noteIdx >= 0) cardsHtml.splice(noteIdx, 0, eveCardHtml);
         else cardsHtml.push(eveCardHtml);
@@ -1599,6 +1613,8 @@
               var exMorning = findTodayRecord('morning');
               if (exMorning) { exMorning.aiReply = cleaned; }
               saveRecord('코칭 완료', true, 'morning');
+              db.lastPhysicalSig = getTodayPlanSignature();
+              state.recordChangedForCoach = false;
             }
             saveDB(); render();
           } else throw new Error('EMPTY_REPLY');
