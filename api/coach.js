@@ -188,11 +188,14 @@ function stripInternalInstructionLeak(text) {
     const isMenuSectionHeader = /^(?:훈련\s*전\s*보강\s*메뉴|저녁\s*웨이트\s*메뉴|선택\s*회복\s*메뉴)$/.test(trimmed);
 
     let out = line
+      .replace(/\[[^\]]*(?:지침|기준|사전|예시|상한)[^\]]*\]/g, '')
       .replace(/한\s*번만\s*짚어\.?/g, '')
       .replace(/실제\s*볼륨\s*기반\s*시간/g, '운동 시간')
       .replace(/본체\s*볼륨/g, '훈련량')
       .replace(/별도\s*세팅/g, '추가 준비')
       .replace(/선택\s*회복\s*전환\s*사유/g, '회복 전환 이유')
+      .replace(/주간가이드\/저녁웨이트\s*동일\s*상한\s*적용/g, '')
+      .replace(/상한\s*반영\s*이유\s*:\s*/g, '')
       .replace(/\s*\(\d+\)(?=[.\s·|]|$)/g, '');
 
     if (!isMenuSectionHeader) {
@@ -200,7 +203,7 @@ function stripInternalInstructionLeak(text) {
         .replace(/(?:워밍업|메인|보조|마무리)\s*블록/g, '본체 구간')
         .replace(/\b블록\b/g, '구간');
     }
-    return out.replace(/\s{2,}/g, ' ');
+    return out.replace(/\s{2,}/g, ' ').trim();
   }).join('\n');
 }
 
@@ -239,7 +242,7 @@ function stripJudgmentBlockLabels(text) {
       const cleanedParts = trimmed
         .replace(/^요약\s*:\s*/i, '')
         .split(/\s*\/\s*/)
-        .map((part) => part.trim())
+        .map((part) => stripInternalInstructionLeak(part).trim())
         .filter((part) => part && !isJudgmentLabelLine(part));
       if (cleanedParts.length) {
         out.push(`요약: ${cleanedParts.join(' ')}`);
@@ -290,7 +293,7 @@ function roundTo2_5(val) {
 
 function matchLiftBaseWeight(cardLine, baseWeights) {
   const namePart = String(cardLine || '').split('|')[0] || '';
-  if (/스쿼트/.test(namePart) && baseWeights.squat) return { label: '스쿼트', kg: baseWeights.squat };
+  if (/스쿼트|hack\s*squat/i.test(namePart) && baseWeights.squat) return { label: '스쿼트', kg: baseWeights.squat };
   if (/데드리프트|루마니안|RDL/i.test(namePart) && baseWeights.dead) return { label: '데드', kg: baseWeights.dead };
   if (/벤치프레스|벤치/.test(namePart) && baseWeights.bench) return { label: '벤치', kg: baseWeights.bench };
   return null;
@@ -751,6 +754,7 @@ function syncJudgmentWithMetrics(text, metrics, isRecovery, policy, prompt) {
 }
 
 const EXERCISE_FUNCTION_DICTIONARY = [
+  { pattern: /핵\s*스쿼트|핵스쿼트|hack\s*squat/i, fn: '하체 기본 힘·지면 반력.' },
   { pattern: /밴드\s*풀\s*아파트|풀아파트|페이스\s*풀/, fn: '어깨 뒤쪽과 등 상부를 깨우는 종목이야.' },
   { pattern: /몬스터\s*워크|몬스터워크|사이드\s*밴드\s*워크/, fn: '엉덩이 옆 근육을 깨워 무릎이 안으로 무너지지 않게 해줘.' },
   { pattern: /데드\s*버그|버드\s*독|팔로프|코어|안티/, fn: '코어 안정성.' },
@@ -773,6 +777,20 @@ function lookupExerciseFunction(cardName) {
     if (entry.pattern.test(n)) return entry.fn;
   }
   return null;
+}
+
+function isReasonMatchingDictionaryFunction(reasonText, dictFn) {
+  const r = String(reasonText || '').replace(/^근거\s*:\s*/, '').replace(/\.$/, '').trim();
+  const d = String(dictFn || '').replace(/\.$/, '').trim();
+  if (!r || !d) return false;
+  if (r === d) return true;
+  if (/하체\s*기본\s*힘|지면\s*반력/.test(d)) return /하체|지면|스쿼트|대퇴/.test(r) && !/코어|몸통|척추/.test(r);
+  if (/코어\s*안정성/.test(d)) return /코어|몸통|척추|복압/.test(r);
+  if (/햄스트링\s*유연성/.test(d)) return /햄스트링|유연|스트레칭/.test(r);
+  if (/근막\s*이완/.test(d)) return /근막|이완|폼롤/.test(r);
+  if (/발목·점프/.test(d)) return /발목|점프|종아리/.test(r);
+  if (/호흡·이완/.test(d)) return /호흡|이완|횡격막/.test(r);
+  return false;
 }
 
 function isGenericBalanceReason(text) {
@@ -869,7 +887,7 @@ function dedupeAndGroundReasons(text, prompt) {
     const content = currentLine.replace(/^근거\s*:\s*/, '').trim();
     const needsReplace = !content || isGenericBalanceReason(content) || isDuplicateReason(currentLine, seenReasons);
 
-    if (dictFn && needsReplace) {
+    if (dictFn && (needsReplace || !isReasonMatchingDictionaryFunction(currentLine, dictFn))) {
       currentLine = formatDictionaryReason(dictFn, seenReasons);
     } else if (dictFn) {
       currentLine = `근거: ${dictFn}`;
