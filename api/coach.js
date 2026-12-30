@@ -204,6 +204,55 @@ function stripInternalInstructionLeak(text) {
   }).join('\n');
 }
 
+function isJudgmentLabelLine(line) {
+  const s = String(line || '').replace(/^요약\s*:\s*/i, '').trim();
+  if (!s) return false;
+  return /^(?:\d+\s*바퀴\s*·\s*)?(?:가동성·활성화\s*목적|회복·이완\s*목적|보완·예방\s*목적)$/.test(s)
+    || /^부하·MD\s*기준\s*(?:본체\s*볼륨|훈련량)$/.test(s);
+}
+
+function stripJudgmentBlockLabels(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  const out = [];
+  let inJudge = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const trimmed = raw.trim();
+
+    if (/^(?:\d+[.)]\s*)?오늘의\s*판단/.test(trimmed)) {
+      inJudge = true;
+      out.push(raw);
+      continue;
+    }
+    if (inJudge && (isPhysicalBlockHeader(trimmed) || isWeeklySectionHeader(trimmed))) {
+      inJudge = false;
+      out.push(raw);
+      continue;
+    }
+
+    if (inJudge && isJudgmentLabelLine(trimmed)) {
+      continue;
+    }
+
+    if (inJudge && /^요약\s*:/i.test(trimmed)) {
+      const cleanedParts = trimmed
+        .replace(/^요약\s*:\s*/i, '')
+        .split(/\s*\/\s*/)
+        .map((part) => part.trim())
+        .filter((part) => part && !isJudgmentLabelLine(part));
+      if (cleanedParts.length) {
+        out.push(`요약: ${cleanedParts.join(' ')}`);
+      }
+      continue;
+    }
+
+    out.push(raw);
+  }
+
+  return out.join('\n');
+}
+
 function hasLightPriorRpe(prompt) {
   const text = String(prompt || '');
   const m = text.match(/전날[^.\n]*RPE\s*(\d+(?:\.\d+)?)(?:\s*(?:~|-)\s*(\d+(?:\.\d+)?))?/i);
@@ -629,7 +678,7 @@ function lookupExerciseFunction(cardName) {
 }
 
 function isGenericBalanceReason(text) {
-  return /전체\s*균형|회복\s*리듬|기준으로\s*넣은\s*종목|동작\s*기능\s*유지|무난한\s*컨디션\s*유지|동선\s*기준|주기\s*기준|세트\s*수를\s*늘리기보다|정확한\s*자세로/i.test(String(text || ''));
+  return /전체\s*균형|회복\s*리듬|기준으로\s*넣은\s*종목|동작\s*기능\s*유지|무난한\s*컨디션\s*유지|동선\s*기준|주기\s*기준|세트\s*수를\s*늘리기보다|정확한\s*자세로|맞추기\s*위해\s*넣은\s*종목/i.test(String(text || ''));
 }
 
 function tokenizeReason(text) {
@@ -1460,6 +1509,7 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
     out = unifyDurationText(out, canonicalDuration);
   }
   out = reconcileLowPriorRpeText(out, prompt);
+  out = stripJudgmentBlockLabels(out);
   out = sanitizeNonExerciseSections(out, prompt);
   return cleanCoachText(stripEmptyParens(stripInternalInstructionLeak(out)));
 }
