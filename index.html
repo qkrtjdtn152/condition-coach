@@ -491,7 +491,18 @@
       return scopeTag + '전체 균형과 회복 리듬을 맞추기 위해 넣은 종목이야.';
     }
 
-    function getNoEquipmentFallback(name) {
+    function requiresEquipmentForExercise(name, meta) {
+      var text = (String(name || '') + ' ' + String(meta || '')).toLowerCase();
+      var pureBodyweightRegex = /(맨몸|누운\s*호흡|복식\s*호흡|골반\s*틸트|버드\s*독|데드\s*버그|사이드\s*플랭크|프랭크|글루트\s*브릿지|푸시업|스쿼트\s*점프|스트레칭|모빌리티|호흡\s*드릴)/;
+      var equipmentRegex = /(짐볼|심볼|swiss\s*ball|케이블|머신|바벨|덤벨|케틀벨|밴드|폼롤러|폼롤링|러닝머신|트레드밀|인클라인|자전거|사이클|풀업바|철봉|메디신볼|스미스|레그프레스|핵\s*스쿼트|랫풀|로우\s*머신|kg)/;
+      if (pureBodyweightRegex.test(text) && !/(바벨|덤벨|케틀벨|케이블|머신|짐볼|심볼|밴드|폼롤러|kg)/.test(text)) {
+        return false;
+      }
+      return equipmentRegex.test(text);
+    }
+
+    function getNoEquipmentFallback(name, meta) {
+      if (!requiresEquipmentForExercise(name, meta)) return null;
       var n = String(name || '').toLowerCase();
       if (n.indexOf('짐볼') >= 0 || n.indexOf('심볼') >= 0 || n.indexOf('볼') >= 0) return { name: '데드 버그', meta: '3바퀴×8회 · 맨몸 RPE 4' };
       if (n.indexOf('스쿼트') >= 0 || n.indexOf('레그프레스') >= 0 || n.indexOf('런지') >= 0) return { name: '맨몸 스플릿 스쿼트', meta: '3바퀴×10회 · RPE 5' };
@@ -1241,11 +1252,12 @@
       var bodyHtml = items.map(function(item, exIdx){
         if (item.type !== 'card') return item.text ? ('<div class="md-li"><span class="md-dot">•</span><span>' + escapeHtml(item.text) + '</span></div>') : '';
         var card = item.card;
-        var altObj = item.alt || getNoEquipmentFallback(card.name);
+        var needsEquip = requiresEquipmentForExercise(card.name, card.meta);
+        var altObj = needsEquip ? (item.alt || getNoEquipmentFallback(card.name, card.meta)) : null;
         var useAlt = Boolean(state.noEquipmentMode && altObj);
         var displayName = useAlt ? altObj.name : card.name;
         var displayMeta = useAlt ? (altObj.meta + ' · 무도구 대체') : cleanExerciseMetaForWeight(card.meta);
-        if (!hasAnyBaseWeight() && card.hasVideo && !useAlt) hasMissingWeightNotice = true;
+        if (!hasAnyBaseWeight() && card.hasVideo && !useAlt && needsEquip) hasMissingWeightNotice = true;
         var whyText = useAlt ? ('원래 종목: ' + card.name + (item.extraNotes.length ? (' · ' + item.extraNotes.join(' ')) : '')) : (item.extraNotes.length ? item.extraNotes.join(' ') : getExerciseWhy(card.name));
         var altHint = (!state.noEquipmentMode && altObj) ? '<div class="text-[11px] text-emerald-700 mt-1">도구 없을 때: ' + escapeHtml(altObj.name + (altObj.meta ? ' (' + altObj.meta + ')' : '')) + '</div>' : '';
         var exKey = todayPrefix + '_' + blockKey + '_ex_' + exIdx, doneSets = db.blockSets[exKey] || 0, roundInfo = parseRoundOrSetInfo(card.meta, blockHeading, metaLinesText);
@@ -1862,7 +1874,7 @@
       else if(a==='themeMode'){db.themeMode=v;saveDB();applyThemeMode();render();}
       else if(a==='coachSub'){state.coachSub=v;render();}
       else if(a==='toggleTodayRest'){e.stopPropagation();setPersistedTodayRestDay(!state.todayRestDay);invalidateTodayPlan();showToast(state.todayRestDay?'오늘 휴식 모드로 전환됐어요':'오늘 휴식 모드가 해제됐어요');}
-      else if(a==='toggleNoEquipment'){state.noEquipmentMode=!state.noEquipmentMode;showToast(state.noEquipmentMode?'무도구 대체 운동으로 전환됐어요':'원래 처방으로 돌아왔어요');}
+      else if(a==='toggleNoEquipment'){state.noEquipmentMode=!state.noEquipmentMode;showToast(state.noEquipmentMode?'도구 필요 종목만 무도구 대체로 전환됐어요':'원래 처방으로 돌아왔어요');}
       else if(a==='toggleEveningWeight'){state.eveningWeightOpen=!state.eveningWeightOpen;render();}
       else if(a==='editMorning'){e.stopPropagation();hydrateToday('morning');state.morningEditMode=true;state.quickStep=0;state.quickDir='next';state.quickPicked={};state.quickModalOpen=true;render();}
       else if(a==='openNightCheck'){
