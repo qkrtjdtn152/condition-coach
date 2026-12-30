@@ -184,8 +184,27 @@ function stripForeignPositionLeak(text, prompt) {
 function stripInternalInstructionLeak(text) {
   return String(text || '')
     .replace(/한\s*번만\s*짚어\.?/g, '')
-    .replace(/\b블록\b/g, '구간')
+    .replace(/실제\s*볼륨\s*기반\s*시간/g, '운동 시간')
+    .replace(/본체\s*볼륨/g, '훈련량')
+    .replace(/별도\s*세팅/g, '추가 준비')
+    .replace(/\b블록\b/g, '파트')
     .replace(/\s{2,}/g, ' ');
+}
+
+function hasLightPriorRpe(prompt) {
+  const text = String(prompt || '');
+  const m = text.match(/전날[^.\n]*RPE\s*(\d+(?:\.\d+)?)(?:\s*(?:~|-)\s*(\d+(?:\.\d+)?))?/i);
+  if (!m) return false;
+  const r1 = Number(m[1]);
+  const r2 = m[2] ? Number(m[2]) : r1;
+  return r1 <= 4 && r2 <= 4.5;
+}
+
+function reconcileLowPriorRpeText(text, prompt) {
+  if (!hasLightPriorRpe(prompt)) return text;
+  return String(text || '')
+    .replace(/전날\s*(?:고강도|과부하|빡센\s*훈련)[^.\n]*[.!]?/g, '전날은 가벼운 훈련이었어.')
+    .replace(/(?:피로가\s*높았|과부하가\s*쌓였|지쳤)[^.\n]*[.!]?/g, '전날 강도는 가벼운 편이었어.');
 }
 
 function parseBaseWeights(prompt) {
@@ -241,9 +260,9 @@ function enforceOffseasonPhasePrescription(text, offPolicy, isRecovery, policy) 
     ? (policy.tier >= 2 ? 45 : policy.tier === 1 ? 60 : offPolicy.maxPct)
     : offPolicy.maxPct;
   const effectiveMaxPct = isRecovery ? Math.min(offPolicy.maxPct, 45) : Math.min(offPolicy.maxPct, loadCapPct);
-  const effectiveMaxRpe = policy && policy.active && policy.maxRpe
-    ? Math.min(offPolicy.maxRpe, policy.maxRpe)
-    : offPolicy.maxRpe;
+  const effectiveMaxRpe = isRecovery
+    ? Math.min(offPolicy.maxRpe, 4, policy && policy.maxRpe ? policy.maxRpe : 4)
+    : (policy && policy.active && policy.maxRpe ? Math.min(offPolicy.maxRpe, policy.maxRpe) : offPolicy.maxRpe);
 
   return lines.map((line) => {
     const trimmed = line.trim();
@@ -503,16 +522,16 @@ function computeBodyMetricsFromPrescription(text, prompt) {
 function buildPositionFocusNote(prompt) {
   const role = extractPromptRoleLabel(prompt);
   if (/GK|골키퍼/i.test(role) && /스위퍼/.test(prompt)) {
-    return '스위퍼형 GK의 높은 라인과 뒷공간 커버 전환을 중심으로 정리해.';
+    return '높은 라인과 뒷공간 커버 전환을 중심으로 정리했어.';
   }
-  return `${role}의 실제 움직임과 전환 흐름을 중심으로 정리해.`;
+  return `${role}의 실제 움직임과 전환 흐름을 중심으로 정리했어.`;
 }
 
 function syncJudgmentWithMetrics(text, metrics, isRecovery, offPolicy, prompt) {
   if (!metrics || !metrics.hasBody) return text;
   const lines = String(text || '').split(/\r?\n/);
   let inJudge = false;
-  const actualHighRpe = typeof metrics.maxRpe === 'number' && metrics.maxRpe >= 7;
+  const actualHighRpe = typeof metrics.maxRpe === 'number' && metrics.maxRpe >= 7 && !isRecovery;
 
   for (let i = 0; i < lines.length; i++) {
     const trimmed = lines[i].trim();
@@ -580,7 +599,7 @@ function lookupExerciseFunction(cardName) {
 }
 
 function isGenericBalanceReason(text) {
-  return /(?:시즌\s*중|비시즌)\s*(?:MD[-+\d]*\s*)?기준\s*전체\s*(?:균형|근력)|전체\s*균형\s*유지|무난한\s*컨디션\s*유지|동선\s*기준|주기\s*기준/i.test(String(text || ''));
+  return /(?:시즌\s*중|비시즌)\s*(?:MD[-+\d]*\s*)?기준\s*전체\s*(?:균형|근력)|전체\s*균형\s*유지|무난한\s*컨디션\s*유지|동선\s*기준|주기\s*기준|세트\s*수를\s*늘리기보다|정확한\s*자세로/i.test(String(text || ''));
 }
 
 function tokenizeReason(text) {
@@ -614,12 +633,12 @@ function formatDictionaryReason(dictFn, seenReasons, seedIndex) {
   const variants = [
     `근거: ${dictFn} 유지.`,
     `근거: ${dictFn} 보완.`,
-    `근거: ${dictFn} (${seedIndex + 1}).`
+    `근거: ${dictFn} 초점.`
   ];
   for (const v of variants) {
     if (!isDuplicateReason(v, seenReasons)) return v;
   }
-  return `근거: ${dictFn} · 별도 세팅 (${seedIndex + 1}).`;
+  return `근거: ${dictFn} · 가벼운 마무리 (${seedIndex + 1}).`;
 }
 
 function dedupeAndGroundReasons(text, prompt) {
@@ -674,7 +693,7 @@ function dedupeAndGroundReasons(text, prompt) {
     } else {
       const content = currentLine.replace(/^근거\s*:\s*/, '').trim();
       if (!content || isGenericBalanceReason(content) || isDuplicateReason(currentLine, seenReasons)) {
-        currentLine = `근거: ${lastCardName} 동작 기능 유지 (${cursor++ + 1}).`;
+        currentLine = `근거: ${lastCardName} 동작 기능 유지.`;
       } else {
         currentLine = `근거: ${content}`;
       }
@@ -1078,7 +1097,7 @@ function unifyDurationText(text, canonicalDuration) {
     }
     if (inPreMenu) return line;
 
-    let out = line.replace(/(\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*분|\d{2,3}\s*분)(?=\s*(?:만\s*가져가자|가져가자|추천|권장|진행|세션|운동|구간|소요))/g, canonicalDuration);
+    let out = line.replace(/(\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*분|\d{2,3}\s*분)(?=\s*(?:만\s*가져가자|가져가자|추천|권장|진행|세션|운동|구간|파트|소요))/g, canonicalDuration);
     out = out.replace(/(?:총\s*(?:권장\s*)?시간|권장\s*시간|세션\s*시간)\s*[:：]?\s*\d{2,3}(?:\s*(?:~|-)\s*\d{2,3})?\s*분/g, `권장 시간 ${canonicalDuration}`);
     return out;
   }).join('\n');
@@ -1349,13 +1368,14 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
   out = enforceOffseasonPhasePrescription(out, offPolicy, isRecovery, policy);
 
   const effectiveMaxRpe = offPolicy
-    ? (policy.active && policy.maxRpe
-      ? Math.min(offPolicy.maxRpe, policy.maxRpe)
-      : (isRecovery ? Math.min(offPolicy.maxRpe, 4) : offPolicy.maxRpe))
+    ? (isRecovery
+      ? Math.min(offPolicy.maxRpe, 4, policy && policy.maxRpe ? policy.maxRpe : 4)
+      : (policy && policy.active && policy.maxRpe ? Math.min(offPolicy.maxRpe, policy.maxRpe) : offPolicy.maxRpe))
     : (isRecovery ? Math.min(policy.maxRpe || 4, 4) : policy.maxRpe);
   out = clampRpeInPrescription(out, effectiveMaxRpe);
   out = reconcilePrescriptionWeights(out, prompt);
   out = sanitizeSeasonMismatchText(out, prompt);
+  out = reconcileLowPriorRpeText(out, prompt);
   out = sanitizeNonExerciseSections(out, prompt);
   out = syncPreTrainingDurationToVolume(out);
 
@@ -1405,6 +1425,7 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
     out = syncJudgmentWithMetrics(out, bodyMetrics, isRecovery, offPolicy, prompt);
     out = unifyDurationText(out, canonicalDuration);
   }
+  out = reconcileLowPriorRpeText(out, prompt);
   out = sanitizeNonExerciseSections(out, prompt);
   return cleanCoachText(stripEmptyParens(stripInternalInstructionLeak(out)));
 }
@@ -1484,7 +1505,7 @@ async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, dra
 - 워밍업·메인·보조·마무리 본체를 유지하되 훈련 전 보강 메뉴·저녁 웨이트 메뉴는 분리해.
 - 비시즌 단계 이름은 휴식기, 기초 근력/체력, 전지훈련 대비, 연습경기로 통일하고 판단 문구와 처방 강도를 일치시켜.
 - 누적 부하가 높으면 모든 단계에서 강도와 RPE 상한을 낮춰.
-- 종목별 근거는 그 종목 기능 하나로만 쓰고 포지션·주기 템플릿은 오늘의 판단에만 한 번 써.
+- 종목별 근거는 기능 사전의 기능으로만 쓰고 포지션·주기 템플릿은 오늘의 판단에만 한 번 써.
 - 기준 중량이 있는 종목만 %와 실제 kg를 일치시켜 쓰고, 기준 중량이 없는 종목은 kg 대신 RPE만 써.
 - 주의사항에는 허용 범위와 중단 신호(날카로운 통증·붓기·저림 시 즉시 중단 및 의료진 확인)를 구분해 적어.
 ${policyNote ? `${policyNote}\n` : ''}- '배제했다', '부담 없다'는 표현은 실제 처방 목록에 해당 종목·하중이 없을 때만 써.
@@ -1545,7 +1566,7 @@ async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
 3. mode가 weekly이고 [오늘 처방 기준]에 확정 처방이 있으면, 오늘 요일(또는 오늘 MD) 결론·강도·볼륨을 그와 맞추고 모든 요일/MD가 최소 3종목 이상인지 확인해.
 ${policy.active ? `4. 누적 부하·통증 상한(${policy.durationRange}, RPE ${policy.maxRpe} 이하)을 넘지 않게 맞추고 왜 이만큼만 하는지 이유를 남겨.\n` : ''}5. 시즌 맥락과 어긋나는 '비시즌 전체 근력 균형' 문구는 시즌 중/회복 맥락에 맞게 고쳐.
 6. 완전 휴식/추가 운동 금지인데 저녁 웨이트를 주면 '선택 회복'으로 통일하고, 시즌 중에도 워밍업·메인·보조·마무리 본체를 유지해.
-7. 종목별 근거는 종목 기능 하나로만 쓰고 포지션·주기 템플릿은 오늘의 판단에만 남겨. 판단 문구의 강도 표현은 실제 처방 RPE와 일치시켜. 빈 괄호 ()는 제거해. 마크다운(*, **, #, \`, >) 금지.
+7. 종목별 근거는 기능 사전의 기능으로만 쓰고 범용 문구·내부 용어(블록, 본체 볼륨, 실제 볼륨 기반 시간, 별도 세팅)는 제거해. 전날 RPE 3~4는 가벼운 훈련으로 해석하고, 회복 판단이면 메인 RPE도 4 이하로 맞춰. 마크다운(*, **, #, \`, >) 금지.
 충돌이 없으면 초안의 형식과 내용을 유지해 그대로 반환해.
 `.trim();
 
@@ -1664,7 +1685,7 @@ ${SAFETY_LINES}
 내일 체크 포인트
 요약: ...
 훈련 전 보강 메뉴
-요약: 실제 볼륨 기반 시간 · 활성화·예방 큐
+요약: 운동 시간 · 활성화·예방 큐
 - 종목명 | 1바퀴×횟수 | RPE | 실행 큐
 저녁 웨이트 메뉴
 요약: 선택형 · MD/부하/통증 기준 또는 선택 회복 전환 사유
