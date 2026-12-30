@@ -182,13 +182,23 @@ function stripForeignPositionLeak(text, prompt) {
 }
 
 function stripInternalInstructionLeak(text) {
-  return String(text || '')
-    .replace(/한\s*번만\s*짚어\.?/g, '')
-    .replace(/실제\s*볼륨\s*기반\s*시간/g, '운동 시간')
-    .replace(/본체\s*볼륨/g, '훈련량')
-    .replace(/별도\s*세팅/g, '추가 준비')
-    .replace(/\b블록\b/g, '파트')
-    .replace(/\s{2,}/g, ' ');
+  const lines = String(text || '').split(/\r?\n/);
+  return lines.map((line) => {
+    const trimmed = line.trim();
+    const isMenuSectionHeader = /^(?:훈련\s*전\s*보강\s*메뉴|저녁\s*웨이트\s*메뉴|선택\s*회복\s*메뉴)$/.test(trimmed);
+
+    let out = line
+      .replace(/한\s*번만\s*짚어\.?/g, '')
+      .replace(/실제\s*볼륨\s*기반\s*시간/g, '운동 시간')
+      .replace(/본체\s*볼륨/g, '훈련량')
+      .replace(/별도\s*세팅/g, '추가 준비')
+      .replace(/\s*\(\d+\)(?=[.\s·|]|$)/g, '');
+
+    if (!isMenuSectionHeader) {
+      out = out.replace(/\b블록\b/g, '파트');
+    }
+    return out.replace(/\s{2,}/g, ' ');
+  }).join('\n');
 }
 
 function hasLightPriorRpe(prompt) {
@@ -576,18 +586,20 @@ function syncJudgmentWithMetrics(text, metrics, isRecovery, offPolicy, prompt) {
 }
 
 const EXERCISE_FUNCTION_DICTIONARY = [
-  { pattern: /데드\s*버그|버드\s*독|팔로프|코어|안티/, fn: '코어 안정성' },
-  { pattern: /햄스트링\s*(?:이완|스트레칭)/, fn: '햄스트링 유연성' },
-  { pattern: /폼롤링|폼롤러|근막/, fn: '근막 이완' },
-  { pattern: /카프\s*레이즈|종아리|아킬레스/, fn: '발목·점프' },
-  { pattern: /누운\s*호흡|복식\s*호흡|호흡/, fn: '호흡·이완' },
-  { pattern: /글루트\s*브릿지|힙\s*쓰러스트|브릿지/, fn: '둔근 신전·골반 정렬' },
-  { pattern: /레그\s*컬|노르딕/, fn: '햄스트링 감속·신장성' },
-  { pattern: /벤치\s*프레스|푸시\s*업|딥스|프레스/, fn: '상체 미는 출력·견갑 안정성' },
-  { pattern: /스쿼트|레그프레스|월\s*싯|런지|스플릿/, fn: '하체 기본 힘·지면 반력' },
-  { pattern: /데드리프트|루마니안|rdl|힙\s*힌지/, fn: '후면 사슬·고관절 힌지' },
-  { pattern: /로우|풀업|친업|랫풀|페이스\s*풀/, fn: '견갑 안정·당기는 힘' },
-  { pattern: /모빌리티|스트레칭|서클/, fn: '관절 가동 범위' }
+  { pattern: /밴드\s*풀\s*아파트|풀아파트|페이스\s*풀/, fn: '어깨 뒤쪽과 등 상부를 깨우는 종목이야.' },
+  { pattern: /몬스터\s*워크|몬스터워크|사이드\s*밴드\s*워크/, fn: '엉덩이 옆 근육을 깨워 무릎이 안으로 무너지지 않게 해줘.' },
+  { pattern: /데드\s*버그|버드\s*독|팔로프|코어|안티/, fn: '코어 안정성.' },
+  { pattern: /햄스트링\s*(?:이완|스트레칭)/, fn: '햄스트링 유연성.' },
+  { pattern: /폼롤링|폼롤러|근막/, fn: '근막 이완.' },
+  { pattern: /카프\s*레이즈|종아리|아킬레스/, fn: '발목·점프.' },
+  { pattern: /누운\s*호흡|복식\s*호흡|호흡/, fn: '호흡·이완.' },
+  { pattern: /글루트\s*브릿지|힙\s*쓰러스트|브릿지/, fn: '둔근 신전·골반 정렬.' },
+  { pattern: /레그\s*컬|노르딕/, fn: '햄스트링 감속·신장성.' },
+  { pattern: /벤치\s*프레스|푸시\s*업|딥스|프레스/, fn: '상체 미는 출력·견갑 안정성.' },
+  { pattern: /스쿼트|레그프레스|월\s*싯|런지|스플릿/, fn: '하체 기본 힘·지면 반력.' },
+  { pattern: /데드리프트|루마니안|rdl|힙\s*힌지/, fn: '후면 사슬·고관절 힌지.' },
+  { pattern: /로우|풀업|친업|랫풀/, fn: '견갑 안정·당기는 힘.' },
+  { pattern: /모빌리티|스트레칭|서클/, fn: '관절 가동 범위.' }
 ];
 
 function lookupExerciseFunction(cardName) {
@@ -599,7 +611,7 @@ function lookupExerciseFunction(cardName) {
 }
 
 function isGenericBalanceReason(text) {
-  return /(?:시즌\s*중|비시즌)\s*(?:MD[-+\d]*\s*)?기준\s*전체\s*(?:균형|근력)|전체\s*균형\s*유지|무난한\s*컨디션\s*유지|동선\s*기준|주기\s*기준|세트\s*수를\s*늘리기보다|정확한\s*자세로/i.test(String(text || ''));
+  return /전체\s*균형|회복\s*리듬|기준으로\s*넣은\s*종목|동작\s*기능\s*유지|무난한\s*컨디션\s*유지|동선\s*기준|주기\s*기준|세트\s*수를\s*늘리기보다|정확한\s*자세로/i.test(String(text || ''));
 }
 
 function tokenizeReason(text) {
@@ -627,18 +639,19 @@ function isDuplicateReason(reasonText, seenReasons) {
   return false;
 }
 
-function formatDictionaryReason(dictFn, seenReasons, seedIndex) {
-  const base = `근거: ${dictFn}.`;
+function formatDictionaryReason(dictFn, seenReasons) {
+  const cleanFn = String(dictFn || '').trim();
+  const base = `근거: ${cleanFn}`;
   if (!isDuplicateReason(base, seenReasons)) return base;
   const variants = [
-    `근거: ${dictFn} 유지.`,
-    `근거: ${dictFn} 보완.`,
-    `근거: ${dictFn} 초점.`
+    `근거: ${cleanFn.replace(/\.$/, '')} 유지.`,
+    `근거: ${cleanFn.replace(/\.$/, '')} 보완.`,
+    `근거: ${cleanFn.replace(/\.$/, '')} 초점.`
   ];
   for (const v of variants) {
     if (!isDuplicateReason(v, seenReasons)) return v;
   }
-  return `근거: ${dictFn} · 가벼운 마무리 (${seedIndex + 1}).`;
+  return base;
 }
 
 function dedupeAndGroundReasons(text, prompt) {
@@ -665,7 +678,7 @@ function dedupeAndGroundReasons(text, prompt) {
       if (lastCardName && !isReasonLine(nextTrimmed)) {
         const dictFn = lookupExerciseFunction(lastCardName);
         if (dictFn) {
-          const generated = formatDictionaryReason(dictFn, seenReasons, cursor++);
+          const generated = formatDictionaryReason(dictFn, seenReasons);
           out.push(generated);
           seenReasons.push({
             norm: normalizeNoSpace(generated.replace(/^근거\s*:\s*/, '')),
@@ -688,15 +701,18 @@ function dedupeAndGroundReasons(text, prompt) {
     }
 
     const dictFn = lookupExerciseFunction(lastCardName);
-    if (dictFn) {
-      currentLine = formatDictionaryReason(dictFn, seenReasons, cursor++);
+    const content = currentLine.replace(/^근거\s*:\s*/, '').trim();
+    const needsReplace = !content || isGenericBalanceReason(content) || isDuplicateReason(currentLine, seenReasons);
+
+    if (dictFn && needsReplace) {
+      currentLine = formatDictionaryReason(dictFn, seenReasons);
+    } else if (dictFn) {
+      currentLine = `근거: ${dictFn}`;
+    } else if (needsReplace) {
+      cursor += 1;
+      currentLine = cursor === 1 ? `근거: ${lastCardName} 제어.` : `근거: ${lastCardName} 감각 유지.`;
     } else {
-      const content = currentLine.replace(/^근거\s*:\s*/, '').trim();
-      if (!content || isGenericBalanceReason(content) || isDuplicateReason(currentLine, seenReasons)) {
-        currentLine = `근거: ${lastCardName} 동작 기능 유지.`;
-      } else {
-        currentLine = `근거: ${content}`;
-      }
+      currentLine = `근거: ${content}`;
     }
 
     out.push(currentLine);
