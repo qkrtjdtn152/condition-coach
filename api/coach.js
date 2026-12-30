@@ -17,13 +17,18 @@ export default async function handler(req, res) {
     const { systemInstruction, temperature, models } = getModeConfig(mode);
     const effectivePrompt = isPrescriptionMode(mode) ? buildSeasonAwarePrompt(prompt, mode) : prompt;
     const retryableStatuses = [404, 429, 500, 502, 503];
+    const callQueue = mode === 'physical'
+      ? [...models, ...(models.includes('gemini-3.5-flash-lite') ? [] : ['gemini-3.5-flash-lite'])]
+      : models;
 
     let data = null;
-    let usedModel = models[0];
+    let usedModel = callQueue[0];
     let lastStatus = 500;
     let lastErrorMsg = '';
+    let usedLiteFallback = false;
 
-    for (const model of models) {
+    for (let i = 0; i < callQueue.length; i++) {
+      const model = callQueue[i];
       usedModel = model;
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const controller = new AbortController();
@@ -53,6 +58,14 @@ export default async function handler(req, res) {
         if (response.ok) break;
 
         lastErrorMsg = data?.error?.message || `Gemini API 오류 (${response.status})`;
+        if (mode === 'physical' && response.status === 429 && !usedLiteFallback) {
+          usedLiteFallback = true;
+          const liteIdx = callQueue.indexOf('gemini-3.5-flash-lite');
+          if (liteIdx > i) {
+            i = liteIdx - 1;
+            continue;
+          }
+        }
         if (!retryableStatuses.includes(response.status)) {
           return res.status(response.status).json({ error: lastErrorMsg });
         }
@@ -1858,7 +1871,7 @@ ${COMMON_RULES}
   if (mode === 'nutrition') {
     return {
       temperature: 0.2,
-      models: ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'],
+      models: ['gemini-3.5-flash-lite'],
       systemInstruction: `
 ${COMMON_RULES}
 [스포츠 영양]
@@ -1876,7 +1889,7 @@ ${COMMON_RULES}
   if (mode === 'weekly') {
     return {
       temperature: 0.35,
-      models: ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'],
+      models: ['gemini-3.5-flash-lite'],
       systemInstruction: `
 ${COMMON_RULES}
 ${SAFETY_LINES}
