@@ -99,8 +99,8 @@
       color: #ffffff !important;
     }
     .stale-coach-body {
-      opacity: 0.48;
-      filter: saturate(0.62);
+      opacity: 0.45;
+      filter: saturate(0.55);
       transition: opacity 0.18s ease, filter 0.18s ease;
     }
 
@@ -682,6 +682,7 @@
       morningEditMode: false, postEditMode: false, nightEditMode: false,
       styleNeedsRegen: false, recordChangedForCoach: false,
       nutritionChangedForCoach: false, weeklyChangedForCoach: false,
+      rateLimitedNotice: false,
       eveningWeightOpen: false,
       painSide: '왼쪽',
       scoreReasonOpen: false, postDetailOpen: false, rpePromptSessionId: null,
@@ -885,7 +886,7 @@
       var painKeys = Object.keys(state.painLevels || {}).sort();
       var painSig = painKeys.map(function(k){ return k + ':' + state.painLevels[k]; }).join(',');
       var sessSig = getTodayCompletedSessions().map(function(s){ return [s.time, s.type, s.feel || '', s.duration, s.rpe, s.note || ''].join(':'); }).join(',');
-      return [getLocalDateStr(0), state.seasonMode, state.phase, state.nextMatchDate || '', sc !== null ? sc : 'null', painSig, sessSig].join('|');
+      return [getLocalDateStr(0), state.playerLevel, state.position, state.role, state.style, state.seasonMode, state.phase, state.nextMatchDate || '', sc !== null ? sc : 'null', painSig, sessSig].join('|');
     }
     function getLatestTodayPlan() {
       var plan = state.aiReply || db.lastPhysicalReply || '';
@@ -914,19 +915,17 @@
       return Boolean(db.weeklyProgramReply && (state.weeklyChangedForCoach || db.lastWeeklySig !== getTodayPlanSignature()));
     }
     function invalidateTodayPlan() {
+      var curSig = getTodayPlanSignature();
       var changed = false;
-      if (state.aiReply || db.lastPhysicalReply) {
-        db.lastPhysicalSig = '';
+      if ((state.aiReply || db.lastPhysicalReply) && db.lastPhysicalSig !== curSig) {
         state.recordChangedForCoach = true;
         changed = true;
       }
-      if (state.nutritionReply || db.lastNutritionReply) {
-        db.lastNutritionSig = '';
+      if ((state.nutritionReply || db.lastNutritionReply) && db.lastNutritionSig !== curSig) {
         state.nutritionChangedForCoach = true;
         changed = true;
       }
-      if (db.weeklyProgramReply) {
-        db.lastWeeklySig = '';
+      if (db.weeklyProgramReply && db.lastWeeklySig !== curSig) {
         state.weeklyChangedForCoach = true;
         changed = true;
       }
@@ -1530,6 +1529,7 @@
     async function saveRecord(msg, keepTime, targetType) {
       var ct = targetType || state.checkType;
       var t = getLocalDateStr(0), ex = findTodayRecord(ct), isPost = ct==='post', isRest = isPost && state.isRestDay;
+      var prevSig = getTodayPlanSignature();
       var sRpe = (!isRest && state.rpe && state.duration) ? state.rpe * state.duration : null;
       var computedScore = ct==='morning' ? calcReadinessDetail(state).score : null;
       var savedTime = (ex && ex.time) ? ex.time : new Date().toTimeString().slice(0,5);
@@ -1542,7 +1542,7 @@
       if (ct === 'morning') state.morningEditMode = false;
       if (ct === 'post') state.postEditMode = false;
       if (ct === 'night') state.nightEditMode = false;
-      if (!keepTime) invalidateTodayPlan();
+      if (!keepTime && prevSig !== getTodayPlanSignature()) invalidateTodayPlan();
       syncPrefs();
       if (sb && state.user) { try { await sb.from('condition_records').upsert([{ user_id: state.user.id, record_id: String(rec.id), date: rec.date, check_type: rec.checkType, payload: rec }], { onConflict: 'user_id,record_id' }); } catch (e) {} }
       showToast(msg || '저장 완료');
@@ -1582,14 +1582,28 @@
       var attempt = retryCount || 0, isPostReview = (mode === 'physical' && state.checkType === 'post');
       var prompt = mode==='nutrition' ? buildNutritionPrompt() : (mode==='weekly' ? buildWeeklyPrompt() : buildPhysicalPrompt());
       if (mode==='nutrition') state.nutritionLoading = true; else if (mode==='weekly') state.weeklyLoading = true; else state.aiLoading = true;
-      if (attempt === 0) state.aiError = '';
+      if (attempt === 0) { state.aiError = ''; state.rateLimitedNotice = false; }
       if (mode === 'physical' || mode === 'weekly') { state.styleNeedsRegen = false; }
       render();
       fetch('/api/coach', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: prompt, mode: isPostReview ? 'post_review' : mode }) })
-        .then(function(r){ return r.text().then(function(txt){ var d = null; try { d = JSON.parse(txt); } catch (e) {} if (!r.ok) throw new Error('API_ERROR'); return d; }); })
+        .then(function(r){
+          return r.text().then(function(txt){
+            var d = null;
+            try { d = JSON.parse(txt); } catch (e) {}
+            if (r.status === 429 || (d && /quota|rate|limit|제한/i.test(String(d.error || '')))) {
+              var err = new Error('RATE_LIMIT');
+              err.isRateLimit = true;
+              throw err;
+            }
+            if (!r.ok) throw new Error('API_ERROR');
+            return d;
+          });
+        })
         .then(function(d){
           if (d && d.reply) {
-            state.aiLoading = state.nutritionLoading = state.weeklyLoading = false; state.aiError = '';
+            state.aiLoading = state.nutritionLoading = state.weeklyLoading = false;
+            state.aiError = '';
+            state.rateLimitedNotice = false;
             var cleaned = sanitizeCoachText(d.reply);
             var sigNow = getTodayPlanSignature();
             if (mode==='nutrition') {
@@ -1619,7 +1633,15 @@
             saveDB(); render();
           } else throw new Error('EMPTY_REPLY');
         })
-        .catch(function(){
+        .catch(function(err){
+          if (err && err.isRateLimit) {
+            state.aiLoading = state.nutritionLoading = state.weeklyLoading = false;
+            state.rateLimitedNotice = true;
+            state.aiError = '생성 제한 중이에요. 잠시 후 다시 받기를 눌러주세요.';
+            showToast('생성 제한 중 · 잠시 후 다시 시도');
+            render();
+            return;
+          }
           if (attempt < 2) { state.aiError = '잠시 후 다시 시도해주세요 (자동 재시도 중...)'; render(); setTimeout(function(){ runCoach(mode, attempt + 1); }, 1800); }
           else { state.aiLoading = state.nutritionLoading = state.weeklyLoading = false; state.aiError = '잠시 후 다시 시도해주세요'; showToast('잠시 후 다시 시도해주세요'); render(); }
         });
@@ -1839,16 +1861,16 @@
         if (state.aiError) html += '<div class="surface p-3.5 border-rose-300 bg-rose-50 text-xs font-bold text-rose-700">'+escapeHtml(String(state.aiError))+'</div>';
         if (state.coachSub==='physical') {
           var isPostMode = (state.checkType === 'post'), activeText = isPostMode ? state.postReviewReply : (getLatestTodayPlan() || state.aiReply || db.lastPhysicalReply || '');
-          var isStalePhysical = !isPostMode && Boolean(activeText) && Boolean(state.recordChangedForCoach || isTodayPlanInvalidated());
+          var isStalePhysical = !isPostMode && Boolean(activeText) && Boolean(state.recordChangedForCoach || isTodayPlanInvalidated() || state.rateLimitedNotice);
           var btnLabel = state.aiLoading ? '생성 중...' : (isPostMode ? '운동 후 리뷰 받기' : '피지컬 코칭 받기');
           html += '<div class="surface p-4 flex gap-2"><button type="button" data-action="askPhysical" class="flex-1 py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">'+btnLabel+'</button>'+(activeText?'<button type="button" data-action="copyPhysical" class="px-4 py-3.5 rounded-xl bg-slate-100 border text-xs font-bold">평문 복사</button>':'')+'</div>';
           if (activeText) html += isPostMode ? renderPostReviewCard(activeText) : formatCoachPlan(activeText,false,false,isStalePhysical);
           else if (!state.aiLoading && !state.aiError) html += '<div class="surface p-4 text-xs text-slate-500 text-center">'+(isPostMode?'아직 오늘 운동 후 리뷰가 없습니다. 위 버튼을 눌러 생성하세요.':'아직 오늘 피지컬 처방이 없습니다. 위 버튼을 눌러 생성하세요.')+'</div>';
         } else if (state.coachSub==='nutrition') {
-          var isStaleNut = isNutritionPlanInvalidated();
+          var isStaleNut = isNutritionPlanInvalidated() || state.rateLimitedNotice;
           html += '<div class="surface p-4"><button type="button" data-action="askNutrition" class="w-full py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">'+(state.nutritionLoading?'영양 분석 중...':'영양 코칭 받기')+'</button></div>'+(state.nutritionReply?formatCoachPlan(state.nutritionReply,true,false,isStaleNut):'');
         } else if (state.coachSub==='weekly') {
-          var isStaleWk = isWeeklyPlanInvalidated();
+          var isStaleWk = isWeeklyPlanInvalidated() || state.rateLimitedNotice;
           html += '<div class="surface p-4"><button type="button" data-action="askWeekly" class="w-full py-3.5 rounded-xl bg-blue-600 text-xs font-bold text-white">'+(state.weeklyLoading?'주간 가이드 생성 중...':'주간 가이드 만들기')+'</button></div>' + '<div class="surface px-3.5 py-2.5 mint-chip text-xs font-semibold leading-relaxed">' + escapeHtml(getCoachTopBannerText(getLatestTodayPlan() || db.weeklyProgramReply)) + '</div>' + (db.weeklyProgramReply?formatCoachPlan(db.weeklyProgramReply,false,true,isStaleWk):'');
         } else {
           var vids = getRecommendedVideos();
@@ -2017,12 +2039,12 @@
       else if(a==='toggleSupp'){state.suppsMorning=state.suppsMorning.indexOf(v)>=0?state.suppsMorning.filter(function(x){return x!==v;}):state.suppsMorning.concat(v);syncPrefs();render();}
       else if(a==='addSupp'){var val=state.customInput.trim();if(val&&db.customMorningSupps.indexOf(val)<0){db.customMorningSupps.push(val);saveDB();}state.customInput='';render();}
       else if(a==='addVideoPref'){var pv=state.videoPrefInput.trim();if(pv&&db.videoPrefs.indexOf(pv)<0){db.videoPrefs.push(pv);saveDB();}state.videoPrefInput='';render();}
-      else if(a==='playerLevel'){state.playerLevel=v;syncPrefs();render();}
+      else if(a==='playerLevel'){state.playerLevel=v;invalidateTodayPlan();syncPrefs();render();}
       else if(a==='seasonMode'){state.seasonMode=v;state.phase=SEASON_PHASES[v][0];invalidateTodayPlan();syncPrefs();render();}
       else if(a==='phase'){state.phase=v;invalidateTodayPlan();syncPrefs();render();}
-      else if(a==='position'){state.position=v;state.role=ROLES[v][0];state.style=getStylesForRole(state.role)[0].name;if(state.aiReply||db.weeklyProgramReply)state.styleNeedsRegen=true;syncPrefs();render();}
-      else if(a==='role'){state.role=v;state.style=getStylesForRole(state.role)[0].name;if(state.aiReply||db.weeklyProgramReply)state.styleNeedsRegen=true;syncPrefs();render();}
-      else if(a==='style'){if(state.style!==v){state.style=v;if(state.aiReply||db.weeklyProgramReply)state.styleNeedsRegen=true;syncPrefs();}render();}
+      else if(a==='position'){state.position=v;state.role=ROLES[v][0];state.style=getStylesForRole(state.role)[0].name;if(state.aiReply||db.weeklyProgramReply)state.styleNeedsRegen=true;invalidateTodayPlan();syncPrefs();render();}
+      else if(a==='role'){state.role=v;state.style=getStylesForRole(state.role)[0].name;if(state.aiReply||db.weeklyProgramReply)state.styleNeedsRegen=true;invalidateTodayPlan();syncPrefs();render();}
+      else if(a==='style'){if(state.style!==v){state.style=v;if(state.aiReply||db.weeklyProgramReply)state.styleNeedsRegen=true;invalidateTodayPlan();syncPrefs();}render();}
       else if(a==='regenAfterStyle'){state.styleNeedsRegen=false;state.tab='coach';state.coachSub='physical';runCoach('physical');}
       else if(a==='dismissStyleRegen'){state.styleNeedsRegen=false;render();}
       else if(a==='askPhysical'){runCoach('physical');}
