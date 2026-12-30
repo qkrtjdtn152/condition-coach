@@ -674,6 +674,7 @@
     function defaultDB() {
       return {
         records: [], sessions: [], customMorningSupps: [],
+        todayRestDay: false, todayRestDate: '',
         lastPhysicalReply: '', lastPhysicalDate: '', lastPhysicalSig: '',
         lastNutritionSig: '', lastWeeklySig: '',
         lastPostReviewReply: '', lastNutritionReply: '', weeklyProgramReply: '',
@@ -692,6 +693,8 @@
           d.blockSets = (p.blockSets && typeof p.blockSets === 'object') ? p.blockSets : {};
           d.videoPrefs = toArr(p.videoPrefs);
           d.themeMode = (p.themeMode === 'light' || p.themeMode === 'dark' || p.themeMode === 'auto') ? p.themeMode : 'auto';
+          d.todayRestDay = Boolean(p.todayRestDay);
+          d.todayRestDate = typeof p.todayRestDate === 'string' ? p.todayRestDate : '';
           d.lastPrefs = Object.assign(d.lastPrefs, p.lastPrefs || {});
         }
       } catch (e) {}
@@ -700,6 +703,27 @@
     }
     function saveDB() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {} }
     var db = loadDB();
+
+    function getPersistedTodayRestDay() {
+      var today = getLocalDateStr(0);
+      if (db.todayRestDate !== today) {
+        if (db.todayRestDay || db.todayRestDate) {
+          db.todayRestDay = false;
+          db.todayRestDate = today;
+          saveDB();
+        }
+        return false;
+      }
+      return Boolean(db.todayRestDay);
+    }
+    function setPersistedTodayRestDay(val) {
+      var today = getLocalDateStr(0);
+      var on = Boolean(val);
+      db.todayRestDay = on;
+      db.todayRestDate = today;
+      state.todayRestDay = on;
+      saveDB();
+    }
 
     function applyThemeMode() {
       var root = document.documentElement;
@@ -712,6 +736,7 @@
     var nowObj = new Date();
     var lastActiveDate = getLocalDateStr(0);
     var initialSuppsMorning = (db.lastPrefs.suppsMorningDate === lastActiveDate) ? toArr(db.lastPrefs.suppsMorning).slice() : [];
+    var initialTodayRestDay = getPersistedTodayRestDay();
     var state = {
       tab: 'check', activeSheet: null, selectedRecordId: null, checkType: 'morning', coachSub: 'physical',
       quickModalOpen: false, quickDismissed: false, quickStep: 0, quickDir: 'next', quickPicked: {},
@@ -721,7 +746,7 @@
       styleNeedsRegen: false, recordChangedForCoach: false,
       nutritionChangedForCoach: false, weeklyChangedForCoach: false,
       rateLimitedNotice: false,
-      todayRestDay: false,
+      todayRestDay: initialTodayRestDay,
       eveningWeightOpen: false,
       painSide: '왼쪽',
       scoreReasonOpen: false, postDetailOpen: false, rpePromptSessionId: null,
@@ -1034,7 +1059,7 @@
         state.nightModalOpen = false;
         state.sessionModalOpen = false;
         state.rpePromptSessionId = null;
-        state.todayRestDay = false;
+        setPersistedTodayRestDay(false);
         state.eveningWeightOpen = false;
         state.suppsMorning = [];
         db.lastPhysicalSig = '';
@@ -1045,6 +1070,8 @@
         state.quickModalOpen = !hadMorning;
         state.quickPicked = {};
         render();
+      } else {
+        state.todayRestDay = getPersistedTodayRestDay();
       }
     }
     document.addEventListener('visibilitychange', function(){ if (!document.hidden) handleDateRollover(); });
@@ -1618,6 +1645,7 @@
         });
         db.records = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){ return String(a.date).localeCompare(String(b.date)) || Number(a.id) - Number(b.id); });
         saveDB();
+        state.todayRestDay = getPersistedTodayRestDay();
         var hadMorning = hydrateToday('morning');
         if (state.tab === 'check') { if (hadMorning) state.quickModalOpen = false; else if (!state.quickDismissed) state.quickModalOpen = true; }
         render();
@@ -2016,7 +2044,7 @@
       if(a==='tab'){state.tab=v;state.activeSheet=null;render();}
       else if(a==='themeMode'){db.themeMode=v;saveDB();applyThemeMode();render();}
       else if(a==='coachSub'){state.coachSub=v;render();}
-      else if(a==='toggleTodayRest'){e.stopPropagation();state.todayRestDay=!state.todayRestDay;invalidateTodayPlan();showToast(state.todayRestDay?'오늘 휴식 모드로 전환됐어요':'오늘 휴식 모드가 해제됐어요');}
+      else if(a==='toggleTodayRest'){e.stopPropagation();setPersistedTodayRestDay(!state.todayRestDay);invalidateTodayPlan();showToast(state.todayRestDay?'오늘 휴식 모드로 전환됐어요':'오늘 휴식 모드가 해제됐어요');}
       else if(a==='toggleEveningWeight'){state.eveningWeightOpen=!state.eveningWeightOpen;render();}
       else if(a==='editMorning'){e.stopPropagation();hydrateToday('morning');state.morningEditMode=true;state.quickStep=0;state.quickDir='next';state.quickPicked={};state.quickModalOpen=true;render();}
       else if(a==='openNightCheck'){
