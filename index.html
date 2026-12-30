@@ -731,6 +731,40 @@
       var suppHtml = parsed.supplements.map(function(item){ return '<div class="md-li"><span class="md-dot">•</span><span>' + escapeHtml(item) + '</span></div>'; }).join('');
       return '<div class="nutrition-box"><div class="flex justify-between items-center mb-2.5"><h3 class="flex items-center gap-1.5">' + ICONS.utensils + '<span>식단 타이밍</span></h3><span class="text-xs font-bold mint-chip px-2.5 py-0.5 rounded-full">저유당·식물성</span></div><div class="space-y-2">' + (timingHtml || '<div class="text-xs text-slate-600">식단 항목 없음</div>') + '</div></div><details class="surface p-4" open><summary class="cursor-pointer text-sm font-extrabold text-slate-900">보충제 · 도핑 체크 (' + parsed.supplements.length + ')</summary><div class="mt-2.5 ai-md">' + (suppHtml || '<div class="text-xs text-slate-500">보충제 항목 없음</div>') + '</div></details>';
     }
+    function renderNutritionCards(rawText, nutData) {
+  if (nutData && Array.isArray(nutData.meals) && nutData.meals.length) {
+    return '<div class="nutrition-box"><div class="flex justify-between items-center mb-2.5"><h3 class="flex items-center gap-1.5">' + ICONS.utensils + '<span>식단 타이밍</span></h3><span class="text-xs font-bold mint-chip px-2.5 py-0.5 rounded-full">저유당·식물성</span></div><div class="space-y-2">'
+      + nutData.meals.map(function (m) {
+          return '<div class="rounded-xl bg-white px-3.5 py-2.5 border border-emerald-100 text-[13px] text-slate-800"><strong class="text-emerald-950">' + escapeHtml(m.timing || '') + '</strong> · ' + escapeHtml(sanitizeCoachText(m.detail || '')) + '</div>';
+        }).join('')
+      + (nutData.hydration ? '<div class="text-xs text-slate-700 pt-1">수분: ' + escapeHtml(sanitizeCoachText(nutData.hydration)) + '</div>' : '')
+      + (nutData.coachNote ? '<div class="text-xs text-slate-600">안내: ' + escapeHtml(sanitizeCoachText(nutData.coachNote)) + '</div>' : '')
+      + '</div></div>';
+  }
+  var lines = sanitizeCoachText(rawText).split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) { return l && !/^\[?(?:보충제\s*체크|식단\s*타이밍|스포츠\s*영양)\]?$/i.test(l); });
+  return '<div class="nutrition-box"><div class="flex justify-between items-center mb-2.5"><h3 class="flex items-center gap-1.5">' + ICONS.utensils + '<span>식단 타이밍</span></h3><span class="text-xs font-bold mint-chip px-2.5 py-0.5 rounded-full">저유당·식물성</span></div><div class="space-y-2">' + lines.map(function (l) { return '<div class="md-li"><span class="md-dot">•</span><span>' + escapeHtml(l) + '</span></div>'; }).join('') + '</div></div>';
+}
+
+function renderStructuredPhysicalCards(structuredData, isStale) {
+  if (!structuredData || !Array.isArray(structuredData.blocks) || !structuredData.blocks.length) return '';
+  var usedAlt = {}, todayPrefix = getLocalDateStr(0);
+  var html = structuredData.blocks.map(function (blk, bIdx) {
+    var cards = (blk.exercises || []).map(function (ex, eIdx) {
+      var exKey = todayPrefix + '_sd_' + bIdx + '_' + eIdx;
+      var metaBase = (ex.sets ? (ex.sets + '바퀴×' + (ex.reps || '') + ' · ') : '') + 'RPE ' + (ex.rpe || '-') + (ex.minutes ? (' · ' + ex.minutes + '분') : '');
+      var altObj = getNoEquipmentFallback(ex.name, metaBase, usedAlt, ex.alternative);
+      var useAlt = Boolean(altObj && state.cardAltState[exKey]);
+      var title = useAlt ? altObj.name : ex.name;
+      var meta = useAlt ? (altObj.meta + ' · 대체') : metaBase;
+      var info = [getExerciseWhy(ex.name), ex.cue ? ('큐: ' + ex.cue) : ''].filter(Boolean).join(' · ');
+      var altBtn = altObj ? '<button type="button" data-action="toggleCardAlt" data-key="' + escapeHtml(exKey) + '" class="px-2.5 py-2 rounded-xl border text-xs font-bold shrink-0 ' + (useAlt ? 'chip-active' : 'bg-white border-slate-200 text-slate-700') + '">' + (useAlt ? '원래 종목' : '도구 없음') + '</button>' : '';
+      return '<div class="ex-card"><div class="flex items-start justify-between gap-2.5"><div class="min-w-0"><div class="text-[15px] font-bold text-slate-900">' + escapeHtml(title) + '</div>' + (meta ? '<div class="text-xs text-slate-600 mt-1">' + escapeHtml(meta) + '</div>' : '') + '</div><div class="flex items-center gap-1.5 shrink-0">' + altBtn + '<a href="' + escapeHtml(getYoutubeSearchUrl(title + ' 자세 방법')) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl video-btn-neutral text-xs font-bold shrink-0">' + ICONS.film + '<span>영상</span></a></div></div><div class="text-[11px] text-slate-500 mt-2 leading-relaxed">' + escapeHtml(info) + '</div></div>';
+    }).join('');
+    return '<div class="block-box"><div class="mb-2.5"><h3>' + escapeHtml(blk.title || '블록') + '</h3></div>' + cards + '</div>';
+  }).join('');
+  return '<div class="ai-md' + (isStale ? ' stale-coach-body' : '') + '">' + html + (structuredData.coachNote ? '<div class="surface p-3.5 text-xs text-slate-700">' + escapeHtml(structuredData.coachNote) + '</div>' : '') + '</div>';
+}
+
 
     function defaultDB() {
       return {
