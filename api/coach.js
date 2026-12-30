@@ -625,12 +625,18 @@ function syncJudgmentWithMetrics(text, metrics, isRecovery, offPolicy, prompt) {
       if (metrics.durationText) {
         line = line.replace(/\d{1,3}\s*(?:~|-)\s*\d{1,3}\s*분|\d{2,3}\s*분/g, metrics.durationText);
       }
-      if (actualHighRpe) {
+      if (isRecovery) {
+        line = line
+          .replace(/강도는\s*유지[^.!\n]*[.!]?/g, '강도를 낮춰 회복 위주로 가져갈게.')
+          .replace(/고강도\s*유지/g, '회복 위주')
+          .replace(/강도\s*유지/g, '회복 위주');
+      } else if (actualHighRpe) {
         line = line
           .replace(/회복\s*위주/g, '고강도 유지')
           .replace(/회복\s*우선/g, '강도 유지')
           .replace(/저강도/g, '고강도');
-      } else if (isRecovery && offPolicy && offPolicy.phase === 'rest') {
+      }
+      if (isRecovery && offPolicy && offPolicy.phase === 'rest') {
         line = line.replace(/\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*%\s*[,·]?\s*|\d{2,3}\s*%\s*[,·]?\s*/g, '');
       } else if (metrics.pctRangeText) {
         line = line.replace(/\d{2,3}\s*(?:~|-)\s*\d{2,3}\s*%|\d{2,3}\s*%/g, metrics.pctRangeText);
@@ -851,6 +857,11 @@ function buildPainMicroLoadGuidance(prompt) {
 }
 
 function buildSeasonAwarePrompt(prompt, mode) {
+  const policy = computeLoadCapPolicy(prompt);
+  const guardLine = policy.active
+    ? `[컨디션 경고 상한] ${policy.durationRange}, RPE ${policy.maxRpe} 이하(${policy.reasons.join(' · ')})로 제한하고 판단 문구도 회복·축소로 맞춰.`
+    : '';
+
   const offPolicy = computeOffseasonPolicy(prompt);
   if (offPolicy) {
     const offGuide = [
@@ -862,13 +873,13 @@ function buildSeasonAwarePrompt(prompt, mode) {
           ? `- 기초 근력/체력 단계는 ${offPolicy.maxPct}% 이하·RPE ${offPolicy.maxRpe} 이하로 판단 문구와 처방 강도를 일치시켜.`
           : (offPolicy.phase === 'camp_prep'
             ? `- 전지훈련 대비 단계는 ${offPolicy.maxPct}% 이하·RPE ${offPolicy.maxRpe} 이하로 짜고 판단 문구와 일치시켜.`
-            : `- 연습경기 단계는 ${offPolicy.maxPct}% 이하·RPE ${offPolicy.maxRpe} 이하로 짜고 판단 문구와 일치시켜.`))
-    ].join('\n');
+            : `- 연습경기 단계는 ${offPolicy.maxPct}% 이하·RPE ${offPolicy.maxRpe} 이하로 짜고 판단 문구와 일치시켜.`)),
+      guardLine
+    ].filter(Boolean).join('\n');
     return `${prompt}\n\n${offGuide}`;
   }
 
-  if (!isInSeasonPrompt(prompt)) return prompt;
-  const policy = computeLoadCapPolicy(prompt);
+  if (!isInSeasonPrompt(prompt)) return guardLine ? `${prompt}\n\n${guardLine}` : prompt;
   const sig = parseLoadSignals(prompt);
   const shouldSwitchEveningToRecovery = sig.totalLoad >= 800 || sig.sessionCount >= 3 || sig.pain2Count >= 2 || /MD-1|MD\+1|MD\b/.test(prompt);
   const mdRationale = extractMdRationale(prompt);
@@ -998,7 +1009,15 @@ function parseLoadSignals(prompt) {
   const pain2Count = countLevel2PainSites(text);
   const isInSeason = isInSeasonPrompt(text);
 
-  return { totalLoad, sessionCount, yestHighRpe, sleepLow, pain2Count, isInSeason };
+  const scoreMatch = text.match(/(?:\[점수\/근거\]|준비도)\s*[:：]?\s*(\d{1,3})\s*점/i);
+  const readinessScore = scoreMatch ? Number(scoreMatch[1]) : null;
+  const lowReadiness = readinessScore !== null && readinessScore < 50;
+
+  const whoopMatch = text.match(/WHOOP\s*(\d{1,3})\s*%/i);
+  const whoopRecovery = whoopMatch ? Number(whoopMatch[1]) : null;
+  const lowWhoop = whoopRecovery !== null && whoopRecovery <= 45;
+
+  return { totalLoad, sessionCount, yestHighRpe, sleepLow, pain2Count, isInSeason, readinessScore, lowReadiness, whoopRecovery, lowWhoop };
 }
 
 function computeLoadCapPolicy(prompt) {
@@ -1006,11 +1025,20 @@ function computeLoadCapPolicy(prompt) {
   let tier = 0;
   const reasons = [];
 
+  if (sig.lowReadiness) {
+    tier = Math.max(tier, 2);
+    reasons.push(`준비도 ${sig.readinessScore}점`);
+  }
+  if (sig.lowWhoop) {
+    tier = Math.max(tier, 2);
+    reasons.push(`WHOOP ${sig.whoopRecovery}%`);
+  }
+
   if (sig.totalLoad >= 800 || sig.sessionCount >= 3) {
     tier = 2;
     reasons.push(`누적 부하 ${sig.totalLoad || '800+'}·세션 ${sig.sessionCount || 3}회`);
   } else if (sig.totalLoad >= 500) {
-    tier = 1;
+    tier = Math.max(tier, 1);
     reasons.push(`누적 부하 ${sig.totalLoad}`);
   }
 
@@ -1151,6 +1179,7 @@ function syncPreTrainingDurationToVolume(text) {
 }
 
 function resolveCanonicalDuration(prompt, text, mode, policy, bodyMetrics, offPolicy) {
+  if (policy && policy.active && policy.tier >= 2 && policy.duration) return policy.duration;
   if (bodyMetrics && bodyMetrics.hasBody && bodyMetrics.durationText) return bodyMetrics.durationText;
   if (policy && policy.active && policy.duration) return policy.duration;
   if (offPolicy && offPolicy.duration) return offPolicy.duration;
@@ -1493,7 +1522,7 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
     })
     .join('\n');
 
-  if (policy.active && policy.reasons.length && !/오늘의 판단[\s\S]*?(?:누적 부하|전날 RPE|통증)/.test(out)) {
+  if (policy.active && policy.reasons.length && !/오늘의 판단[\s\S]*?(?:누적 부하|전날 RPE|통증|준비도|WHOOP)/.test(out)) {
     const rationale = `상한 반영 이유: ${policy.reasons.join(' · ')}라서 ${canonicalDuration} · RPE ${effectiveMaxRpe} 이하 ${policy.focusMode}으로 조율했어.`;
     out = out.replace(/(오늘의 판단[^\n]*\n(?:요약\s*:\s*[^\n]*))/i, `$1 ${rationale}`);
   }
@@ -1576,7 +1605,7 @@ async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, dra
   const conflicts = containsBlockedExercise(current, blockedList);
 
   const policyNote = policy.active
-    ? `- 누적 부하/회복 상한: ${policy.durationRange}, RPE ${policy.maxRpe} 이하(${policy.focusMode}) 안에서만 짜고 '왜 오늘은 이만큼만 하는지' 이유를 설명해.`
+    ? `- 컨디션 경고/누적 부하 상한: ${policy.durationRange}, RPE ${policy.maxRpe} 이하(${policy.focusMode}) 안에서만 짜고 '왜 오늘은 이만큼만 하는지' 이유를 설명해.`
     : '';
 
   if (conflicts.length || policy.active) {
@@ -1588,7 +1617,7 @@ async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, dra
 처방 목록에서 통증 부위 금지 운동과 겹치는 항목을 빼고 대체 운동으로 다시 작성해.
 - 워밍업·메인·보조·마무리 본체를 유지하되 훈련 전 보강 메뉴·저녁 웨이트 메뉴는 분리해.
 - 비시즌 단계 이름은 휴식기, 기초 근력/체력, 전지훈련 대비, 연습경기로 통일하고 판단 문구와 처방 강도를 일치시켜.
-- 누적 부하가 높으면 모든 단계에서 강도와 RPE 상한을 낮춰.
+- 점수가 50 미만이나 WHOOP 회복도가 낮거나 누적 부하가 높으면 비시즌이어도 강도와 RPE 상한을 낮춰.
 - 종목별 근거는 기능 사전의 기능으로만 쓰고 포지션·주기 템플릿은 오늘의 판단에만 한 번 써.
 - 기준 중량이 있는 종목만 %와 실제 kg를 일치시켜 쓰고, 기준 중량이 없는 종목은 kg 대신 RPE만 써.
 - 주의사항에는 허용 범위와 중단 신호(날카로운 통증·붓기·저림 시 즉시 중단 및 의료진 확인)를 구분해 적어.
@@ -1648,7 +1677,7 @@ async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
 1. 통증/제외 부위에 고위험 하중·압박·착지 부담이 가는 종목이 섞여 있으면 안전한 경량 대체 종목으로 교체해.
 2. '제외했다' 또는 '부담 없다'고 쓴 문장이 실제 처방과 다르면 해당 문장을 수정하거나 삭제해.
 3. mode가 weekly이고 [오늘 처방 기준]에 확정 처방이 있으면, 오늘 요일(또는 오늘 MD) 결론·강도·볼륨을 그와 맞추고 모든 요일/MD가 최소 3종목 이상인지 확인해.
-${policy.active ? `4. 누적 부하·통증 상한(${policy.durationRange}, RPE ${policy.maxRpe} 이하)을 넘지 않게 맞추고 왜 이만큼만 하는지 이유를 남겨.\n` : ''}5. 시즌 맥락과 어긋나는 '비시즌 전체 근력 균형' 문구는 시즌 중/회복 맥락에 맞게 고쳐.
+${policy.active ? `4. 컨디션 경고·누적 부하·통증 상한(${policy.durationRange}, RPE ${policy.maxRpe} 이하)을 넘지 않게 맞추고 왜 이만큼만 하는지 이유를 남겨.\n` : ''}5. 시즌 맥락과 어긋나는 '비시즌 전체 근력 균형' 문구는 시즌 중/회복 맥락에 맞게 고쳐.
 6. 완전 휴식/추가 운동 금지인데 저녁 웨이트를 주면 '선택 회복'으로 통일하고, 시즌 중에도 워밍업·메인·보조·마무리 본체를 유지해.
 7. 종목별 근거는 기능 사전의 기능으로만 쓰고 범용 문구·내부 용어(블록, 본체 볼륨, 실제 볼륨 기반 시간, 별도 세팅, 선택 회복 전환 사유)는 제거해. 전날 RPE 3~4는 가벼운 훈련으로 해석하고, 회복 판단이면 메인 RPE도 4 이하로 맞춰. 마크다운(*, **, #, \`, >) 금지.
 충돌이 없으면 초안의 형식과 내용을 유지해 그대로 반환해.
@@ -1683,7 +1712,7 @@ function getModeConfig(mode) {
   const SAFETY_LINES = `
 [안전선·일관성]
 - MD-5~4: 메인 75~85%, RPE≤8, 60~75분 / MD-3: 메인 65~75%, RPE≤7, 50~60분 / MD-2: 메인 60~70%, RPE≤6.5, 40~50분 / MD-1: 가동성·활성화, RPE≤5, 25~35분 / MD+1: 회복, RPE≤5 / 비시즌 휴식기: 회복·가동성 RPE≤4, 30~40분 / 기초 근력/체력: ≤70%, RPE≤6.5, 55~70분 / 전지훈련 대비: ≤82%, RPE≤7.5, 65~80분 / 연습경기: ≤88%, RPE≤8.5, 75~90분(MD 언급 금지).
-- 누적 부하 800 이상 또는 세션 3회 이상: 추가 세션 20~30분, RPE≤4 회복·가동성만 / 500~800: 30~40분, RPE≤5 / 500 미만: 기존 MD 곡선. 전날 RPE 9+ & 수면 부족 시 1단계 하향, 통증 2단계 2곳 이상 시 RPE≤5.
+- 준비도 50 미만 또는 WHOOP 45% 이하: 비시즌이어도 20~30분, RPE≤4 회복·가동성 위주 / 누적 부하 800 이상 또는 세션 3회 이상: 추가 세션 20~30분, RPE≤4 회복·가동성만 / 500~800: 30~40분, RPE≤5 / 500 미만: 기존 MD 곡선. 전날 RPE 9+ & 수면 부족 시 1단계 하향, 통증 2단계 2곳 이상 시 RPE≤5.
 - 시즌 중에도 워밍업·메인·보조·마무리 본체를 유지하고, '훈련 전 보강 메뉴(실제 볼륨 기반 시간)'와 '저녁 웨이트 메뉴(선택형·부하 과다 시 선택 회복)'는 분리해.
 - 통증·제외 부위에 고위험 하중/지지가 가는 종목은 빼고 대체하되, 통증 없는 범위 경량 강화는 살려. 실제 제외한 것만 "제외했다"고 말해.
 - 이미 완료한 세션의 종류·시간·RPE·누적 부하를 먼저 반영해 추가 세션을 줄이거나 쉬게 해.
