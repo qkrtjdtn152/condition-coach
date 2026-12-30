@@ -96,6 +96,11 @@ function isInSeasonPrompt(prompt) {
   return /시즌\s*중|인시즌|inseason|MD[-+]/i.test(text);
 }
 
+function isCampPrompt(prompt) {
+  const text = String(prompt || '');
+  return /전지훈련/.test(text) && !/시즌\s*중/.test(text);
+}
+
 function isOffseasonPrompt(prompt) {
   const text = String(prompt || '');
   if (/시즌\s*중|인시즌|inseason|MD[-+]/i.test(text)) return false;
@@ -153,6 +158,16 @@ function computeOffseasonPolicy(prompt) {
   };
 }
 
+function computeInSeasonCapRpe(prompt) {
+  const text = String(prompt || '');
+  if (/MD(?:[+-]\d+)?/.test(text) && !/MD-(?:5|4)/.test(text)) {
+    if (/MD-3/.test(text)) return 7;
+    if (/MD-2/.test(text)) return 6.5;
+    if (/MD-1|MD\+1|MD\b/.test(text)) return 5;
+  }
+  return 7.5;
+}
+
 function extractPromptRoleLabel(prompt) {
   const text = String(prompt || '');
   const m = text.match(/(?:프로·세미프로|유소년·대학)\s*·\s*([^·\n]+)/);
@@ -164,6 +179,26 @@ function extractPromptRoleLabel(prompt) {
   if (/스트라이커/.test(text)) return '스트라이커';
   if (/GK|골키퍼/.test(text)) return 'GK';
   return '선수';
+}
+
+function buildRoleSpecificFocus(prompt) {
+  const role = extractPromptRoleLabel(prompt);
+  if (/GK|골키퍼/i.test(role)) {
+    return '측면 이동과 착지 안정·스위퍼 전환을 중심으로 챙겨.';
+  }
+  if (/사이드백/.test(role)) {
+    return '반복 스프린트와 감속 제동을 중심으로 챙겨.';
+  }
+  if (/센터백/.test(role)) {
+    return '대인 경합 버팀과 첫 스텝 브레이킹을 중심으로 챙겨.';
+  }
+  if (/미드필더/.test(role)) {
+    return '공수 전환 스텝과 항회전 코어를 중심으로 챙겨.';
+  }
+  if (/윙어|스트라이커/.test(role)) {
+    return '가속 출력과 감속 밸런스를 중심으로 챙겨.';
+  }
+  return `${role} 포지션 특화 움직임을 중심으로 챙겨.`;
 }
 
 function stripForeignPositionLeak(text, prompt) {
@@ -321,6 +356,7 @@ function isRecoveryJudgment(text, policy, offPolicy) {
 function computeUnifiedCoachPolicy(prompt) {
   const sig = parseLoadSignals(prompt);
   const offPolicy = computeOffseasonPolicy(prompt);
+  const isCamp = isCampPrompt(prompt);
   let tier = 0;
   const reasons = [];
 
@@ -348,12 +384,12 @@ function computeUnifiedCoachPolicy(prompt) {
   }
 
   const isRecoveryCap = tier >= 2 || (offPolicy && offPolicy.phase === 'rest');
-  let maxRpe = offPolicy ? offPolicy.maxRpe : null;
-  let maxPct = offPolicy ? offPolicy.maxPct : null;
-  let duration = offPolicy ? offPolicy.duration : '60분';
-  let durationRange = offPolicy ? offPolicy.duration : '50~65분';
-  let focusMode = offPolicy ? offPolicy.focusMode : 'MD 기준';
-  let sessionTitle = sig.isInSeason ? '시즌 중 보강' : '전신 복합 근력';
+  let maxRpe = offPolicy ? offPolicy.maxRpe : (isCamp ? 7.5 : (sig.isInSeason ? computeInSeasonCapRpe(prompt) : null));
+  let maxPct = offPolicy ? offPolicy.maxPct : (isCamp ? 82 : null);
+  let duration = offPolicy ? offPolicy.duration : (isCamp ? '65~80분' : '50~65분');
+  let durationRange = offPolicy ? offPolicy.duration : (isCamp ? '65~80분' : '45~65분');
+  let focusMode = offPolicy ? offPolicy.focusMode : (isCamp ? '전지훈련 적응' : '경기 일정 연동');
+  let sessionTitle = sig.isInSeason ? '시즌 중 보강' : (isCamp ? '전지훈련 적응' : '전신 복합 근력');
 
   if (tier === 1) {
     maxRpe = maxRpe === null ? 5 : Math.min(maxRpe, 5);
@@ -388,6 +424,7 @@ function computeUnifiedCoachPolicy(prompt) {
     judgmentTone: isRecoveryCap ? '회복 우선 · 강도 축소' : (tier === 1 ? '절제 유지' : '기준 유지'),
     reasons,
     isInSeason: sig.isInSeason,
+    isCamp,
     offPolicy
   };
 }
@@ -689,9 +726,9 @@ function computeBodyMetricsFromPrescription(text, prompt) {
 function buildPositionFocusNote(prompt) {
   const role = extractPromptRoleLabel(prompt);
   if (/GK|골키퍼/i.test(role) && /스위퍼/.test(prompt)) {
-    return '높은 라인과 뒷공간 커버 전환을 중심으로 정리했어.';
+    return '측면 이동과 착지·뒷공간 커버 전환을 중심으로 정리했어.';
   }
-  return `${role}의 실제 움직임과 전환 흐름을 중심으로 정리했어.`;
+  return buildRoleSpecificFocus(prompt);
 }
 
 function syncJudgmentWithMetrics(text, metrics, isRecovery, policy, prompt) {
@@ -742,7 +779,7 @@ function syncJudgmentWithMetrics(text, metrics, isRecovery, policy, prompt) {
       if (offPolicy && line.indexOf('기준)') < 0) {
         line = `${line} (${offPolicy.labelKo} 기준)`;
       }
-      if (prompt && !/뒷공간\s*커버|높은\s*라인|전환\s*흐름/.test(line)) {
+      if (prompt && !/뒷공간\s*커버|높은\s*라인|전환\s*흐름|측면\s*이동|반복\s*스프린트/.test(line)) {
         line = `${line} ${buildPositionFocusNote(prompt)}`;
       }
       lines[i] = stripEmptyParens(stripInternalInstructionLeak(line)).trim();
@@ -922,19 +959,20 @@ function extractMdRationale(prompt) {
 
 function buildRoleStyleCue(prompt) {
   const role = extractPromptRoleLabel(prompt);
-  if (/스위퍼/.test(prompt) && /GK|골키퍼/.test(role)) return '뒷공간 커버 스텝 전환과 발밑 패스 준비 자세를 한 번 더 점검해';
+  if (/스위퍼/.test(prompt) && /GK|골키퍼/.test(role)) return '측면 이동·착지와 뒷공간 커버 전환 자세를 한 번 더 점검해';
+  if (/사이드백/.test(role)) return '반복 스프린트와 감속 제동 자세를 한 번 더 점검해';
   if (/민첩|잔스텝/.test(prompt)) return '짧은 리액션 스텝 후 중심 흔들림 없이 멈추는 큐를 넣어';
   if (/공중볼/.test(prompt)) return '도약 전 시선 고정과 공중 균형 유지 큐를 넣어';
   if (/센터백|스토퍼|파이터/.test(prompt)) return '대인 경합 직전 골반 각도와 첫 스텝 브레이킹 큐를 넣어';
-  if (/사이드백|윙어/.test(prompt)) return '공수 전환 첫 3보 가속과 감속 밸런스 큐를 넣어';
+  if (/윙어/.test(prompt)) return '공수 전환 첫 3보 가속과 감속 밸런스 큐를 넣어';
   return `${role} 특성에 맞는 첫 스텝·중심 이동 큐를 1개 넣어`;
 }
 
 function buildPositionExamplesGuide() {
   return [
     '[훈련 전 보강 참고 예시 · 목록 고정 아님, 수준 참고용]',
-    '- GK: 90/90 고관절 전환 + 누운 호흡·복압 세팅 + 뒷공간 커버 스텝·발밑 패스 준비 큐',
-    '- DF: 둔근 브릿지(비체중/저강도) + 내전근 아이소메트릭 + 대인 경합 전 골반 브레이킹 큐',
+    '- GK: 90/90 고관절 전환 + 누운 호흡·복압 세팅 + 측면 이동·착지·스위퍼 전환 큐',
+    '- DF: 둔근 브릿지(비체중/저강도) + 내전근 아이소메트릭 + 반복 스프린트·감속 브레이킹 큐',
     '- MF: 고관절 굴곡근 이완 + 코어 항회전 홀드 + 전환 첫 3보 가속 큐',
     '- FW: 햄스트링 가벼운 펌핑 + 발목 배굴 활성화 + 스프린트 감속 밸런스 큐'
   ].join('\n');
@@ -968,6 +1006,8 @@ function buildPainMicroLoadGuidance(prompt) {
 
 function buildSeasonAwarePrompt(prompt, mode) {
   const policy = computeUnifiedCoachPolicy(prompt);
+  const roleFocus = buildRoleSpecificFocus(prompt);
+  const hierarchyLine = '[시즌 강도 위계] 비시즌 강화기(최대) > 전지훈련(중간) > 시즌 중(경기 일정 연동) 순서로 유지하고, 포지션 특화(' + roleFocus + ')는 시즌과 무관하게 반영해.';
   const unifiedLine = policy.active
     ? `[통합 처방 기준] 제목:${policy.sessionTitle} · 판단:${policy.judgmentTone} · 시간:${policy.durationRange} · RPE ${policy.maxRpe} 이하 · 주간가이드/저녁웨이트 동일 상한 적용(${policy.reasons.join(' · ')})`
     : '';
@@ -980,12 +1020,15 @@ function buildSeasonAwarePrompt(prompt, mode) {
       policy.isRecoveryCap
         ? `- 회복 우선 판단: ${policy.sessionTitle}, ${policy.durationRange}, RPE ${policy.maxRpe} 이하로 통일해.`
         : `- ${offPolicy.labelKo} 단계는 ${policy.maxPct}% 이하·RPE ${policy.maxRpe} 이하로 판단 문구와 처방 강도를 일치시켜.`,
+      hierarchyLine,
       unifiedLine
     ].filter(Boolean).join('\n');
     return `${prompt}\n\n${offGuide}`;
   }
 
-  if (!isInSeasonPrompt(prompt)) return unifiedLine ? `${prompt}\n\n${unifiedLine}` : prompt;
+  if (!isInSeasonPrompt(prompt)) {
+    return [prompt, hierarchyLine, unifiedLine].filter(Boolean).join('\n\n');
+  }
   const sig = parseLoadSignals(prompt);
   const shouldSwitchEveningToRecovery = policy.isRecoveryCap || sig.totalLoad >= 800 || sig.sessionCount >= 3 || sig.pain2Count >= 2 || /MD-1|MD\+1|MD\b/.test(prompt);
   const mdRationale = extractMdRationale(prompt);
@@ -1001,6 +1044,7 @@ function buildSeasonAwarePrompt(prompt, mode) {
       ? '- 오늘은 추가 운동 없이 휴식/회복 우선 판단이면 부가 섹션을 "선택 회복 메뉴"로 통일하고 "저녁 웨이트 메뉴"는 쓰지 마. 본체와 분리해 표기해.'
       : '- 본체와 분리해서 1. 훈련 전 보강 메뉴(실제 볼륨에 맞는 짧은 시간 표기, 종목 수는 코치 판단) 2. 저녁 웨이트 메뉴(선택형)를 함께 제시해.',
     `- 포지션·스타일 큐: 훈련 전 보강에 "${roleCue}".`,
+    hierarchyLine,
     painGuidance,
     buildPositionExamplesGuide(),
     unifiedLine
@@ -1294,6 +1338,14 @@ function clampRpeInPrescription(text, maxRpe) {
   }).join('\n');
 }
 
+function enforceSeasonHierarchyCap(text, prompt, policy) {
+  if (!policy || policy.isRecoveryCap || policy.tier > 0) return text;
+  if (policy.isInSeason && policy.maxRpe) {
+    return clampRpeInPrescription(text, policy.maxRpe);
+  }
+  return text;
+}
+
 function sanitizeSeasonMismatchText(text, prompt) {
   if (!isInSeasonPrompt(prompt)) return text;
   return String(text || '')
@@ -1551,6 +1603,7 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
 
   const effectiveMaxRpe = policy.maxRpe;
   out = clampRpeInPrescription(out, effectiveMaxRpe);
+  out = enforceSeasonHierarchyCap(out, prompt, policy);
   out = reconcilePrescriptionWeights(out, prompt, policy);
   out = sanitizeSeasonMismatchText(out, prompt);
   out = reconcileLowPriorRpeText(out, prompt);
@@ -1604,6 +1657,7 @@ function enforcePainSafetyPostProcess(prompt, text, mode = 'physical') {
     out = unifyDurationText(out, canonicalDuration);
   }
   out = clampRpeInPrescription(out, effectiveMaxRpe);
+  out = enforceSeasonHierarchyCap(out, prompt, policy);
   out = reconcileLowPriorRpeText(out, prompt);
   out = stripJudgmentBlockLabels(out);
   out = sanitizeNonExerciseSections(out, prompt);
@@ -1683,7 +1737,7 @@ async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, dra
 너는 EPL 1군 수석 피지컬 코치다.
 처방 목록에서 통증 부위 금지 운동과 겹치는 항목을 빼고 대체 운동으로 다시 작성해.
 - 워밍업·메인·보조·마무리 본체를 유지하되 훈련 전 보강 메뉴·저녁 웨이트 메뉴는 분리해.
-- 비시즌 단계 이름은 휴식기, 기초 근력/체력, 전지훈련 대비, 연습경기로 통일하고 판단 문구와 처방 강도를 일치시켜.
+- 비시즌 강화기(최대) > 전지훈련(중간) > 시즌 중(경기 일정 연동) 강도 순서를 지키고, 포지션 특화(${buildRoleSpecificFocus(prompt)})는 시즌과 무관하게 반영해.
 - 점수가 50 미만이나 WHOOP 회복도가 낮거나 누적 부하가 높으면 비시즌이어도 강도와 RPE 상한을 낮춰.
 - 종목별 근거는 기능 사전의 기능으로만 쓰고 포지션·주기 템플릿은 오늘의 판단에만 한 번 써.
 - 기준 중량이 있는 종목만 %와 실제 kg를 일치시켜 쓰고, 기준 중량이 없는 종목은 kg 대신 RPE만 써.
@@ -1744,7 +1798,7 @@ async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
 1. 통증/제외 부위에 고위험 하중·압박·착지 부담이 가는 종목이 섞여 있으면 안전한 경량 대체 종목으로 교체해.
 2. '제외했다' 또는 '부담 없다'고 쓴 문장이 실제 처방과 다르면 해당 문장을 수정하거나 삭제해.
 3. mode가 weekly이고 [오늘 처방 기준]에 확정 처방이 있으면, 오늘 요일(또는 오늘 MD) 결론·강도·볼륨을 그와 맞추고 모든 요일/MD가 최소 3종목 이상인지 확인해.
-${policy.active ? `4. 통합 상한(${policy.sessionTitle}, ${policy.durationRange}, RPE ${policy.maxRpe} 이하)을 넘지 않게 맞추고 주간 가이드·저녁 웨이트도 같은 상한을 지켜.\n` : ''}5. 시즌 맥락과 어긋나는 '비시즌 전체 근력 균형' 문구는 시즌 중/회복 맥락에 맞게 고쳐.
+${policy.active ? `4. 통합 상한(${policy.sessionTitle}, ${policy.durationRange}, RPE ${policy.maxRpe} 이하)을 넘지 않게 맞추고 주간 가이드·저녁 웨이트도 같은 상한을 지켜.\n` : ''}5. 비시즌 강화기(최대) > 전지훈련(중간) > 시즌 중(경기 일정 연동) 강도 순서를 지키고, 포지션 특화(${buildRoleSpecificFocus(prompt)})는 시즌과 무관하게 반영해.
 6. 완전 휴식/추가 운동 금지인데 저녁 웨이트를 주면 '선택 회복'으로 통일하고, 시즌 중에도 워밍업·메인·보조·마무리 본체를 유지해.
 7. 종목별 근거는 기능 사전의 기능으로만 쓰고 범용 문구·내부 용어(블록, 본체 볼륨, 실제 볼륨 기반 시간, 별도 세팅, 선택 회복 전환 사유)는 제거해. 전날 RPE 3~4는 가벼운 훈련으로 해석하고, 회복 판단이면 메인 RPE도 4 이하로 맞춰. 마크다운(*, **, #, \`, >) 금지.
 충돌이 없으면 초안의 형식과 내용을 유지해 그대로 반환해.
