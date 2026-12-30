@@ -250,6 +250,42 @@
     html.dark-theme .bg-blue-600 { background-color: #3b82f6 !important; color: #ffffff !important; }
     html.dark-theme input, html.dark-theme textarea { color: #f8fafc !important; }
     html.dark-theme input::placeholder, html.dark-theme textarea::placeholder { color: #64748b !important; }
+
+    html.dark-theme .quick-overlay,
+    html.dark-theme .quick-overlay h2,
+    html.dark-theme .quick-overlay .text-slate-900 { color: #f8fafc !important; }
+    html.dark-theme .quick-overlay p,
+    html.dark-theme .quick-overlay .text-slate-500,
+    html.dark-theme .quick-overlay .text-slate-600 { color: #cbd5e1 !important; }
+    html.dark-theme .quick-overlay button.bg-white:not(.chip-active) {
+      background-color: #131c2e !important;
+      border-color: rgba(255, 255, 255, 0.18) !important;
+      color: #f1f5f9 !important;
+    }
+    html.dark-theme .quick-overlay button.bg-white:not(.chip-active) .text-slate-500,
+    html.dark-theme .quick-overlay button.bg-white:not(.chip-active) .text-slate-600 { color: #cbd5e1 !important; }
+    html.dark-theme .quick-overlay .chip-active { background-color: #0d9488 !important; border-color: #5eead4 !important; color: #f8fafc !important; }
+    html.dark-theme .quick-overlay .chip-active .text-slate-500,
+    html.dark-theme .quick-overlay .chip-active .text-slate-600 { color: rgba(248, 250, 252, 0.9) !important; }
+
+    @media (prefers-color-scheme: dark) {
+      html:not(.light-theme) .quick-overlay,
+      html:not(.light-theme) .quick-overlay h2,
+      html:not(.light-theme) .quick-overlay .text-slate-900 { color: #f8fafc !important; }
+      html:not(.light-theme) .quick-overlay p,
+      html:not(.light-theme) .quick-overlay .text-slate-500,
+      html:not(.light-theme) .quick-overlay .text-slate-600 { color: #cbd5e1 !important; }
+      html:not(.light-theme) .quick-overlay button.bg-white:not(.chip-active) {
+        background-color: #131c2e !important;
+        border-color: rgba(255, 255, 255, 0.18) !important;
+        color: #f1f5f9 !important;
+      }
+      html:not(.light-theme) .quick-overlay button.bg-white:not(.chip-active) .text-slate-500,
+      html:not(.light-theme) .quick-overlay button.bg-white:not(.chip-active) .text-slate-600 { color: #cbd5e1 !important; }
+      html:not(.light-theme) .quick-overlay .chip-active { background-color: #0d9488 !important; border-color: #5eead4 !important; color: #f8fafc !important; }
+      html:not(.light-theme) .quick-overlay .chip-active .text-slate-500,
+      html:not(.light-theme) .quick-overlay .chip-active .text-slate-600 { color: rgba(248, 250, 252, 0.9) !important; }
+    }
   </style>
 </head>
 <body class="pb-24">
@@ -1414,7 +1450,7 @@
         var todaySummary = latestTodayPlan ? extractPlanSummary(latestTodayPlan) : null;
         var introHtml = introLines.length ? '<div class="surface p-4 bg-slate-50 border-slate-200"><div class="text-xs font-extrabold text-slate-700 mb-1.5 flex items-center gap-1.5">' + ICONS.calendar + '<span>주간 가이드 안내</span></div>' + introLines.map(function(l){ return '<p class="!mb-1 text-xs text-slate-600">' + escapeHtml(l) + '</p>'; }).join('') + '</div>' : '';
         return '<div class="ai-md' + (isStale ? ' stale-coach-body' : '') + '">' + introHtml + daySections.map(function(sec, idx){
-          var isToday = hasMatch ? ((hasMdSections && todayMd) ? (sec.mdKey === todayMd) : (sec.heading.indexOf(todayKo + '요일') >= 0 || todayRegex.test(sec.heading))) : (idx === 0);
+          var isToday = hasMatch ? ((hasMdSections && todayMd) ? (sec.mdKey === todayMd) : (s.heading.indexOf(todayKo + '요일') >= 0 || todayRegex.test(sec.heading))) : (idx === 0);
           var displayHeading = sec.heading;
           var bodyContent = '';
           if (isToday && latestTodayPlan) {
