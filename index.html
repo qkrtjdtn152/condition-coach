@@ -829,7 +829,7 @@
       saveDB();
     }
 
-    function applyThemeMode() {
+    function togglePastRestDay(dateKey) { if (!dateKey || dateKey >= getLocalDateStr(0)) return; if (isRestDate(dateKey)) { if (Array.isArray(db.restDates)) db.restDates = db.restDates.filter(function(d){ return d !== dateKey; }); else if (db.restDates) delete db.restDates[dateKey]; if (Array.isArray(db.holidays)) db.holidays = db.holidays.filter(function(d){ return d !== dateKey; }); (db.records || []).concat(db.sessions || []).forEach(function(r){ if (r.date === dateKey) { r.isRestDay = false; r.restDay = false; r.isHoliday = false; if (r.dayType === 'rest') r.dayType = ''; if (r.type === 'rest') r.type = ''; if (r.sessionType === 'rest') r.sessionType = ''; } }); } else { if (!Array.isArray(db.restDates)) db.restDates = []; if (db.restDates.indexOf(dateKey) < 0) db.restDates.push(dateKey); } saveDB(); render(); }     function applyThemeMode() {
       var root = document.documentElement;
       root.classList.remove('dark-theme', 'light-theme');
       if (db.themeMode === 'dark') root.classList.add('dark-theme');
@@ -975,12 +975,12 @@
         for (var i = 0; i < 7; i++) {
           var dObj = new Date(); dObj.setDate(dObj.getDate() + (i - 2));
           var wpd = getWeeklyPlanDay(getLocalDateStr(i - 2)); var intent = wpd ? wpd.intent : pool[(dow + i) % pool.length];
-          if (i <= 2) { var dateKey = dObj.getFullYear() + '-' + String(dObj.getMonth() + 1).padStart(2, '0') + '-' + String(dObj.getDate()).padStart(2, '0'); var daySessions = (db.sessions || []).filter(function (s) { return s.date === dateKey; }); var doneSessions = daySessions.filter(function (s) { return s.completed; }); var dayRecords = (db.records || []).filter(function (r) { return r.date === dateKey; }); var isRest = isRestDate(dateKey); if (isRest) intent = '휴식'; else if (doneSessions.length) intent = String(doneSessions[0].type || '완료').slice(0, 8); else if (daySessions.length) intent = String(daySessions[0].type || (i === 2 ? '예정' : '기록')).slice(0, 8); else if (dayRecords.length) intent = i === 2 ? getCoachAdvice().word : '컨디션 체크'; else intent = i === 2 ? '체크 전' : '기록 없음'; }
-          items.push({ label: (dObj.getMonth()+1) + '/' + dObj.getDate(), intent: intent, active: i === 2 });
+          if (i <= 2) { var dateKey = dObj.getFullYear() + '-' + String(dObj.getMonth() + 1).padStart(2, '0') + '-' + String(dObj.getDate()).padStart(2, '0'); var daySessions = (db.sessions || []).filter(function (s) { return s.date === dateKey; }); var doneSessions = daySessions.filter(function (s) { return s.completed; }); var dayRecords = (db.records || []).filter(function (r) { return r.date === dateKey; }); var isRest = isRestDate(dateKey); if (isRest) intent = '휴식'; else if (doneSessions.length) intent = String(doneSessions[0].type || '완료').slice(0, 8); else if (daySessions.length) intent = String(daySessions[0].type || (i === 2 ? '예정' : '기록')).slice(0, 8); else if (dayRecords.length) intent = i === 2 ? getCoachAdvice().word : '기록 없음'; else intent = i === 2 ? '체크 전' : '기록 없음'; }
+          items.push({ label: (dObj.getMonth()+1) + '/' + dObj.getDate(), intent: intent, active: i === 2, past: i < 2, dateKey: getLocalDateStr(i-2) });
         }
       }
       return '<div class="surface p-4"><div class="flex items-center justify-between mb-2.5"><span class="text-xs font-extrabold text-slate-900">7일 흐름</span><span class="text-[11px] font-bold mint-chip px-2.5 py-0.5 rounded-full">' + escapeHtml(getSeasonLabelKo() + ' · ' + state.phase) + '</span></div><div class="grid grid-cols-4 gap-1.5">' + items.map(function(it){
-        return '<div class="rounded-xl px-2.5 py-2 border text-center ' + (it.active ? 'chip-active' : 'bg-slate-50 border-slate-200 text-slate-700') + '"><div class="text-[11px] font-extrabold">' + escapeHtml(it.label) + '</div><div class="text-[10.5px] mt-0.5 opacity-90">' + escapeHtml(it.intent) + '</div></div>';
+        return '<div class="rounded-xl px-2.5 py-2 border text-center ' + (it.active ? 'chip-active' : 'bg-slate-50 border-slate-200 text-slate-700') + (it.past ? ' cursor-pointer' : '') + '"' + (it.past ? ' data-action="togglePastRest" data-val="' + it.dateKey + '" title="눌러서 휴식 표시 전환"' : '') + '><div class="text-[11px] font-extrabold">' + escapeHtml(it.label) + '</div><div class="text-[10.5px] mt-0.5 opacity-90">' + escapeHtml(it.intent) + '</div></div>';
       }).join('') + '</div></div>';
     }
 
@@ -1790,7 +1790,7 @@
       if (e.target && e.target.dataset && e.target.dataset.action==='closeSheetBackdrop'){state.activeSheet=null;render();return;}
       var btn = e.target.closest('[data-action]'); if(!btn || btn.disabled) return;
       var a=btn.dataset.action, v=btn.dataset.val, f=btn.dataset.field;
-      if(a==='toggleHolidayToday'){toggleHolidayToday();}else if(a==='tab'){state.tab=v;state.activeSheet=null;render();}
+      if(a==='togglePastRest'){togglePastRestDay(v);}else if(a==='toggleHolidayToday'){toggleHolidayToday();}else if(a==='tab'){state.tab=v;state.activeSheet=null;render();}
       else if(a==='themeMode'){db.themeMode=v;saveDB();applyThemeMode();render();}
       else if(a==='coachSub'){state.coachSub=v;render();}
       else if(a==='setEquipPref'){state.equipmentPref=v;syncPrefs();render();}
