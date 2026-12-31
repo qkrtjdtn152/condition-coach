@@ -1999,7 +1999,7 @@ groups.forEach(function(g,gi){var mm=g.reduce(function(a,c){return a+mins(c);},0
 });
 document.querySelectorAll('.ex-card').forEach(function(card){if(/도구 없음으로 대체/.test(txt(card))&&!/세트|바퀴|\d+회|\d+초/.test(txt(card))){var d=document.createElement('div');d.className='text-[11px] text-slate-500';d.textContent='대체 종목도 원래 처방 유지: 2세트 × 8회 · 총 4분 (통증 없는 범위)';card.appendChild(d);}});
 }catch(e){}busy=false;}
-new MutationObserver(function(){fix();}).observe(document.documentElement,{childList:true,subtree:true});
+new MutationObserver(function(){if(window.__ccFixBusy)return;window.__ccFixBusy=true;setTimeout(function(){try{fix()}catch(e){}setTimeout(function(){window.__ccFixBusy=false},0)},0)}).observe(document.documentElement,{childList:true,subtree:true});
 fix();
 })();
 </script>
@@ -2023,7 +2023,7 @@ if(/^(아침|점심|저녁|간식|취침 전)\b/.test(s)&&!/\d+\s*g/.test(s)&&!e
 });
 function boxHasNutrition(el){var p=el;for(var i=0;i<6&&p;i++){if(/영양|식단|타이밍|끼니/.test(txt(p).slice(0,80)))return true;p=p.parentElement;}return false;}
 }catch(e){}busy=false;}
-new MutationObserver(function(){fix();}).observe(document.documentElement,{childList:true,subtree:true});
+new MutationObserver(function(){if(window.__ccFixBusy)return;window.__ccFixBusy=true;setTimeout(function(){try{fix()}catch(e){}setTimeout(function(){window.__ccFixBusy=false},0)},0)}).observe(document.documentElement,{childList:true,subtree:true});
 fix();
 })();
 </script>
@@ -2054,7 +2054,7 @@ if(box.dataset.auditGramBox)return;
 if(/^오늘 먹는 타이밍/.test(txt(box))&&txt(box).length<600&&!/양 기준/.test(txt(box))){box.dataset.auditGramBox='1';var d=document.createElement('div');d.style.cssText='margin-top:8px;font-size:12px';d.textContent='양 기준: 끼니마다 단백질 식품 100~150g, 탄수화물(밥·면) 150~200g, 채소 100g 이상을 기본으로 조절하세요.';box.appendChild(d);}
 });
 }catch(e){}busy=false;}
-new MutationObserver(function(){fix();}).observe(document.documentElement,{childList:true,subtree:true});
+new MutationObserver(function(){if(window.__ccFixBusy)return;window.__ccFixBusy=true;setTimeout(function(){try{fix()}catch(e){}setTimeout(function(){window.__ccFixBusy=false},0)},0)}).observe(document.documentElement,{childList:true,subtree:true});
 fix();
 })();
 </script>
@@ -2100,7 +2100,7 @@ if(!v)try{v=(db.lastPrefs&&db.lastPrefs[pair[1]])||'';}catch(e){}
 if(v)input.value=v;
 });
 }catch(e){}busy=false;}
-new MutationObserver(function(){fix();}).observe(document.documentElement,{childList:true,subtree:true});
+new MutationObserver(function(){if(window.__ccFixBusy)return;window.__ccFixBusy=true;setTimeout(function(){try{fix()}catch(e){}setTimeout(function(){window.__ccFixBusy=false},0)},0)}).observe(document.documentElement,{childList:true,subtree:true});
 fix();
 })();
 </script>
@@ -2113,7 +2113,7 @@ function fix(){if(busy)return;busy=true;try{
 document.querySelectorAll('button').forEach(function(b){var oc=b.getAttribute('onclick')||'';var m=oc.match(/setPhase\('([^']+)'\)/);if(m&&/경기 날짜 미입력/.test(b.textContent))b.textContent=m[1]==='MD'?'MD(경기당일)':(m[1]==='MD+1'?'MD+1(다음날)':m[1]);});
 [['stackNoteInput','stackNote'],['dietNoteInput','dietNote']].forEach(function(pair){var input=document.getElementById(pair[0]);if(!input||input.value)return;var v=findVal(pair[1]);if(!v)try{v=(db.lastPrefs&&db.lastPrefs[pair[1]])||state[pair[1]]||'';}catch(e){}if(v)input.value=v;});
 }catch(e){}busy=false;}
-new MutationObserver(function(){fix();}).observe(document.documentElement,{childList:true,subtree:true});
+new MutationObserver(function(){if(window.__ccFixBusy)return;window.__ccFixBusy=true;setTimeout(function(){try{fix()}catch(e){}setTimeout(function(){window.__ccFixBusy=false},0)},0)}).observe(document.documentElement,{childList:true,subtree:true});
 fix();
 })();
 </script>
@@ -2126,7 +2126,7 @@ function fix(){if(busy)return;busy=true;try{
 document.querySelectorAll('button[data-action="phase"]').forEach(function(b){var v=b.getAttribute('data-val');if(v&&/경기 날짜 미입력/.test(b.textContent))b.textContent=v==='MD'?'MD(경기당일)':(v==='MD+1'?'MD+1(다음날)':v);});
 document.querySelectorAll('.ex-card *').forEach(function(el){if(el.children.length)return;var s=txt(el);if(/포인트\s*[:：]\s*휴식/.test(s))el.textContent=s.replace(/포인트\s*[:：]\s*휴식\s*(\d+초|없음)?/,'포인트: 자세를 유지하고 호흡을 멈추지 않으며 통증 없는 범위에서 수행하세요 (세트 사이 휴식 $1)');});
 }catch(e){}busy=false;}
-new MutationObserver(function(){fix();}).observe(document.documentElement,{childList:true,subtree:true});
+new MutationObserver(function(){if(window.__ccFixBusy)return;window.__ccFixBusy=true;setTimeout(function(){try{fix()}catch(e){}setTimeout(function(){window.__ccFixBusy=false},0)},0)}).observe(document.documentElement,{childList:true,subtree:true});
 fix();
 })();
 </script>
@@ -2138,7 +2138,7 @@ try{if(typeof sb!=='undefined'&&sb&&sb.auth&&!sb.auth.__audit5){sb.auth.__audit5
 try{if(typeof authSignUp==='function'&&!authSignUp.__audit5){var asu=authSignUp;authSignUp=function(){var email=(document.getElementById('authEmail')||{}).value||'';var pw=(document.getElementById('authPassword')||{}).value||'';var m=document.getElementById('authMsg');if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())){if(m)m.textContent='이메일 형식을 확인하세요. 예: name@example.com';return;}if(pw.length<6){if(m)m.textContent='비밀번호는 6자 이상으로 입력하세요.';return;}return asu.apply(this,arguments);};authSignUp.__audit5=1;}}catch(e){}
 var busy=false;
 function fix(){if(busy)return;busy=true;try{var seen=0;document.querySelectorAll('div').forEach(function(el){var s=txt(el);if(/조건이 바뀌었어요/.test(s)&&s.length<200&&!el.querySelector('div')){seen++;if(seen>1)el.remove();}});}catch(e){}busy=false;}
-new MutationObserver(function(){fix();}).observe(document.documentElement,{childList:true,subtree:true});
+new MutationObserver(function(){if(window.__ccFixBusy)return;window.__ccFixBusy=true;setTimeout(function(){try{fix()}catch(e){}setTimeout(function(){window.__ccFixBusy=false},0)},0)}).observe(document.documentElement,{childList:true,subtree:true});
 fix();
 })();
 </script>
