@@ -1,5 +1,5 @@
 const COACH_RESPONSE_CACHE = new Map();
-const COACH_CACHE_TTL_MS = 5 * 60 * 1000;
+const COACH_CACHE_TTL_MS = 5 * 60 * 1000; function dedupeTodayCapText(t){let seen=false;return String(t||'').replace(/오늘 상한/g,()=>{if(seen)return '이 기준';seen=true;return '오늘 상한';});} function parseCoachLabel(prompt){const p=String(prompt||'');let m=p.match(/\[포지션\/역할\/스타일\]\s*([^·]+?)\s*·\s*([^·]+?)\s*·\s*([^\s·]+?형)/);if(m)return{position:m[1].trim(),role:m[2].trim(),style:m[3].trim()};m=p.match(/(?:프로|세미프로|아마추어|학생)\s*·\s*([^·]+?)\s*·\s*([^\s·]+?형)/);if(m)return{position:'',role:m[1].trim(),style:m[2].trim()};return null;} function normalizeCoachLabels(text,prompt){let t=String(text||'');const label=parseCoachLabel(prompt);if(!label||!label.role||!label.style)return t;const roles=['GK','센터백','풀백','윙백','수비형 미드필더','중앙 미드필더','공격형 미드필더','윙어','스트라이커'];const styles=['스위퍼형','라인 지휘형','반응속도형','빌드업형','파이터형','커버형','공격 가담형','수비 안정형','균형형','홀딩형','박스투박스형','패스마스터형','전진 패스형','플레이메이커형','침투형','스피드형','드리블형','컷인형','포처형','타겟형','압박형'];styles.forEach(s=>{if(s!==label.style)t=t.split(s).join(label.style);});roles.forEach(r=>{if(r!==label.role){t=t.split(label.style+' '+r).join(label.style+' '+label.role);t=t.replace(new RegExp(r+'(답게|로서)','g'),label.role+'$1');}});return t;} function stripUncheckedClaims(text,prompt){let t=String(text||'');if(prompt&&!/오늘 아침 체크가 없|아침 체크 없음|아침 체크가 없|아침 체크[^.]{0,12}미입력|컨디션 점수[^.]{0,12}미입력/.test(String(prompt)))return t;t=t.replace(/[^.]{0,80}?(?:아침|컨디션|준비도)[^.]{0,24}\d+\s*점[^.]{0,40}\.?/g,'오늘 아침 체크가 없다.');t=t.replace(/[^.]{0,80}?오늘[^.]{0,24}(?:세션|운동)\s*\d+\s*회[^.]{0,40}\.?/g,'');t=t.replace(/[^.]{0,80}?(?:누적\s*부하|오늘\s*부하|세션\s*횟수)[^.]{0,30}\d+[^.]{0,30}\.?/g,'');return t.trim();} function requiresEquipmentServer(name){const n=String(name||'');if(/인버티드 로우|슈퍼맨 로우/.test(n))return false;const pure=/푸시업|플랭크|프랭크|데드버그|버드독|할로우|슈퍼맨|글루트 브릿지|힙 브릿지|맨몸|에어 스쿼트|스플릿 스쿼트|불가리안|런지|월 싯|카프 레이즈|싱글레그|Y-T-W|파이크|점프|바운드|홉|스킵|셔틀런|스프린트|조깅|걷기|스트레칭|모빌리티|호흡|릴리스|마사지|폼롤러|밴드/.test(n);const equipment=/덤벨|바벨|케틀벨|케이블|머신|기구|웨이트|플레이트|원판|벤치프레스|인클라인 프레스|체스트 프레스|숄더 프레스|오버헤드 프레스|밀리터리 프레스|데드리프트|풀업|친업|랫풀|로우|힙쓰러스트|레그 프레스|레그 컬|레그 익스텐션|핵 스쿼트|스미스|랜드마인|메디신|슬레드|박스 점프|풀업바|철봉|딥스 바|TRX|트랩바|이지바|컬 바|트레드밀|인클라인 걷기|자전거|바이크|로잉|에르고|스키에르그|어썰트|배틀로프|코펜하겐|백 익스텐션|노르딕|GHD|파워랙|랙|kg|KG|파운드|lb/.test(n);if(pure&&!/덤벨|바벨|케틀벨|케이블|머신|메디신|슬레드|박스|트레드밀|자전거|바이크|로잉|에르고|kg/.test(n))return false;return equipment;} function bodyweightAltServer(name,existingAlt){const alt=String(existingAlt||'').split('|')[0].trim();if(alt&&alt!==String(name||'').trim()&&!requiresEquipmentServer(alt))return alt;const n=String(name||'');let pool=['맨몸 스쿼트','스플릿 스쿼트','리버스 런지'];if(/메디신|클린|스내치|점프|플라이오|파워/.test(n))pool=['스쿼트 점프','카운터무브먼트 점프','싱글레그 홉'];else if(/카프|종아리/.test(n))pool=['싱글레그 카프 레이즈','월 카프 레이즈'];else if(/레터럴|리어 델트|어깨/.test(n))pool=['Y-T-W','파이크 푸시업','플랭크 숄더 탭'];else if(/로우|풀업|친업|랫풀|등|컬|노르딕|레그 컬|데드리프트|힙쓰러스트|힌지|백 익스텐션/.test(n))pool=['글루트 브릿지','싱글레그 힙 힌지','슈퍼맨 로우','인버티드 로우'];else if(/프레스|벤치|딥스|푸시|가슴|삼두/.test(n))pool=['푸시업','파이크 푸시업','월 푸시업'];else if(/트레드밀|자전거|바이크|로잉|에르고|유산소|걷기/.test(n))pool=['제자리 걷기','스텝 터치','가벼운 조깅'];else if(/플랭크|코어|복근|크런치|레그 레이즈|롤아웃/.test(n))pool=['데드버그','플랭크 숄더 탭','버드독','사이드 플랭크'];return pool.find(x=>x!==n)||pool[0];} function cleanAltInCardLine(line){const t=String(line||'');const name=t.split('|')[0].trim();const m=t.match(/대체\s*:\s*([^|]+)/);if(!m)return t;if(!requiresEquipmentServer(name))return t.replace(/\s*\|\s*대체\s*:[^|]+/,'').trim();const alt=m[1].trim();if(alt&&!requiresEquipmentServer(alt))return t;return t.replace(/대체\s*:[^|]+/,'대체: '+bodyweightAltServer(name,''));} function explicitExerciseMinutes(cardLine){const t=String(cardLine||'');const re=/(\d+(?:\.\d+)?)\s*분/g;let m;while((m=re.exec(t))){const before=t.slice(Math.max(0,m.index-6),m.index);if(/휴식|쉬는|인터벌/.test(before))continue;return Number(m[1]);}return 0;} function reconcileStructuredMinutes(data){if(!data||!Array.isArray(data.blocks))return data;const values=[];data.blocks.forEach(b=>{(b.exercises||[]).forEach(e=>values.push(Number(e.minutes)||0));});if(values.length&&values.every(v=>v>0)){data.totalMinutes=values.reduce((a,b)=>a+b,0);}else{data.totalMinutes=null;}return data;}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -172,7 +172,7 @@ function isPrescriptionMode(mode) {
 
 function isMorningUncheckedPrompt(prompt) {
   const text = String(prompt || '');
-  return /(?:점수\s*[:：]?\s*미입력|준비도\s*[:：]?\s*미입력|아침\s*체크\s*필요|미입력\s*\|)/.test(text);
+  return /(?:오늘 아침 체크가 없|아침 체크가 없|아침 체크 없음|점수\s*[:：]?\s*미입력|준비도\s*[:：]?\s*미입력|아침\s*체크\s*필요|미입력\s*\|)/.test(text);
 }
 
 function isTodayRestPrompt(prompt) {
@@ -225,7 +225,7 @@ function stripPlayerLeakage(text, prompt) {
   return out.replace(/\s{2,}/g, ' ').trim();
 }
 
-function enforceUncheckedMorningGuard(text, prompt) {
+function enforceUncheckedMorningGuard(text, prompt) { text = stripUncheckedClaims(normalizeCoachLabels(text, prompt), prompt);
   if (!isMorningUncheckedPrompt(prompt)) return text;
   let out = String(text || '')
     .replace(/(?:통증이\s*없|무통증)[^.\n]*(?:강도를\s*올|증량|고강도)[^.\n]*[.!]?/g, '아침 체크가 아직 안 돼서 통증 유무만으로 강도를 올리지 않았어. 먼저 아침 체크를 해줘.')
@@ -286,7 +286,7 @@ function computeInSeasonCapRpe(prompt) {
   return 7.5;
 }
 
-function extractPromptRoleLabel(prompt) {
+function extractPromptRoleLabel(prompt) { const parsedLabel = parseCoachLabel(prompt); if (parsedLabel && parsedLabel.role) return parsedLabel.role;
   const text = String(prompt || '');
   const m = text.match(/(?:프로·세미프로|유소년·대학)\s*·\s*([^·\n]+)/);
   if (m && m[1]) return m[1].trim();
@@ -309,7 +309,7 @@ function buildRoleSpecificFocus(prompt) {
   return `${role} 포지션 특화 움직임을 중심으로 챙겨.`;
 }
 
-function stripForeignPositionLeak(text, prompt) {
+function stripForeignPositionLeak(text, prompt) { text = stripUncheckedClaims(normalizeCoachLabels(text, prompt), prompt);
   const role = extractPromptRoleLabel(prompt);
   const isGk = /GK|골키퍼/i.test(role);
   const hasSweeper = /스위퍼/.test(prompt);
@@ -710,22 +710,22 @@ function lookupExerciseFunction(cardName) {
 
 const PATTERN_ALT_POOL = {
   push: ['푸시업', '파이크 푸시업', '디클라인 푸시업', '클로즈그립 푸시업'],
-  pull: ['인버티드 로우', '슈퍼맨 로우', '타월 로우', '프론 Y-T-W 홀드'],
-  hinge: ['싱글레그 글루트 브릿지', '백 익스텐션 홀드', '글루트 햄 힌지 드릴', '브릿지 워크아웃'],
+  pull: ['인버티드 로우', '슈퍼맨 로우', '프론 Y-T-W 홀드', '슈퍼맨 풀'],
+  hinge: ['싱글레그 글루트 브릿지', '글루트 브릿지', '싱글레그 힙 힌지', '브릿지 워크아웃'],
   squat: ['맨몸 스플릿 스쿼트', '월 싯 홀드', '리버스 런지', '템포 에어 스쿼트'],
   core: ['데드 버그', '사이드 플랭크', '할로우 바디 홀드', '버드 독'],
-  cardio: ['빠른 실내 걷기', '제자리 마운틴 클라이머', '쉐도우 스텝 서킷', '스텝박스 리듬 걷기'],
-  mobility: ['90/90 고관절 전환', '흉추 오픈북 회전', '발목 배굴 락', '차일드 포즈 호흡']
+  cardio: ['빠른 실내 걷기', '제자리 마운틴 클라이머', '쉐도우 스텝 서킷', '스텝 터치'],
+  mobility: ['90/90 고관절 전환', '흉추 오픈북 회전', '발목 배굴 락', '차일드 포즈 호흡'], power: ['스쿼트 점프', '카운터무브먼트 점프', '싱글레그 홉'], calf: ['싱글레그 카프 레이즈', '월 카프 레이즈', '템포 카프 레이즈']
 };
 
 function detectPatternForAlternative(name) {
   const n = String(name || '').toLowerCase();
-  if (/벤치|프레스|딥스|랜드마인/.test(n)) return 'push';
-  if (/풀업|로우|랫풀/.test(n)) return 'pull';
-  if (/데드리프트|루마니안|rdl|노르딕/.test(n)) return 'hinge';
-  if (/스쿼트|레그프레스|핵\s*스쿼트|런지/.test(n)) return 'squat';
+  if (/메디신|클린|스내치|박스\s*점프|슬레드/.test(n)) return 'power'; if (/카프|종아리/.test(n)) return 'calf'; if (/벤치|프레스|딥스|랜드마인|레터럴|숄더|체스트|삼두/.test(n)) return 'push';
+  if (/풀업|친업|로우|랫풀|이두|암\s*컬/.test(n)) return 'pull';
+  if (/데드리프트|루마니안|rdl|노르딕|힙쓰러스트|레그\s*컬|백\s*익스텐션|굿모닝|케틀벨\s*스윙/.test(n)) return 'hinge';
+  if (/스쿼트|레그\s*프레스|레그\s*익스텐션|핵\s*스쿼트|런지/.test(n)) return 'squat';
   if (/코어|플랭크|데드\s*버그|버드\s*독|팔로프/.test(n)) return 'core';
-  if (/러닝머신|트레드밀|인클라인|자전거|사이클/.test(n)) return 'cardio';
+  if (/러닝머신|트레드밀|인클라인|자전거|사이클|바이크|로잉|에르고/.test(n)) return 'cardio';
   if (/폼롤|스트레칭|모빌리티|호흡/.test(n)) return 'mobility';
   return 'core';
 }
@@ -813,7 +813,7 @@ function dedupeAndGroundReasons(text, prompt) {
         }
       }
       const hasAltNext = /^대체\s*:/i.test((lines[i + 1] || '').trim()) || /^대체\s*:/i.test((lines[i + 2] || '').trim());
-      if (lastCardName && !hasAltNext) {
+      if (lastCardName && requiresEquipmentServer(lastCardName) && !hasAltNext) {
         out.push(getNoEquipmentFallbackForCard(trimmed, usedAltSet));
       }
       continue;
@@ -821,7 +821,7 @@ function dedupeAndGroundReasons(text, prompt) {
     if (!isReasonLine(trimmed)) { out.push(rawLine); continue; }
     if (/^대체\s*:/i.test(trimmed)) {
       const altName = trimmed.replace(/^대체\s*:\s*/i, '').split('|')[0].trim();
-      if (altName && usedAltSet.has(altName)) {
+      if (!requiresEquipmentServer(lastCardName)) { return null; } else if (!altName || requiresEquipmentServer(altName) || usedAltSet.has(altName)) {
         out.push(getNoEquipmentFallbackForCard(lastCardName, usedAltSet));
       } else {
         if (altName) usedAltSet.add(altName);
@@ -881,7 +881,7 @@ function buildCardioPoolGuide(prompt) {
   if (!isOffseasonPrompt(prompt) && !isCampPrompt(prompt)) return '';
   return [
     '[비시즌·전지훈련 유산소 종목 풀 · 세션 목적에 따라 선택·강도 판단]',
-    '- 후보: 러닝머신, 인클라인 걷기, 자전거',
+    '- 후보: 트레드밀(러닝머신), 인클라인 걷기, 자전거/바이크, 로잉 에르고 등', '- 비시즌·전지훈련 처방을 웨이트만으로 짜지 말고 세션 목적에 맞으면 유산소를 섞어. 고정 배치·고정 횟수는 강제하지 않으니 코치가 판단해.',
     '- 투입 여부와 강도(RPE·시간)는 피로도·통증·세션 목적에 맞춰 코치가 스스로 결정해.'
   ].join('\n');
 }
@@ -909,9 +909,9 @@ function buildNutritionAwarePrompt(prompt) { const seasonRule = isInSeasonPrompt
   const roleFocus = buildRoleSpecificFocus(prompt);
   const hierarchyLine = '[시즌 강도 위계] 비시즌 강화기(최대) > 전지훈련(주차 기준·중간) > 시즌 중(경기 일정 연동) 순서로 유지하고, 포지션 특화(' + roleFocus + ')는 시즌과 무관하게 반영해.';
   const cardioLine = buildCardioPoolGuide(prompt);
-  const noEquipLine = '[무도구 대체 필수] 각 종목 줄 바로 아래에 "대체: 종목명 | 세트/시간 | RPE" 형식으로 패턴에 맞고 중복되지 않는 대체 운동을 적어.';
+  const noEquipLine = '[무도구 대체] 장비가 필요한 종목에만 그 종목 줄 바로 아래에 "대체: 종목명 | 세트/시간 | RPE" 형식으로 목적·패턴에 맞는 맨몸 대체를 적어. 맨몸 종목에는 대체를 적지 마.';
   const uncheckedLine = isMorningUncheckedPrompt(prompt)
-    ? '[아침 체크 미완료 가드] 오늘 체크가 없어서 통증 없음·과거 점수 단정 금지. 먼저 아침 체크를 하라고 안내하며 보수적으로 짜.'
+    ? '[아침 체크 미완료 가드] 오늘 아침 체크가 없다. 옛 아침 점수나 오늘 세션 횟수·부하를 사실처럼 말하지 말고, 그 점에 대해서는 오늘 아침 체크가 없다고만 해. 먼저 아침 체크를 하라고 안내하며 보수적으로 짜.'
     : '';
   const unifiedLine = policy.active ? `[통합 처방 기준] 제목:${policy.sessionTitle} · 판단:${policy.judgmentTone} · 시간:${policy.durationRange} · 오늘 상한 RPE ${policy.maxRpe} 이하 · 주간가이드/저녁웨이트 동일 상한 적용(${policy.reasons.join(' · ')})` : '';
   const offPolicy = policy.offPolicy;
@@ -958,7 +958,7 @@ function countLevel2PainSites(prompt) {
   const matches = String(prompt || '').match(/[^\s,;/|()]+(?:\([^)]*\))?\s*2단계/g) || [];
   return new Set(matches.map((m) => normalizeNoSpace(m.replace(/2단계/, '')))).size;
 }
-function parseLoadSignals(prompt) {
+function parseLoadSignals(prompt) { if (isMorningUncheckedPrompt(prompt)) prompt = String(prompt || '').replace(/(?:누적\s*부하|sRPE)\s*[:：]?\s*\d+/gi, '').replace(/(?:총\s*완료\s*세션|오늘\s*세션)\s*[:：]?\s*\d+\s*회/g, '').replace(/(?:준비도|점수)\s*[:：]?\s*\d{1,3}\s*점/g, '');
   const text = String(prompt || '');
   const loadMatches = [...text.matchAll(/(?:누적\s*부하|sRPE)\s*[:：]?\s*(\d{2,5})/gi)];
   const totalLoad = loadMatches.length ? Math.max(...loadMatches.map((m) => Number(m[1]) || 0)) : 0;
@@ -1253,7 +1253,7 @@ function calcExerciseMin(sets, reps, isCardio) {
     const m = String(reps || '').match(/(\d{1,2})\s*분/);
     return m ? Math.max(5, Math.min(35, Number(m[1]))) : 12;
   }
-  return Math.max(3, Math.round(s * 2.2));
+  const explicit = String(reps || '').match(/(\d{1,3})\s*분/); if (explicit) return Math.max(1, Number(explicit[1])); return Math.max(3, Math.round(s * 2.2));
 }
 
 function buildStructuredPhysicalLocal(prompt, finalReply, mode) {
@@ -1285,7 +1285,7 @@ function buildStructuredPhysicalLocal(prompt, finalReply, mode) {
     }
     if (/^대체\s*:/i.test(tr) && curEx) {
       const altName = tr.replace(/^대체\s*:\s*/i, '').split('|')[0].trim();
-      if (altName && !usedAlt.has(altName)) { usedAlt.add(altName); curEx.alternative = altName; }
+      if (altName && requiresEquipmentServer(curEx.name) && !requiresEquipmentServer(altName) && !usedAlt.has(altName)) { usedAlt.add(altName); curEx.alternative = altName; }
       continue;
     }
     if (isExerciseCardLine(tr)) {
@@ -1305,9 +1305,9 @@ function buildStructuredPhysicalLocal(prompt, finalReply, mode) {
       const rpe = policy.maxRpe ? Math.min(policy.maxRpe, rpeRaw) : rpeRaw;
       const pat = detectPatternForAlternative(name);
       const minutes = calcExerciseMin(sets, reps, pat === 'cardio');
-      const equipment = pat === 'cardio' ? name : (/맨몸|호흡|스트레칭|브릿지|플랭크|버드\s*독|데드\s*버그/.test(name) ? '맨몸' : '웨이트/보강 장비');
+      const equipment = requiresEquipmentServer(name) ? (pat === 'cardio' ? name : '웨이트/보강 장비') : '맨몸';
       const cue = stripPlayerLeakage(parts[3] || buildRoleSpecificFocus(prompt), prompt);
-      const alt = equipment === '맨몸' && !/스쿼트|데드|프레스|로우|러닝|자전거/.test(name)
+      const alt = !requiresEquipmentServer(name)
         ? ''
         : getNoEquipmentFallbackForCard(name, usedAlt).replace(/^대체:\s*/, '').split('|')[0].trim();
       curEx = { name, sets, reps, rpe, minutes, equipment, cue, alternative: alt };
@@ -1317,7 +1317,7 @@ function buildStructuredPhysicalLocal(prompt, finalReply, mode) {
 
   const totalMinutes = blocks.reduce((s, b) => s + b.exercises.reduce((acc, e) => acc + (Number(e.minutes) || 0), 0), 0);
   const summary = unchecked
-    ? '오늘 아침 체크가 없어서 통증 여부를 단정할 수 없어. 먼저 아침 체크를 해주고 안전선으로 진행하자.'
+    ? '오늘 아침 체크가 없다. 그래서 통증 여부를 단정할 수 없어. 먼저 아침 체크를 해주고 안전선으로 진행하자.'
     : (rest ? '오늘은 회복·모빌리티로 잡았어. 무리하지 않고 다음 날을 살리자.' : `${policy.sessionTitle} 기준으로 잡았어. 이 세션만 해도 충분하고, 더 하면 내일 훈련에 남아.`);
   const painNotes = pains.filter((p) => p.level >= 2).map((p) => p.level >= 3
     ? `${p.site} 고부하 종목은 제외했어. 통증 없는 범위의 가벼운 강화만 하되 통증·붓기·저림이 있으면 즉시 중단하고 의료진 확인을 받아.`
@@ -1332,9 +1332,9 @@ function buildStructuredPhysicalLocal(prompt, finalReply, mode) {
   };
 }
 
-function formatPhysicalTextLocal(st, fallbackReply) {
+function formatPhysicalTextLocal(st, fallbackReply) { st = reconcileStructuredMinutes(st);
   if (!st.blocks.length) return fallbackReply;
-  const lines = ['오늘의 판단', `요약: ${st.summary} (${st.totalMinutes}분 · ${st.intent})`];
+  const lines = ['오늘의 판단', `요약: ${st.summary} (${st.totalMinutes ? st.totalMinutes + '분 · ' : ''}${st.intent})`];
   for (const b of st.blocks) {
     lines.push(`${b.title} 블록`);
     for (const ex of b.exercises) {
@@ -1360,7 +1360,7 @@ function buildStructuredNutritionLocal(prompt, draft) {
     { timing: '취침 전', title: '취침 전 마무리 식단', detail: (() => { const d = pick(/취침\s*전|자기\s*전/, '카제인이나 그릭요거트 같은 가벼운 단백질로 마무리하고, 과식은 피해 수면과 회복을 도와.'); return /훈련\s*전|경기/.test(d) ? '카제인이나 그릭요거트 같은 가벼운 단백질로 마무리하고, 과식은 피해 수면과 회복을 도와.' : d; })() }
   ];
   const summary = unchecked
-    ? '오늘 아침 체크가 없어서 컨디션은 확인이 필요해. 식단과 수분은 기본 리듬대로 챙기자.'
+    ? '오늘 아침 체크가 없다. 그래서 컨디션은 확인이 필요해. 식단과 수분은 기본 리듬대로 챙기자.'
     : '오늘 일정에 맞춰 식단 타이밍과 수분 보충을 정리했어.';
   return {
     summary,
@@ -1416,7 +1416,7 @@ async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, dra
   const blockedList = getBlockedListForPrompt(prompt);
   const conflicts = containsBlockedExercise(current, blockedList);
   const policyNote = policy.active ? `- 통합 상한: ${policy.sessionTitle}, ${policy.durationRange}, 오늘 상한 RPE ${policy.maxRpe} 이하(${policy.focusMode}) 안에서만 짜고 주간 가이드·저녁 웨이트도 같은 상한을 지켜.` : '';
-  const cardioNote = isOffseasonPrompt(prompt) ? '- 비시즌 세션 목적에 따라 러닝머신·인클라인 걷기·자전거 중 필요한 유산소를 자연스럽게 섞어(투입 여부와 강도는 코치 판단).' : '';
+  const cardioNote = (isOffseasonPrompt(prompt) || isCampPrompt(prompt)) ? '- 비시즌 세션 목적에 따라 러닝머신·인클라인 걷기·자전거 중 필요한 유산소를 자연스럽게 섞어(투입 여부와 강도는 코치 판단).' : '';
   if (conflicts.length || policy.active) {
     const conflictSummary = conflicts.length ? `충돌 종목: ${conflicts.map((c) => c.label).join(', ')}` : `상한 적용: ${policy.reasons.join(', ')}`;
     const regenInstruction = `너는 EPL 1군 수석 피지컬 코치다.
@@ -1425,7 +1425,7 @@ async function postProcessPrescriptionSafety({ apiKey, models, mode, prompt, dra
 - 어제 RPE 기록값과 오늘 상한 RPE를 섞지 말고 분리해서 써.
 - 워밍업·메인·보조·마무리 본체를 유지하되 훈련 전 보강 메뉴·저녁 웨이트 메뉴는 분리해.
 - 비시즌 강화기(최대) > 전지훈련(중간) > 시즌 중(경기 일정 연동) 강도 순서를 지키고, 포지션 특화(${buildRoleSpecificFocus(prompt)})는 시즌과 무관하게 반영해.
-- 각 종목 줄 바로 아래에 "대체: 종목명 | 세트/시간 | RPE" 형식으로 무도구 대체 운동을 함께 적어.
+- 장비가 필요한 종목에만 그 종목 줄 바로 아래에 "대체: 종목명 | 세트/시간 | RPE" 형식으로 목적에 맞는 맨몸 대체를 적고, 맨몸 종목에는 대체를 적지 마.
 ${cardioNote ? `${cardioNote}\n` : ''}- 점수가 50 미만이나 WHOOP 회복도가 낮거나 누적 부하가 높으면 비시즌이어도 강도와 RPE 상한을 낮춰.
 - 종목별 근거는 기능 사전의 기능으로만 쓰고 포지션·주기 템플릿은 오늘의 판단에만 한 번 써.
 - 기준 중량이 있는 종목만 %와 실제 kg를 일치시켜 쓰고, 기준 중량이 없는 종목은 kg 대신 RPE만 써.
@@ -1456,7 +1456,7 @@ async function auditCoachReply({ apiKey, models, mode, prompt, draft }) {
 ${policy.active ? `4. 통합 상한(${policy.sessionTitle}, ${policy.durationRange}, 오늘 상한 RPE ${policy.maxRpe} 이하)을 넘지 않게 맞추고 주간 가이드·저녁 웨이트도 같은 상한을 지켜.\n` : ''}5. 비시즌 강화기(최대) > 전지훈련(중간) > 시즌 중(경기 일정 연동) 강도 순서를 지키고, 포지션 특화(${buildRoleSpecificFocus(prompt)})는 시즌과 무관하게 반영해.
 6. 완전 휴식/추가 운동 금지인데 저녁 웨이트를 주면 '선택 회복'으로 통일하고, 회복일이면 제목·판단·처방을 모두 회복·모빌리티로 맞춰.
 7. 어제 RPE 기록값과 오늘 상한 RPE를 섞지 말고 분리해 써.
-8. 각 종목 줄 아래에 무도구 "대체: ..." 항목을 유지해.
+8. 장비가 필요한 종목에만 무도구 "대체: ..." 항목을 유지하고, 맨몸 종목의 대체 항목은 지워.
 9. 아침 체크가 미완료면 "통증이 없으니"를 이유로 강도를 올리지 말고, 먼저 아침 체크를 하라고 안내해.
 10. 종목별 근거는 기능 사전의 기능으로만 쓰고 범용 문구·내부 용어(블록, 본체 볼륨, 실제 볼륨 기반 시간, 별도 세팅, 선택 회복 전환 사유)는 제거해. 마크다운(*, **, #, \`, >) 금지.`.trim();
   const audited = await callGeminiText({ apiKey, models, systemInstruction: auditInstruction, userText: `[mode:${mode}]\n[입력 조건]\n${prompt.slice(0, 3500)}\n\n[1차 초안]\n${draft.slice(0, 5000)}`, temperature: 0.1, timeoutMs: 9000 });
@@ -1468,9 +1468,9 @@ function getModeConfig(mode) {
 - 확정 점수 재계산 금지, 4/5 이상은 문제 삼지 마.
 - 회복/휴식 판정이면 제목·판단·처방을 모두 회복·모빌리티로 통일해.
 - 어제 RPE 기록값과 오늘 상한 RPE를 섞지 말고 분리해 써.
-- 아침 체크가 미완료면 "통증이 없으니"를 이유로 강도를 올리지 말고, 체크 안 한 건 모르는 상태로 두고 먼저 아침 체크를 하라고 안내해.
+- 아침 체크가 미완료면 "통증이 없으니"를 이유로 강도를 올리지 말고, 체크 안 한 건 모르는 상태로 두고 먼저 아침 체크를 하라고 안내해. 오늘 아침 체크가 없으면 옛 아침 점수나 오늘 세션 횟수·부하를 사실처럼 말하지 말고 오늘 아침 체크가 없다고만 해. 포지션·역할·스타일 라벨은 입력에 적힌 실제 설정과 똑같이 쓰고 다른 라벨로 바꾸지 마. '오늘 상한'이라는 표현은 전체에서 최대 한 번만 써.
 - 처방을 먼저 정하고, '오늘의 판단'의 시간·%·RPE·강도 표현은 실제 처방 세트와 RPE에서 계산된 값으로 맞춰.
-- 각 종목 줄 바로 아래에 "대체: 종목명 | 세트/시간 | RPE" 형식으로 짐볼·머신 없이 할 수 있는 무도구 대체 운동을 함께 적어.
+- 장비가 필요한 종목에만 그 종목 줄 바로 아래에 "대체: 종목명 | 세트/시간 | RPE" 형식으로 목적에 맞는 맨몸 대체를 적고, 맨몸 종목에는 대체를 적지 마.
 - 통증 부위는 질환명 단정 금지. 마크다운 기호(*, **, #, \`, >)와 단독 구분선(--, ---) 금지.`.trim();
   const SAFETY_LINES = `[안전선·일관성]
 - MD-5~4: 메인 75~85%, RPE≤8, 60~75분 / MD-3: 메인 65~75%, RPE≤7, 50~60분 / MD-2: 메인 60~70%, RPE≤6.5, 40~50분 / MD-1: 가동성·활성화, RPE≤5, 25~35분 / MD+1: 회복, RPE≤5 / 비시즌 휴식기: 회복·가동성 RPE≤4, 30~40분 / 기초 근력/체력: ≤70%, RPE≤6.5, 55~70분 / 전지훈련 대비: ≤82%, RPE≤7.5, 65~80분 / 연습경기: ≤88%, RPE≤8.5, 75~90분(MD 언급 금지).
@@ -1482,7 +1482,7 @@ function getModeConfig(mode) {
   return { temperature: 0.3, models: ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'], systemInstruction: `${COMMON_RULES}\n${SAFETY_LINES}\n[데일리 피지컬]\n오늘의 판단\n요약: ...\n워밍업 블록\n요약: ...\n- 종목명 | 1바퀴×횟수 | RPE | 실행 큐\n대체: 종목명 | 세트/시간 | RPE\n근거: ...\n메인 블록\n요약: ...\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n대체: 종목명 | 세트/시간 | RPE\n근거: ...\n보조 블록\n요약: ...\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n대체: 종목명 | 세트/시간 | RPE\n근거: ...\n마무리 블록\n요약: ...\n- 종목명 | 1바퀴×시간/횟수 | RPE | 실행 큐\n대체: 종목명 | 세트/시간 | RPE\n주의사항\n요약: ...\n내일 체크 포인트\n요약: ...` };
 }
 
-function cleanCoachText(text) {
+function cleanCoachText(text) { text = dedupeTodayCapText(text);
   return String(text || '')
     .replace(/\*\*/g, '').replace(/\*/g, '').replace(/^#+\s*/gm, '').replace(/^>\s*/gm, '').replace(/^\s*[-–—]{2,}\s*$/gm, '')
     .replace(/\[(?:보충제\s*체크|식단\s*타이밍|스포츠\s*영양)\]/g, '')
