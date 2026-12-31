@@ -1496,7 +1496,7 @@ function cleanCoachText(text) { text = dedupeTodayCapText(text);
 
 /* 세션 품질·구조: 4블록 통합 세션, 종목별 AI 대체, 목표 시간 일치 */
 let __lastPhysicalPrompt = '';
-const __origBuildSeasonAwarePrompt = buildSeasonAwarePrompt;
+let buildSeasonAwarePrompt; const __origBuildSeasonAwarePrompt = function(prompt) { return prompt; };
 buildSeasonAwarePrompt = function (prompt, mode) {
   const base = __origBuildSeasonAwarePrompt(prompt, mode);
   if (mode !== 'physical') return base;
