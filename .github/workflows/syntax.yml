@@ -1,0 +1,21 @@
+name: syntax
+on: [push, workflow_dispatch]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'PY'
+          import re
+          h=open('index.html').read()
+          scripts=re.findall(r'<script(?![^>]*src=)[^>]*>(.*?)</script>',h,re.S)
+          s=max(scripts,key=len)
+          open('/tmp/app.js','w').write(s)
+          bal=0
+          for i,l in enumerate(s.splitlines(),1):
+              bal+=l.count('{')-l.count('}')
+              if i%50==0: print(i,bal)
+          print('final',bal)
+          PY
+          node --check /tmp/app.js
