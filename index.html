@@ -2066,7 +2066,7 @@ try{if(typeof getMdContextText==='function'&&!getMdContextText.__audit3){var m=g
 var busy=false;
 function fix(){if(busy)return;busy=true;try{
 var body=document.body.textContent;
-var sessDone=false;try{sessDone=getTodayCompletedSessions().length>0;}catch(e){} var morningPending=!sessDone&&/아침 체크 미완료|아침 체크 필요|오늘 아침 체크가 없다/.test(body); if(sessDone)document.querySelectorAll('h1,h2,h3,div,span').forEach(function(el){if(el.children.length)return;if(el.textContent.indexOf('(아침 체크 전·임시)')>=0)el.textContent=el.textContent.replace('(아침 체크 전·임시)','(훈련 완료 반영)');});
+var sessDone=false;try{sessDone=getTodayCompletedSessions().length>0;}catch(e){} var morningPending=!sessDone&&/아침 체크 미완료|아침 체크 필요|오늘 아침 체크가 없다/.test(body); if(sessDone)document.querySelectorAll('h1,h2,h3,div,span').forEach(function(el){if(el.children.length)return;if(el.textContent.indexOf('(아침 체크 전 · 임시)')>=0)el.textContent=el.textContent.replace('(아침 체크 전 · 임시)','(훈련 완료 반영)');});
 var noMatch=true;try{var _md=state.nextMatchDate?Math.round((new Date(state.nextMatchDate+'T00:00:00')-new Date(new Date().toDateString()))/86400000):99;noMatch=state.seasonMode!=='inseason'||!state.nextMatchDate||_md<-2||_md>5;}catch(e){}
 var noTraining=/훈련이 없는 날|훈련 없는 날/.test(body);
 // MD 표시 제거 (경기 날짜 없을 때)
