@@ -1969,7 +1969,7 @@
 function txt(el){return (el&&el.textContent||'').replace(/\s+/g,' ').trim();}
 if(typeof buildPhysicalPrompt==='function'&&!buildPhysicalPrompt.__audit1){var bp=buildPhysicalPrompt;buildPhysicalPrompt=function(){var p=bp.apply(this,arguments);return p+'\n[형식 고정] 반드시 준비운동/메인운동/보조운동/마무리 4블록을 모두 포함하고 각 블록 제목에 소요시간을 적어라. 종목마다 세트×횟수(또는 초)와 소요시간(분)을 함께 적고, 블록 시간 합=종목 시간 합, 전체 시간=블록 합이 되게 계산하라. 횟수가 빈 표기(예: 1바퀴×/7분) 금지, 한 바퀴면 1세트 × 종목별 횟수 · 총 7분으로 써라. 포인트는 휴식 한 단어가 아니라 자세·호흡·강도 기준을 한 문장으로 써라. 도구 없음 대체 종목도 원래 세트×횟수·시간을 그대로 유지하라.';};buildPhysicalPrompt.__audit1=1;}
 function classify(name){if(/스트레칭|호흡|이완|쿨다운|마무리|폼롤|마사지/.test(name))return 3;if(/워밍|준비|모빌리티|가동|활성|동적/.test(name))return 0;if(/보조|코어|플랭크|데드버그|버드독|둔근|햄스트링|종아리|발목/.test(name))return 2;return 1;}
-function mins(card){var m=txt(card).match(/총\s*(\d+)\s*분/)||txt(card).match(/(\d+)\s*분/);return m?+m[1]:0;}
+function mins(card){var a=txt(card).match(/(\d+)\s*분/g);return a?+a[a.length-1].match(/\d+/)[0]:0;}
 var busy=false;
 function fix(){if(busy)return;busy=true;try{
 var banners=[].slice.call(document.querySelectorAll('.coach-changed-banner'));banners.slice(1).forEach(function(b){b.remove();});
@@ -1983,16 +1983,16 @@ card.querySelectorAll('*').forEach(function(el){if(el.children.length)return;var
 if(m=s.match(/(\d+)\s*바퀴\s*×\s*\/\s*(\d+)\s*분/))el.textContent=m[1]+'세트 × 종목별 횟수 · 총 '+m[2]+'분';
 else if(m=s.match(/(\d+)\s*바퀴\s*×\s*(\d+)\s*분\s*·\s*(\d+)\s*분/))el.textContent=m[1]+'세트 × '+m[2]+'분 · 총 '+m[3]+'분';
 else if(m=s.match(/(\d+)\s*바퀴\s*×\s*·\s*(\d+)\s*분/))el.textContent=m[1]+'세트 · 총 '+m[2]+'분';
-if(/^포인트\s*[:：]?\s*(휴식|휴식하세요|쉬세요)?\.?$/.test(txt(el)))el.textContent='포인트: 통증 없는 범위에서 천천히, 호흡을 멈추지 말고 마지막 2회는 여유 있게 마무리하세요.';
+if(/바퀴/.test(s))el.textContent=s.replace(/바퀴/g,'세트').replace(/·\s*(\d+)분$/,'· 총 $1분');if(/포인트\s*[:：]\s*휴식/.test(txt(el)))el.textContent=txt(el).replace(/포인트\s*[:：]\s*휴식\s*(\d+초)?/,'포인트: 자세를 유지하고 호흡을 멈추지 않으며 통증 없는 범위에서 수행하세요 (세트 사이 휴식 $1)');
 });
 totalMin+=mins(card);
 });
 if(/메인운동/.test(txt(head))&&cards.length>=4&&!box.dataset.auditSplit){box.dataset.auditSplit='1';
-var groups=[[],[],[],[]];cards.forEach(function(c){groups[classify(txt(c))].push(c);});
+var groups=[[],[],[],[]];cards.forEach(function(c){groups[classify(txt(c).slice(0,24))].push(c);});
 if(groups.some(function(g){return !g.length;}))groups=[cards.slice(0,1),cards.slice(1,-2),cards.slice(-2,-1),cards.slice(-1)];
 var labels=['준비운동','메인운동','보조운동','마무리'];
 head.textContent='오늘 구성 · 총 '+totalMin+'분 (준비·메인·보조·마무리)';
-var parent=cards[0].parentNode;
+var parent=cards[0].parentNode;groups.forEach(function(g){g.forEach(function(c){parent.appendChild(c);});});
 groups.forEach(function(g,gi){var mm=g.reduce(function(a,c){return a+mins(c);},0);var h=document.createElement('div');h.style.cssText='font-weight:800;margin:12px 0 6px';h.textContent=(gi+1)+'. '+labels[gi]+' · '+mm+'분';parent.insertBefore(h,g[0]);});
 }else if(totalMin&&/\d+\s*분/.test(txt(head))){var nh=txt(head).replace(/\d+\s*분/,totalMin+'분');if(nh!==txt(head))head.textContent=nh;}
 });
