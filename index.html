@@ -1920,7 +1920,7 @@
       }
       var rr=await sb.from('condition_records').select('date,check_type,payload').eq('user_id',state.user.id);
       if(rr&&rr.data){
-        var cloud=rr.data.map(function(r){var d=Object.assign({},r.payload||{});d.id=d.id||r.id;d.date=d.date||r.date;d.checkType=d.checkType||r.check_type;d.updatedAt=d.updatedAt||r.updated_at;return d;});
+        var cloud=rr.data.filter(function(r){return r.check_type!=='meta';}).map(function(r){var d=Object.assign({},r.payload||{});d.id=d.id||r.id;d.date=d.date||r.date;d.checkType=d.checkType||r.check_type;d.updatedAt=d.updatedAt||r.updated_at;return d;});
         db.records=mergeById(db.records,cloud);
         cloud.forEach(function(r){if(r.isRestDay||r.todayRestDay||r.restDay)db.restDates=union(db.restDates,[r.date]);});
       }
