@@ -2214,7 +2214,7 @@ nav{backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) 
     try{
       var d=(typeof state!=='undefined'&&state.aiData)||null;
       var s=d?String(d.summary||d.intent||((d.blocks&&d.blocks[0]&&d.blocks[0].title)||'')):'';
-      var m=s.match(/오늘의 컨셉:\s*([^·.]+)/);
+      var m=s.match(/오늘의 컨셉:\s*(.+?)(?:\.| · 오늘 구성|$)/);
       return m?('오늘의 컨셉: '+m[1].trim()):'';
     }catch(e){return '';}
   }
