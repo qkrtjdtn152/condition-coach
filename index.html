@@ -304,7 +304,7 @@
     var SUPABASE_URL = 'https://uiwxxallwhcgdiboiwve.supabase.co';
     var SUPABASE_KEY = 'sb_publishable_EQq2iyxxwbpyRlslAs_O6A_XWYMngSH';
     var sb = null;
-    try { if (window.supabase && typeof window.supabase.createClient === 'function') sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) {}
+    try { if (window.supabase && typeof window.supabase.createClient === 'function') sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}}); } catch (e) {}
 
     function getLocalDateStr(offsetDays) {
       var d = new Date();
@@ -1961,7 +1961,7 @@
   cleanText();
 })();
 </script>
-</body>
+<script>/*auth-persist-v3*/(function(){if(window.__authPersistV3)return;window.__authPersistV3=true;function apply(sess){if(sess&&sess.user){try{state.user=sess.user;}catch(e){}try{render();}catch(e){}}}function restore(){try{if(!window.sb&&typeof sb==='undefined')return;var c=(typeof sb!=='undefined')?sb:window.sb;if(!c||!c.auth)return;c.auth.getSession().then(function(r){var s=r&&r.data&&r.data.session;if(s){apply(s);}else if(c.auth.refreshSession){c.auth.refreshSession().then(function(r2){apply(r2&&r2.data&&r2.data.session);}).catch(function(){});}}).catch(function(){});}catch(e){}}try{var c2=(typeof sb!=='undefined')?sb:window.sb;if(c2&&c2.auth&&c2.auth.onAuthStateChange){c2.auth.onAuthStateChange(function(_e,sess){apply(sess);});}}catch(e){}restore();setTimeout(restore,800);document.addEventListener('visibilitychange',function(){if(!document.hidden)restore();});window.addEventListener('focus',restore);})();</script></body>
 </html>
 <script>
 /* audit-fix-1: coach */
