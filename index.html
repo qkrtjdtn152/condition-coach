@@ -1885,7 +1885,7 @@
   function snapshot(){var copy={};Object.keys(db||{}).forEach(function(k){if(k!=='coachSessionCache')copy[k]=db[k];});return copy;}
   function schedulePush(){if(!pulled)return;clearTimeout(timer);timer=setTimeout(pushSnapshot,1200);}
   async function pushSnapshot(){
-    if(!pulled||typeof sb==='undefined'||!sb||typeof state.user==='undefined'||!state.user||!meaningful(db))return;
+    if(!pulled||typeof sb==='undefined'||!sb||typeof state==='undefined'||!state||typeof state.user==='undefined'||!state.user||!meaningful(db))return;
     try{
       var prefs=Object.assign({},db.lastPrefs||{},{seasonMode:state.seasonMode,playerType:state.playerType,nextMatchDate:state.nextMatchDate,__snapshot:{db:snapshot(),at:db.__updatedAt||Date.now()}});
       var r=await sb.from('condition_records').upsert({user_id:state.user.id,date:'1970-01-01',check_type:'meta',payload:prefs},{onConflict:'user_id,date,check_type'});
@@ -1893,7 +1893,7 @@
     }catch(e){}
   }
   async function pullAll(){
-    if(pulling||typeof sb==='undefined'||!sb||typeof state.user==='undefined'||!state.user)return;
+    if(pulling||typeof sb==='undefined'||!sb||typeof state==='undefined'||!state||typeof state.user==='undefined'||!state.user)return;
     pulling=true;
     try{
       var localCount=arr(db.records).length,localAt=db.__updatedAt||0;
@@ -1944,7 +1944,7 @@
   }
   var tries=0;
   var iv=setInterval(function(){tries++;
-    if(typeof state.user!=='undefined'&&state.user){clearInterval(iv);pullAll();}
+    if(typeof state!=='undefined'&&state&&state.user){clearInterval(iv);pullAll();}
     else if(tries>120){clearInterval(iv);pulled=true;}
   },1000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-lastPull>60000)pullAll();});
