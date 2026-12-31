@@ -1673,3 +1673,53 @@ buildSeasonAwarePrompt = function(prompt, mode) {
   ].join('\n');
   return base + '\n\n' + design;
 };
+
+
+/* 변형 운동 효과 사전: 근거 줄이 화면에서 빠지므로 cue에 쉬운 효과 설명이 남게 한다.
+   새 변형 운동을 추가할 때는 여기에 이름 패턴과 효과 설명을 함께 넣는다. */
+try {
+  EXERCISE_FUNCTION_DICTIONARY.unshift(
+    { re: /스플릿\s*스텝|파워\s*스텝/, fn: '신호를 보고 첫 스텝을 폭발적으로 내딛는 반응 파워를 만들어요.' },
+    { re: /측면\s*바운드|측면\s*홉|스케이터/, fn: '옆으로 한발로 밀고 버티는 힘이라 다이빙·방향전환 때 몸이 덜 흔들려요.' },
+    { re: /착지\s*고정|한발\s*착지|스틱/, fn: '착지할 때 무릎이 무너지지 않게 버티는 힘을 길러요.' },
+    { re: /크로스오버/, fn: '몸을 돌려 반대 방향으로 빠르게 빠져나가는 전환 능력을 만들어요.' },
+    { re: /공\s*드롭|벽볼|캐치/, fn: '공을 보고 손이 먼저 나가는 반응 속도를 길러요.' },
+    { re: /노르딕|레이저\s*컬|슬라이더.*레그\s*컬/, fn: '햄스트링을 길게 늘리며 버티는 힘이라 스프린트·킥에서 뒤쪽 다리를 지켜줘요.' },
+    { re: /코펜하겐/, fn: '사타구니 안쪽 근육을 강화해 방향전환과 킥에서 안쪽 다리를 지켜줘요.' },
+    { re: /팔로프/, fn: '몸이 돌아가지 않게 버티는 코어 힘이라 몸싸움과 슈팅 자세가 안정돼요.' },
+    { re: /메디신볼|샷풋|스쿱\s*토스/, fn: '몸통 회전과 상체 폭발력을 만들어 던지기·펀칭·슈팅에 힘을 실어줘요.' },
+    { re: /랜드마인/, fn: '한쪽씩 밀고 회전하는 힘이라 경기 동작과 닮은 상체 파워를 만들어요.' },
+    { re: /B스탠스|한발\s*RDL|한발.*리치/, fn: '한발로 버티며 엉덩이 힘을 쓰는 능력이라 지지다리가 흔들리지 않아요.' },
+    { re: /솔레우스|카프\s*레이즈/, fn: '종아리 깊은 근육을 강화해 점프·착지·잔스텝의 탄성을 지켜줘요.' },
+    { re: /감속|역방향\s*런지/, fn: '빠르게 멈추는 브레이크 힘을 만들어 방향전환이 빨라져요.' },
+    { re: /스플릿\s*스쿼트\s*점프|점프\s*스위치/, fn: '한발씩 번갈아 폭발하는 점프 파워를 만들어요.' },
+    { re: /플라이오\s*푸시업/, fn: '상체를 폭발적으로 밀어내는 힘이라 펀칭과 몸싸움에 쓰여요.' }
+  );
+} catch (e) {}
+const __origBuildStructuredPhysicalLocal2 = buildStructuredPhysicalLocal;
+buildStructuredPhysicalLocal = function(prompt, reply, mode) {
+  const data = __origBuildStructuredPhysicalLocal2(prompt, reply, mode);
+  try {
+    const m = String(prompt || '').match(/오늘의 컨셉은 "([^"]+)"/);
+    if (m && data && Array.isArray(data.blocks) && data.blocks[0]) {
+      const label = '오늘의 컨셉: ' + m[1];
+      if (!String(data.blocks[0].title || '').includes(label)) data.blocks[0].title = label + ' · ' + (data.blocks[0].title || '세션');
+    }
+    if (data && Array.isArray(data.blocks)) {
+      data.blocks.forEach(function(block) {
+        (block.exercises || []).forEach(function(ex) {
+          const fn = (typeof lookupExerciseFunction === 'function') ? lookupExerciseFunction(ex.name) : '';
+          if (fn && ex.cue && !String(ex.cue).includes(fn.slice(0, 12))) ex.cue = fn + ' ' + ex.cue;
+          else if (fn && !ex.cue) ex.cue = fn;
+        });
+      });
+    }
+  } catch (e) {}
+  return data;
+};
+const __origBuildSeasonAwarePrompt5 = buildSeasonAwarePrompt;
+buildSeasonAwarePrompt = function(prompt, mode) {
+  const base = __origBuildSeasonAwarePrompt5(prompt, mode);
+  if ((mode !== 'physical' && mode !== 'daily') || String(base).includes('[회복일에도 변형으로]')) return base;
+  return base + '\n\n[회복일에도 변형으로]\n컨디션이 낮거나 아침 체크가 덜 됐거나 회복이 필요한 날에도 기본 운동만 나열하지 마라. 강도는 낮추되 오늘 컨셉의 저강도 변형으로 짜라. 예: 한발 균형 리치, 스플릿 스탠스 팔로프 프레스, 짧은 지레 코펜하겐, 솔레우스 아이소메트릭, 작은 측면 홉 후 착지 고정, 신호 듣고 세트 포지션 잡기. 종목 카드의 cue 첫 문장에는 그 운동이 무슨 효과를 주는지 쉬운 말로 쓰고, 그다음 자세 핵심을 써라. 근거 줄에만 효과 설명을 쓰지 마라. 근거 줄은 화면에 안 보일 수 있다.';
+};
