@@ -2070,7 +2070,7 @@ var morningPending=/아침 체크 미완료|아침 체크 필요|오늘 아침 �
 var noMatch=true;try{noMatch=!state.nextMatchDate;}catch(e){}
 var noTraining=/훈련이 없는 날|훈련 없는 날/.test(body);
 // MD 표시 제거 (경기 날짜 없을 때)
-if(noMatch)document.querySelectorAll('span,div,button').forEach(function(el){if(el.children.length)return;var s=txt(el);if(/MD[-+]\d+/.test(s)&&s.length<80)el.textContent=s.replace(/\(?MD[-+]\d+\)?/g,'경기 날짜 미입력').replace(/경기 날짜 미입력 · 경기 날짜 미입력/g,'경기 날짜 미입력');});
+if(noMatch)document.querySelectorAll('span,div').forEach(function(el){if(el.children.length)return;var s=txt(el);if(/MD[-+]\d+/.test(s)&&s.length<80)el.textContent=s.replace(/\(?MD[-+]\d+\)?/g,'경기 날짜 미입력').replace(/경기 날짜 미입력 · 경기 날짜 미입력/g,'경기 날짜 미입력');});
 // 아침 체크 전 조언 임시 표기
 if(morningPending)document.querySelectorAll('h1,h2,h3,div,span').forEach(function(el){if(el.children.length)return;var s=txt(el);if(s==='오늘의 조언'||s==='코치 조언'||s==='오늘의 코치 조언')el.textContent=s+' (아침 체크 전 · 임시)';});
 // 영양 타이밍 div 항목 정리
@@ -2125,6 +2125,18 @@ function fix(){if(busy)return;busy=true;try{
 document.querySelectorAll('button[data-action="phase"]').forEach(function(b){var v=b.getAttribute('data-val');if(v&&/경기 날짜 미입력/.test(b.textContent))b.textContent=v==='MD'?'MD(경기당일)':(v==='MD+1'?'MD+1(다음날)':v);});
 document.querySelectorAll('.ex-card *').forEach(function(el){if(el.children.length)return;var s=txt(el);if(/포인트\s*[:：]\s*휴식/.test(s))el.textContent=s.replace(/포인트\s*[:：]\s*휴식\s*(\d+초|없음)?/,'포인트: 자세를 유지하고 호흡을 멈추지 않으며 통증 없는 범위에서 수행하세요 (세트 사이 휴식 $1)');});
 }catch(e){}busy=false;}
+new MutationObserver(function(){fix();}).observe(document.documentElement,{childList:true,subtree:true});
+fix();
+})();
+</script>
+<script>
+/* audit-fix-5: signup error detail + banner dedupe */
+(function(){
+function txt(el){return (el&&el.textContent||'').replace(/\s+/g,' ').trim();}
+try{if(typeof sb!=='undefined'&&sb&&sb.auth&&!sb.auth.__audit5){sb.auth.__audit5=1;var orig=sb.auth.signUp.bind(sb.auth);sb.auth.signUp=function(opts){opts=opts||{};opts.options=Object.assign({},opts.options,{emailRedirectTo:location.origin+location.pathname});return orig(opts).then(function(res){if(res&&res.error){var m=document.getElementById('authMsg');if(m)setTimeout(function(){m.textContent='회원가입 오류: '+res.error.message+' (이메일 형식이 맞는지, 비밀번호가 6자 이상인지 확인하세요)';},50);}return res;});};}}catch(e){}
+try{if(typeof authSignUp==='function'&&!authSignUp.__audit5){var asu=authSignUp;authSignUp=function(){var email=(document.getElementById('authEmail')||{}).value||'';var pw=(document.getElementById('authPassword')||{}).value||'';var m=document.getElementById('authMsg');if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())){if(m)m.textContent='이메일 형식을 확인하세요. 예: name@example.com';return;}if(pw.length<6){if(m)m.textContent='비밀번호는 6자 이상으로 입력하세요.';return;}return asu.apply(this,arguments);};authSignUp.__audit5=1;}}catch(e){}
+var busy=false;
+function fix(){if(busy)return;busy=true;try{var seen=0;document.querySelectorAll('div').forEach(function(el){var s=txt(el);if(/조건이 바뀌었어요/.test(s)&&s.length<200&&!el.querySelector('div')){seen++;if(seen>1)el.remove();}});}catch(e){}busy=false;}
 new MutationObserver(function(){fix();}).observe(document.documentElement,{childList:true,subtree:true});
 fix();
 })();
