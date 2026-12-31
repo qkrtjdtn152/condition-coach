@@ -821,7 +821,7 @@ function dedupeAndGroundReasons(text, prompt) {
     if (!isReasonLine(trimmed)) { out.push(rawLine); continue; }
     if (/^대체\s*:/i.test(trimmed)) {
       const altName = trimmed.replace(/^대체\s*:\s*/i, '').split('|')[0].trim();
-      if (!requiresEquipmentServer(lastCardName)) { return null; } else if (!altName || requiresEquipmentServer(altName) || usedAltSet.has(altName)) {
+      if (!requiresEquipmentServer(lastCardName)) { /* 맨몸 종목 대체 줄은 버린다 */ } else if (!altName || requiresEquipmentServer(altName) || usedAltSet.has(altName)) {
         out.push(getNoEquipmentFallbackForCard(lastCardName, usedAltSet));
       } else {
         if (altName) usedAltSet.add(altName);
