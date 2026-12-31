@@ -2231,3 +2231,31 @@ nav{backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) 
   setTimeout(apply,600);
 })();
 </script>
+
+<script>
+/* 2027-01-01 아침 웰니스 점수 미표시 수정: 완료 기록이 빈 기록·동기화에 덮이지 않게 하고, 홈 점수·조언은 오늘 기록 기준으로 계산한다. */
+(function(){
+function num(v){v=Number(v);return isFinite(v)&&v>=1&&v<=5?v:null;}
+function vals(r){if(!r)return null;var s=num(r.sleep);var f=num(r.freshness);if(f==null&&num(r.fatigue)!=null)f=6-num(r.fatigue);var m=num(r.muscle);if(m==null)m=num(r.energy);var c=num(r.calm);if(c==null&&num(r.stress)!=null)c=6-num(r.stress);var mood=num(r.mood);if(s==null||f==null||m==null||c==null)return null;return{sleep:s,freshness:f,muscle:m,calm:c,mood:mood};}
+function scoreOf(r){var v=vals(r);if(!v)return null;var a=[v.sleep,v.freshness,v.muscle,v.calm];if(v.mood!=null)a.push(v.mood);var sum=0;a.forEach(function(x){sum+=x;});return Math.round(sum/(a.length*5)*100);}
+window.__wellnessVals=vals;window.__wellnessScore=scoreOf;
+function todayKey(){try{return getLocalDateStr(0);}catch(e){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}}
+window.findTodayRecord=function(ct){var today=todayKey();var recs=(typeof db!=='undefined'&&db&&db.records)||[];var cands=recs.filter(function(r){return r&&r.date===today&&(!ct||!r.checkType||r.checkType===ct||(ct==='morning'&&vals(r)));});cands.sort(function(a,b){return ((vals(b)?1:0)-(vals(a)?1:0))||String(b.updatedAt||'').localeCompare(String(a.updatedAt||''));});return cands[0]||null;};
+window.isMorningComplete=function(r){if(r)return !!vals(r);return !!vals(findTodayRecord('morning'))||(typeof state!=='undefined'&&!!vals(state));};
+window.getEffectiveRecordScore=function(r){var sc=scoreOf(r);if(sc!=null)return sc;return r&&r.score!=null?r.score:null;};
+function isEmpty(v){return v==null||v===''||(Array.isArray(v)&&v.length===0);}
+function mergeTwo(older,newer){var out={};Object.keys(older||{}).forEach(function(k){out[k]=older[k];});Object.keys(newer||{}).forEach(function(k){if(!isEmpty(newer[k]))out[k]=newer[k];});if(vals(older)&&!vals(newer)){['sleep','fatigue','energy','stress','freshness','muscle','calm','mood','score','morningDone'].forEach(function(k){if(older[k]!=null)out[k]=older[k];});}if(!out.checkType)out.checkType='morning';out.updatedAt=String(older&&older.updatedAt||'')>String(newer&&newer.updatedAt||'')?older.updatedAt:newer.updatedAt;return out;}
+window.mergeRecords=function(local,cloud){var map={};(cloud||[]).concat(local||[]).forEach(function(r){if(!r||!r.date)return;var k=r.date+'|'+(r.checkType||'morning');if(!map[k]){map[k]=r;return;}var old=map[k];var newer=String(r.updatedAt||'')>=String(old.updatedAt||'')?r:old;var older=newer===r?old:r;map[k]=mergeTwo(older,newer);});return Object.keys(map).map(function(k){return map[k];});};
+function applyToday(){try{if(typeof state==='undefined')return false;state.today=todayKey();var t=findTodayRecord('morning');var v=vals(t);if(!v){try{var b=JSON.parse(localStorage.getItem('cc_morning_backup_v1')||'null');if(b&&b.date===todayKey()&&vals(b)&&typeof db!=='undefined'&&db){db.records=(db.records||[]).filter(function(r){return !(r&&r.date===todayKey()&&(!r.checkType||r.checkType==='morning'));});db.records.push(b);t=b;v=vals(b);if(typeof saveLocal==='function')saveLocal();}}catch(e){}}if(!v)return false;if(!vals(state)){state.sleep=v.sleep;state.fatigue=6-v.freshness;state.energy=v.muscle;state.stress=6-v.calm;state.freshness=v.freshness;state.muscle=v.muscle;state.calm=v.calm;if(v.mood!=null)state.mood=v.mood;}state.morningDone=true;try{localStorage.setItem('cc_morning_backup_v1',JSON.stringify(t));}catch(e){}return true;}catch(e){return false;}}
+window.__applyTodayMorning=applyToday;
+var origAdvice=window.getCoachAdvice;var origBase=window.getCoachAdviceBase;
+function todayAdvice(){var t=findTodayRecord('morning');var sc=scoreOf(t);if(sc==null&&typeof state!=='undefined')sc=scoreOf(state);if(sc==null)return null;var snap=null;try{snap=getConfirmSnapshot();}catch(e){}var cap=snap&&snap.rpeCap!=null?snap.rpeCap:null;var cont=null;try{cont=getContinuityAdvice();}catch(e){}var title=sc>=80?'오늘 컨디션 좋아, 계획대로 가자':sc>=65?'오늘은 계획대로, 무리만 피하자':sc>=50?'오늘은 강도를 낮춰서 가자':'오늘은 회복 우선으로 가자';var body='오늘 아침 웰니스 '+sc+'점 기준 조언이야.'+(cap!=null?' 오늘 RPE 상한은 '+cap+'이야.':'')+(snap&&snap.reason?' '+snap.reason:'')+(cont&&cont.body?' 어제 흐름도 함께 봤어: '+cont.body:'');return{title:title,body:body,score:sc,rpeCap:cap};}
+window.getCoachAdvice=function(){if(typeof state!=='undefined'&&state.sessionDone&&origAdvice)return origAdvice();var a=todayAdvice();if(a)return a;return origAdvice?origAdvice():null;};
+window.getCoachAdviceBase=function(){var a=todayAdvice();if(a)return a;return origBase?origBase():null;};
+var origSync=window.syncNow;
+if(typeof origSync==='function'){window.syncNow=async function(){var r=await origSync.apply(this,arguments);if(applyToday()&&typeof renderHome==='function')renderHome();return r;};}
+function boot(){var was=(typeof state!=='undefined'&&!!vals(state));if(applyToday()&&!was&&typeof renderHome==='function')renderHome();}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+setTimeout(boot,900);setTimeout(boot,2800);var bootCount=0;var bootTimer=setInterval(function(){bootCount++;boot();if(bootCount>=15)clearInterval(bootTimer);},2000);window.addEventListener('focus',function(){setTimeout(boot,1200);});
+})();
+</script>
