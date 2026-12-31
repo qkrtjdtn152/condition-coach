@@ -1639,8 +1639,8 @@ buildSeasonAwarePrompt = function(prompt, mode) {
 
 /* 오늘의 컨셉이 코치 탭 요약에 실제로 보이도록 구조화 결과에 붙인다 */
 const __origBuildStructuredPhysicalLocal = buildStructuredPhysicalLocal;
-buildStructuredPhysicalLocal = function(reply, prompt) {
-  const data = __origBuildStructuredPhysicalLocal(reply, prompt);
+buildStructuredPhysicalLocal = function(prompt, reply, mode) {
+  const data = __origBuildStructuredPhysicalLocal(prompt, reply, mode);
   try {
     const m = String(prompt || '').match(/오늘의 컨셉은 "([^"]+)"/);
     if (m && data && typeof data === 'object') {
