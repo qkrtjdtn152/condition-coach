@@ -1492,3 +1492,55 @@ function cleanCoachText(text) { text = dedupeTodayCapText(text);
     .replace(/회복\s*우선[^\n]*고강도/g, (m) => m.replace(/고강도/g, '저강도'))
     .replace(/\n{3,}/g, '\n\n').trim();
 }
+
+
+/* 세션 품질·구조: 4블록 통합 세션, 종목별 AI 대체, 목표 시간 일치 */
+let __lastPhysicalPrompt = '';
+const __origBuildSeasonAwarePrompt = buildSeasonAwarePrompt;
+buildSeasonAwarePrompt = function (prompt, mode) {
+  const base = __origBuildSeasonAwarePrompt(prompt, mode);
+  if (mode !== 'physical') return base;
+  __lastPhysicalPrompt = String(prompt || '');
+  const offSeason = /비시즌|전지훈련/.test(__lastPhysicalPrompt);
+  return base + '\n\n[세션 구조·처방 품질 — 최우선 규칙]\n'
+    + '- EPL 1군 피지컬 코치가 실제 선수에게 처방하듯 구체적으로 짜라. 일반적인 문장·뻔한 이유 반복 금지.\n'
+    + '- blocks는 정확히 4개만: "워밍업", "메인운동", "보조·기능운동", "마무리 운동" 순서. 블록 안 종목 개수·선택·강도는 코치 판단에 맡기며 고정 개수를 강제하지 않는다.\n'
+    + (offSeason ? '- 비시즌/전지훈련이므로 저녁 웨이트·보강을 별도 프로그램이나 블록으로 만들지 말고 하나의 통합 세션 안에 녹여라. "저녁 웨이트"라는 표현 자체를 쓰지 마라.\n' : '- 시즌 중에는 기존대로 훈련 전 보강/저녁 웨이트 분리를 유지하되, 각 세션 안에서는 위 4블록 구조를 지켜라.\n')
+    + '- 각 종목마다 세트·반복(또는 시간/거리)·RPE·휴식·minutes와, 이 선수의 포지션·플레이 스타일에 왜 필요한지 구체적 이유(reason), 자세 큐(cue)를 써라. GK면 민첩·잔스텝·측면 반응·착지/다이빙 준비처럼 포지션 특화 큐를 반영하라.\n'
+    + '- 장비 선택을 전제로 하지 마라. 일단 제대로 된 세션을 짜되, 장비가 필요한 종목은 alternative에 같은 목적·같은 세트/반복/RPE/minutes를 유지하는 맨몸·무도구 대체 종목을 AI 코치 지식으로 제시하라(포지션 맥락 반영). 장비가 필요 없는 종목은 alternative를 비워라.\n'
+    + '- 모든 종목 minutes 합계는 목표 시간과 정확히 일치시키고 totalMinutes도 그 값으로 써라.';
+};
+const __origReconcileStructuredMinutes = reconcileStructuredMinutes;
+reconcileStructuredMinutes = function (data, prompt) {
+  const p = String(prompt || __lastPhysicalPrompt || '');
+  if (data && Array.isArray(data.blocks) && /비시즌|전지훈련/.test(p)) {
+    const titles = ['워밍업', '메인운동', '보조·기능운동', '마무리 운동'];
+    const grouped = titles.map(t => ({ title: t, exercises: [] }));
+    data.blocks.forEach((b, bi) => {
+      const t = String((b && b.title) || '');
+      const idx = /워밍업|warm/i.test(t) ? 0 : /마무리|쿨다운|cool/i.test(t) ? 3 : /보조|기능|저녁|웨이트|보강|accessory/i.test(t) ? 2 : /메인|main/i.test(t) ? 1 : Math.min(bi, 3);
+      ((b && b.exercises) || []).forEach(e => grouped[idx].exercises.push(e));
+    });
+    data.blocks = grouped.filter(b => b.exercises.length);
+  }
+  const items = [];
+  if (data && Array.isArray(data.blocks)) data.blocks.forEach(b => ((b && b.exercises) || []).forEach(e => { if (e) { e.minutes = Math.max(1, Math.round(Number(e.minutes) || 1)); items.push(e); } }));
+  const m = p.match(/목표\s*시간[^0-9]*(\d+)\s*분/);
+  const target = m ? Number(m[1]) : 0;
+  if (items.length && target > 0) {
+    const sum = items.reduce((a, e) => a + e.minutes, 0);
+    if (sum !== target) {
+      items.forEach(e => { e.minutes = Math.max(1, Math.round(e.minutes * target / sum)); });
+      let diff = target - items.reduce((a, e) => a + e.minutes, 0);
+      let guard = 0;
+      while (diff !== 0 && guard++ < 500) {
+        const sorted = [...items].sort((a, b) => b.minutes - a.minutes);
+        const pick = diff > 0 ? sorted[0] : sorted.find(e => e.minutes > 1);
+        if (!pick) break;
+        pick.minutes += diff > 0 ? 1 : -1;
+        diff += diff > 0 ? -1 : 1;
+      }
+    }
+  }
+  return __origReconcileStructuredMinutes(data);
+};
