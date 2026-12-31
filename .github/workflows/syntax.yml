@@ -1,7 +1,5 @@
 name: syntax
 on: [push, workflow_dispatch]
-permissions:
-  contents: write
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -11,133 +9,18 @@ jobs:
           python3 - <<'PY'
           import re, subprocess
           h=open('index.html').read()
-          orig=h
-          h=h.replace('오늘의 컨펌','오늘 상태')
-          h=h.replace('자세 팁:','포인트:')
-          h=h.replace('아침 기록 2건 이상 쌓이면','기록이 쌓이면')
-          # unknown exercises should not all fall into the main block
-          parts=h.split("return '메인운동'")
-          if len(parts)>2:
-              h=parts[0]+"return '메인운동'"+"return '보조·기능운동'".join(parts[1:])
-          css='.chip-active{background:#0f766e!important;color:#fff!important;border-color:#0f766e!important}.dark .chip-active,[data-theme="dark"] .chip-active{background:#14b8a6!important;color:#04211d!important;border-color:#14b8a6!important}'
-          if '.chip-active{background:#0f766e' not in h and '</style>' in h:
-              h=h.replace('</style>',css+'</style>',1)
-          js=r'''
-          <script>
-          /* 동기화·표시 정합성 복구: 기본값이 클라우드를 덮지 않고, 기록·세션·휴식·설정을 함께 맞춘다. */
-          (function(){
-            var pulled=false,pulling=false,timer=null,lastPull=0;
-            function arr(x){return Array.isArray(x)?x:[]}
-            function meaningful(d){return !!d&&(arr(d.records).length||arr(d.sessions).length||arr(d.restDates).length)}
-            function keyOf(x){return x&&(x.id||x.date||x.createdAt||JSON.stringify(x).slice(0,80))}
-            function mergeById(local,cloud){
-              var map={},out=[];
-              arr(local).concat(arr(cloud)).forEach(function(x){var k=keyOf(x);if(!k)return;var old=map[k];
-                if(!old||String(x.updatedAt||x.createdAt||'')>=String(old.updatedAt||old.createdAt||''))map[k]=x;});
-              Object.keys(map).forEach(function(k){out.push(map[k])});
-              return out.sort(function(a,b){return String(a.date||a.createdAt||'').localeCompare(String(b.date||b.createdAt||''))});
-            }
-            function union(a,b){var s={};arr(a).concat(arr(b)).forEach(function(x){s[x]=1});return Object.keys(s)}
-            function setSyncLabel(t){document.querySelectorAll('*').forEach(function(el){if(el.children.length===0&&/동기화/.test(el.textContent||'')&&(el.textContent||'').length<40)el.textContent=t;});}
-            function persist(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(db));}catch(e){}}
-            function snapshot(){var copy={};Object.keys(db||{}).forEach(function(k){if(k!=='coachSessionCache')copy[k]=db[k];});return copy;}
-            function schedulePush(){if(!pulled)return;clearTimeout(timer);timer=setTimeout(pushSnapshot,1200);}
-            async function pushSnapshot(){
-              if(!pulled||typeof sb==='undefined'||!sb||typeof currentUser==='undefined'||!currentUser||!meaningful(db))return;
-              try{
-                var prefs=Object.assign({},db.lastPrefs||{},{seasonMode:state.seasonMode,playerType:state.playerType,nextMatchDate:state.nextMatchDate,__snapshot:{db:snapshot(),at:db.__updatedAt||Date.now()}});
-                var r=await sb.from('user_prefs').upsert({user_id:currentUser.id,prefs:prefs,updated_at:new Date().toISOString()},{onConflict:'user_id'});
-                if(!r.error)setSyncLabel('동기화 완료');
-              }catch(e){}
-            }
-            async function pullAll(){
-              if(pulling||typeof sb==='undefined'||!sb||typeof currentUser==='undefined'||!currentUser)return;
-              pulling=true;
-              try{
-                var localCount=arr(db.records).length,localAt=db.__updatedAt||0;
-                var pr=await sb.from('user_prefs').select('prefs,updated_at').eq('user_id',currentUser.id).maybeSingle();
-                var prefs=(pr&&pr.data&&pr.data.prefs)||null;
-                var snap=prefs&&prefs.__snapshot&&prefs.__snapshot.db;
-                var snapAt=(prefs&&prefs.__snapshot&&prefs.__snapshot.at)||0;
-                if(snap){
-                  db.records=mergeById(db.records,snap.records);
-                  db.sessions=mergeById(db.sessions,snap.sessions);
-                  db.restDates=union(db.restDates,snap.restDates);
-                  db.holidays=union(db.holidays,snap.holidays);
-                  db.matchDates=union(db.matchDates,snap.matchDates);
-                  db.weeklyPlans=Object.assign({},snap.weeklyPlans||{},db.weeklyPlans||{});
-                  if(!meaningful({records:arr(db.records).slice(0,localCount)})||snapAt>localAt||arr(snap.records).length>localCount){
-                    ['lastPrefs','theme','todayRestDay','todayRestDate','lastPhysical','lastConfirmSnap','blockSets','videoPrefs'].forEach(function(k){if(snap[k]!==undefined)db[k]=snap[k];});
-                    if(db.lastPrefs)Object.assign(state,db.lastPrefs);
-                    if(prefs.seasonMode)state.seasonMode=prefs.seasonMode;
-                    if(prefs.playerType)state.playerType=prefs.playerType;
-                    if(prefs.nextMatchDate!==undefined)state.nextMatchDate=prefs.nextMatchDate;
-                  }
-                  db.__updatedAt=Math.max(localAt,snapAt);
-                }else if(prefs&&!meaningful(db)){
-                  Object.assign(state,prefs);db.lastPrefs=Object.assign({},db.lastPrefs||{},prefs);delete db.lastPrefs.__snapshot;
-                }
-                var rr=await sb.from('condition_records').select('id,date,data,updated_at').eq('user_id',currentUser.id);
-                if(rr&&rr.data){
-                  var cloud=rr.data.map(function(r){var d=Object.assign({},r.data||{});d.id=d.id||r.id;d.date=d.date||r.date;d.updatedAt=d.updatedAt||r.updated_at;return d;});
-                  db.records=mergeById(db.records,cloud);
-                  cloud.forEach(function(r){if(r.isRestDay||r.todayRestDay||r.restDay)db.restDates=union(db.restDates,[r.date]);});
-                }
-                persist();pulled=true;lastPull=Date.now();
-                if(typeof render==='function')render();
-                setSyncLabel('동기화 완료');
-                if(meaningful(db)&&(!snap||localAt>snapAt))schedulePush();
-              }catch(e){pulled=true;setSyncLabel('동기화 실패 · 다시 열어줘');}
-              pulling=false;
-            }
-            if(typeof saveDB==='function'&&!saveDB.__quality){
-              var origSave=saveDB;
-              saveDB=function(){try{db.__updatedAt=Date.now();}catch(e){}var r=origSave.apply(this,arguments);schedulePush();return r;};
-              saveDB.__quality=1;
-            }
-            if(typeof savePrefsToCloud==='function'&&!savePrefsToCloud.__quality){
-              var origPrefs=savePrefsToCloud;
-              savePrefsToCloud=function(){if(!pulled)return Promise.resolve();var r=origPrefs.apply(this,arguments);schedulePush();return r;};
-              savePrefsToCloud.__quality=1;
-            }
-            var tries=0;
-            var iv=setInterval(function(){tries++;
-              if(typeof currentUser!=='undefined'&&currentUser){clearInterval(iv);pullAll();}
-              else if(tries>120){clearInterval(iv);pulled=true;}
-            },1000);
-            document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-lastPull>60000)pullAll();});
-            function cleanText(){
-              var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n;
-              while(n=w.nextNode()){
-                var t=n.nodeValue,u=t.replace(/휴식\s*0초\s*·?\s*/g,'').replace(/0시간\s*/g,'').replace(/(\d+)시간\s*0분/g,'$1시간').replace(/오늘의 컨펌/g,'오늘 상태');
-                if(u!==t)n.nodeValue=u;
-              }
-              document.querySelectorAll('*').forEach(function(el){
-                if(el.children.length===0&&/SyntaxError|Unexpected/.test(el.textContent||''))el.textContent='화면을 여는 중 문제가 생겼어. 새로고침해줘.';
-              });
-            }
-            new MutationObserver(function(){cleanText();}).observe(document.documentElement,{childList:true,subtree:true});
-            cleanText();
-          })();
-          </script>
-          '''
-          if '동기화·표시 정합성 복구' not in h:
-              h=h.replace('</body>',js+'</body>',1)
-          open('index.html','w').write(h)
+          for kw in ['조건이 바뀌었','coachSessionCache','sessionKey','cacheKey']:
+              ms=list(re.finditer(re.escape(kw),h)); print('KW',kw,len(ms))
+              for m in ms[:5]:
+                  s=h[max(0,m.start()-200):m.start()+300]
+                  for k in range(0,len(s),160): print(kw,repr(s[k:k+160]))
           ok=True
           for m in re.finditer(r'<script(?![^>]*src=)[^>]*>(.*?)</script>',h,re.S):
               if len(m.group(1))<20: continue
               open('/tmp/app.js','w').write(m.group(1))
               r=subprocess.run(['node','--check','/tmp/app.js'],capture_output=True,text=True)
-              print('NODECHECK',len(m.group(1)),r.returncode,r.stderr[-800:])
-              ok=ok and r.returncode==0
-          open('/tmp/ok','w').write('1' if ok else '0')
+              print('INDEXCHECK',r.returncode); ok=ok and r.returncode==0
+          r=subprocess.run(['node','--check','api/coach.js'],capture_output=True,text=True)
+          print('APICHECK',r.returncode,r.stderr[-800:]); ok=ok and r.returncode==0
+          raise SystemExit(0 if ok else 1)
           PY
-          if [ "$(cat /tmp/ok)" = "1" ] && ! git diff --quiet; then
-            git config user.name "condition-coach-fix"
-            git config user.email "actions@github.com"
-            git add index.html
-            git commit -m "동기화·세션·표시 정합성 복구"
-            git push
-          fi
-          test "$(cat /tmp/ok)" = "1"
