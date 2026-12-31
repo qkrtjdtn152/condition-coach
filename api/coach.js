@@ -1636,3 +1636,18 @@ buildSeasonAwarePrompt = function(prompt, mode) {
   ].join('\n');
   return base + '\n\n' + lines;
 };
+
+/* 오늘의 컨셉이 코치 탭 요약에 실제로 보이도록 구조화 결과에 붙인다 */
+const __origBuildStructuredPhysicalLocal = buildStructuredPhysicalLocal;
+buildStructuredPhysicalLocal = function(reply, prompt) {
+  const data = __origBuildStructuredPhysicalLocal(reply, prompt);
+  try {
+    const m = String(prompt || '').match(/오늘의 컨셉은 "([^"]+)"/);
+    if (m && data && typeof data === 'object') {
+      const label = '오늘의 컨셉: ' + m[1];
+      if (data.summary && !String(data.summary).includes(label)) data.summary = label + '. ' + data.summary;
+      if (data.intent && !String(data.intent).includes(m[1])) data.intent = label + ' — ' + data.intent;
+    }
+  } catch (e) {}
+  return data;
+};
