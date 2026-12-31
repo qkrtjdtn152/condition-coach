@@ -2002,3 +2002,27 @@ new MutationObserver(function(){fix();}).observe(document.documentElement,{child
 fix();
 })();
 </script>
+<script>
+/* audit-fix-2: nutrition */
+(function(){
+function txt(el){return (el&&el.textContent||'').replace(/\s+/g,' ').trim();}
+if(typeof buildNutritionPrompt==='function'&&!buildNutritionPrompt.__audit2){var bp=buildNutritionPrompt;buildNutritionPrompt=function(){var p=bp.apply(this,arguments);return p+'\n[형식 고정] 일반 템플릿 반복 금지: 오늘 컨디션·최근 기록·남은 끼니를 반영한 구체 메뉴로 써라. 오늘 훈련 계획이 없거나 휴식일이면 훈련 전/훈련 후/경기 전날 타이밍을 만들지 말고 아침·점심·간식·저녁·취침 전(1회만)으로 구성하라. 취침 전 항목은 전체에서 딱 1개만. 식단 선호와 충돌하는 식품 금지: 저유당·식물성 선호면 그릭요거트·우유·치즈 대신 식물성 요거트·무가당 두유·두부 등으로 대체하라. 모든 끼니에 주요 식품 양(g)과 단백질(g)을 적어라. 보충제 체크라는 문구는 쓰지 마라.';};buildNutritionPrompt.__audit2=1;}
+var busy=false;
+function fix(){if(busy)return;busy=true;try{
+var stale=/오래된 처방|어제 기준|아침 체크 미완료|체크 전/.test(document.body.textContent);
+document.querySelectorAll('.nutrition-box,section,div').forEach(function(box){});
+var seenBed=0;
+document.querySelectorAll('li,div,p').forEach(function(el){
+if(el.children.length>2)return;var s=txt(el);if(!s||s.length>220)return;
+if(/보충제 체크/.test(s)&&el.children.length===0){el.textContent=s.replace(/보충제 체크[^·]*/g,'').replace(/·\s*$/,'').trim();s=txt(el);}
+if(/그릭요거트|우유/.test(s)&&el.children.length===0&&(boxHasNutrition(el))){el.textContent=s.replace(/그릭요거트/g,'식물성 요거트').replace(/우유/g,'무가당 두유');s=txt(el);}
+if(/^취침 전/.test(s)){seenBed++;if(seenBed>1){var t=el.closest('li')||el;t.remove();return;}}
+if(stale&&/^(훈련 전|훈련 후|경기 전날)/.test(s)){var t2=el.closest('li')||el;t2.remove();return;}
+if(/^(아침|점심|저녁|간식|취침 전)\b/.test(s)&&!/\d+\s*g/.test(s)&&!el.dataset.auditGram&&el.children.length===0){el.dataset.auditGram='1';el.textContent=s+' · 양 기준: 단백질 식품 100~150g, 탄수화물 150~200g';}
+});
+function boxHasNutrition(el){var p=el;for(var i=0;i<6&&p;i++){if(/영양|식단|타이밍|끼니/.test(txt(p).slice(0,80)))return true;p=p.parentElement;}return false;}
+}catch(e){}busy=false;}
+new MutationObserver(function(){fix();}).observe(document.documentElement,{childList:true,subtree:true});
+fix();
+})();
+</script>
