@@ -1527,7 +1527,7 @@
     async function saveRecord(msg, keepTime, targetType) {
       var ct = targetType || state.checkType;
       var t = getLocalDateStr(0), ex = findTodayRecord(ct), isPost = ct==='post', isRest = isPost && state.isRestDay;
-      var prevSig = getTodayPlanSignature();
+      var prevSig = db.lastPhysicalSig || '';
       var sRpe = (!isRest && state.rpe && state.duration) ? state.rpe * state.duration : null;
       var computedScore = ct==='morning' ? calcReadinessDetail(state).score : null;
       var savedTime = (ex && ex.time) ? ex.time : new Date().toTimeString().slice(0,5);
@@ -1755,7 +1755,7 @@
           + '</div>';
         if (state.aiError) html += '<div class="surface p-3.5 border-rose-300 bg-rose-50 text-xs font-bold text-rose-700">'+escapeHtml(String(state.aiError))+'</div>';
         if (state.coachSub === 'physical') {
-          if (staleCoach && (state.aiReply || db.lastPhysicalReply || state.aiData)) html += '<div class="coach-changed-banner">조건이 바뀌었어요. 다시 받아주세요. 아침 체크를 완료한 뒤 새 처방을 받아주세요.</div>'; html += formatCoachPlan(state.aiReply || db.lastPhysicalReply || '', false, false, staleCoach, state.aiData);
+          if (staleCoach && (state.aiReply || db.lastPhysicalReply || state.aiData)) html += '<div class="coach-changed-banner">조건이 바뀌었어요. 다시 받아주세요. 아침 체크를 완료한 뒤 새 처방을 받아주세요.</div>'; html += staleCoach ? '' : formatCoachPlan(state.aiReply || db.lastPhysicalReply || '', false, false, staleCoach, state.aiData);
         } else if (state.coachSub === 'nutrition') { html += renderNutritionTimingBlock();
           html += '<div class="surface p-3"><button type="button" data-action="askNutrition" class="w-full py-3 rounded-xl bg-blue-600 text-xs font-bold text-white">' + (state.nutritionLoading?'영양 분석 중...':'영양 코칭 받기') + '</button></div>' + (state.nutritionReply ? formatCoachPlan(state.nutritionReply, true, false, isNutritionPlanInvalidated()) : '');
         } else {
@@ -2066,7 +2066,7 @@ try{if(typeof getMdContextText==='function'&&!getMdContextText.__audit3){var m=g
 var busy=false;
 function fix(){if(busy)return;busy=true;try{
 var body=document.body.textContent;
-var morningPending=/아침 체크 미완료|아침 체크 필요|오늘 아침 체크가 없다|체크 전 ·/.test(body);
+var sessDone=false;try{sessDone=(state.todaySessions||[]).some(function(s){return s&&s.done;});}catch(e){} var morningPending=!sessDone&&/아침 체크 미완료|아침 체크 필요|오늘 아침 체크가 없다/.test(body); if(sessDone)document.querySelectorAll('h1,h2,h3,div,span').forEach(function(el){if(el.children.length)return;if(el.textContent.indexOf('(아침 체크 전·임시)')>=0)el.textContent=el.textContent.replace('(아침 체크 전·임시)','(훈련 완료 반영)');});
 var noMatch=true;try{noMatch=!state.nextMatchDate;}catch(e){}
 var noTraining=/훈련이 없는 날|훈련 없는 날/.test(body);
 // MD 표시 제거 (경기 날짜 없을 때)
