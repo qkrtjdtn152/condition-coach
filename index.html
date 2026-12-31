@@ -2026,3 +2026,34 @@ new MutationObserver(function(){fix();}).observe(document.documentElement,{child
 fix();
 })();
 </script>
+<script>
+/* audit-fix-2b: nutrition display */
+(function(){
+function txt(el){return (el&&el.textContent||'').replace(/\s+/g,' ').trim();}
+var busy=false;
+function fix(){if(busy)return;busy=true;try{
+var body=document.body.textContent;
+var noTraining=/훈련이 없는 날|훈련 없는 날|오늘 훈련 계획 없음|휴식일/.test(body);
+var seenBed=0;
+document.querySelectorAll('li').forEach(function(el){
+var s=txt(el).replace(/^[•·-]\s*/,'');if(!s||s.length>240)return;
+if(noTraining&&/^(훈련 전|훈련 후|경기 전날)/.test(s)){el.remove();return;}
+if(/^취침 전/.test(s)){seenBed++;if(seenBed>1){el.remove();return;}}
+var ns=s.replace(/그릭요거트/g,'식물성 요거트').replace(/우유/g,'무가당 두유').replace(/보충제 체크[^·]*/g,'').trim();
+if(ns!==s)el.textContent='• '+ns;
+});
+document.querySelectorAll('div,p,span').forEach(function(el){
+if(el.children.length)return;var s=txt(el);
+if(/보충제 체크/.test(s))el.textContent=s.replace(/보충제 체크/g,'식단 체크');
+else if(/그릭요거트/.test(s)&&s.length<200)el.textContent=s.replace(/그릭요거트/g,'식물성 요거트').replace(/우유/g,'무가당 두유');
+});
+// 양(g) 기준 한 줄 추가 (타이밍 박스)
+document.querySelectorAll('div,section').forEach(function(box){
+if(box.dataset.auditGramBox)return;
+if(/^오늘 먹는 타이밍/.test(txt(box))&&txt(box).length<600&&!/양 기준/.test(txt(box))){box.dataset.auditGramBox='1';var d=document.createElement('div');d.style.cssText='margin-top:8px;font-size:12px';d.textContent='양 기준: 끼니마다 단백질 식품 100~150g, 탄수화물(밥·면) 150~200g, 채소 100g 이상을 기본으로 조절하세요.';box.appendChild(d);}
+});
+}catch(e){}busy=false;}
+new MutationObserver(function(){fix();}).observe(document.documentElement,{childList:true,subtree:true});
+fix();
+})();
+</script>
