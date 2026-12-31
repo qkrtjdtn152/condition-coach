@@ -1567,3 +1567,72 @@ buildSeasonAwarePrompt = function(prompt, mode) {
   ].join('\n');
   return base + '\n\n' + pool;
 };
+
+
+/* 포지션별 일일 컨셉: 날짜 기반 로테이션으로 매일 학습·확장하는 구조.
+   새 운동을 추가할 때는 해당 포지션 컨셉의 exercises에 운동명을, evidence에 효과 근거를 함께 넣는다.
+   근거 없는 유행 운동은 evidence를 채울 수 없으면 넣지 않는다. */
+const POSITION_DAILY_CONCEPTS = {
+  GK: [
+    { concept: 'GK 반응 파워', focus: '신호를 보고 첫 스텝을 폭발적으로 내딛는 힘', exercises: '스플릿 스텝 후 측면 파워 스텝, 공 드롭 캐치, 신호 듣고 좌우 세트 포지션, 벽볼 한손 번갈아 캐치', evidence: '반응 민첩 훈련은 경기의 인지·반응 요구를 함께 훈련한다는 리뷰 근거' },
+    { concept: '다이빙 전 측면 폭발', focus: '옆으로 몸을 던지기 전 한발로 강하게 밀어내는 힘', exercises: '측면 바운드 후 스틱, 크로스오버 스텝 후 감속, 낮은 셔플에서 파워 스텝, 측면 홉 후 세트 포지션 고정', evidence: '골키퍼 경기 요구 분석에서 측면 폭발 이동과 빠른 세트가 핵심이라는 근거' },
+    { concept: '공중볼 점프와 착지', focus: '높이 떠서 잡고 흔들림 없이 착지하는 힘', exercises: '한발 점프 후 캐치 자세, 90도 회전 점프 착지 고정, 전방 점프 후 한발 착지 고정, 착지하며 반대손 리치', evidence: '플라이오메트릭 메타분석의 점프 개선과 착지 정렬 신경근 훈련 근거' },
+    { concept: '세트 포지션 잔스텝', focus: '작게 빠르게 발을 옮기며 언제든 튀어나갈 자세 유지', exercises: '작은 콘 잔스텝 후 폭발, 미러 드릴, 파트너 손짓 반응 방향전환, 무릎 꿇고 일어나 세트', evidence: '미리 정한 패턴보다 신호 반응 훈련이 실제 민첩성에 가깝다는 근거' },
+    { concept: '펀칭·스로잉 상체 파워', focus: '공을 멀리·강하게 쳐내고 던지는 상체 폭발력', exercises: '메디신볼 체스트 패스, 회전 샷풋 토스, 하프닐링 랜드마인 푸시 프레스, 벽 플라이오 푸시업', evidence: '메디신볼·상체 플라이오메트릭의 상체 파워 개선 근거' },
+    { concept: '착지 안정성과 한발 버팀', focus: '한발로 버티며 몸이 무너지지 않는 힘', exercises: '스케이터 스쿼트, 한발 착지 리치, B스탠스 RDL, 코펜하겐 플랭크 로우', evidence: '신경근 훈련 프로그램의 부상 위험 감소 메타분석 근거' },
+    { concept: '햄스트링·내전근 보강', focus: '다이빙·킥에서 다리를 지키는 뒤쪽·안쪽 근육', exercises: '밴드 보조 노르딕 컬, 슬라이더 한발 레그 컬, 짧은 지레 코펜하겐, 솔레우스 아이소메트릭', evidence: '노르딕 운동의 햄스트링 부상 위험 감소, 코펜하겐 운동의 사타구니 예방 연구 근거' }
+  ],
+  DF: [
+    { concept: 'DF 감속과 후방 전환', focus: '빠르게 멈추고 뒤로 돌아 따라붙는 힘', exercises: '짧은 가속 후 2~3스텝 감속, 역방향 런지 감속, 90도 컷, 크로스오버 스텝 후 스프린트', evidence: '감속 훈련 프레임워크와 방향전환 연구 근거' },
+    { concept: '공중볼 경합 점프·착지', focus: '헤딩 경합에서 이기고 착지 후 바로 움직이는 힘', exercises: '한발 점프 착지 고정, 스플릿 스쿼트 점프 스위치, 회전 착지, 측면 바운드 수직 점프 연결', evidence: '축구 플라이오메트릭 메타분석의 점프·스프린트 개선 근거' },
+    { concept: '측면 수비 셔플 파워', focus: '옆으로 빠르게 붙고 방향을 바꾸는 힘', exercises: '측면 셔플 후 파워 스텝, 45도 컷, 미러 드릴, 측면 홉 스틱', evidence: '반응 민첩과 방향전환 훈련 근거' },
+    { concept: '첫 스텝 가속', focus: '상대보다 먼저 출발하는 첫 3보', exercises: '스플릿 스탠스 출발 점프, 컨트라스트 페어, 하프닐링 일어나 점프, 메디신볼 스쿱 토스', evidence: '저항·플라이오메트릭 훈련의 가속 개선 근거' },
+    { concept: '몸싸움 항회전 코어', focus: '부딪혀도 몸이 돌아가지 않고 버티는 힘', exercises: '스플릿 스탠스 팔로프 프레스, 코펜하겐 플랭크 로우, 랜드마인 회전, 한팔 덤벨 푸시 프레스', evidence: '몸통 근력·항회전 훈련의 경기 동작 전이 근거' },
+    { concept: '착지 안정성', focus: '점프·태클 후 무릎이 무너지지 않는 착지', exercises: '전방 점프 한발 스틱, 스케이터 스쿼트, 한발 리치, 90도 회전 착지', evidence: '신경근 훈련의 부상 위험 감소 근거' },
+    { concept: '햄스트링·내전근 보강', focus: '스프린트와 방향전환에서 다리를 지키는 근육', exercises: '노르딕 컬 변형, 한발 RDL 리치, 코펜하겐 플랭크, 내전근 스퀴즈 후 측면 런지', evidence: '노르딕·코펜하겐 부상 예방 연구 근거' }
+  ],
+  MF: [
+    { concept: 'MF 공수전환 반응', focus: '신호에 반응해 방향을 바꿔 공수 전환하는 힘', exercises: '파트너 신호 반응 방향전환, 45도·90도 컷, 미러 드릴, 잔스텝 후 폭발', evidence: '반응 민첩 훈련 리뷰 근거' },
+    { concept: '가속-감속 반복', focus: '붙었다 떨어졌다를 반복하는 엔진과 브레이크', exercises: '짧은 가속 후 감속, 역방향 런지, 측면 바운드 스틱, 스플릿 점프 스위치', evidence: '감속·플라이오메트릭 훈련 근거' },
+    { concept: '패스 회전 파워', focus: '몸통 회전으로 패스·슈팅에 힘을 싣는 능력', exercises: '회전 메디신볼 샷풋, 하프닐링 스쿱 토스, 랜드마인 회전, 팔로프 프레스', evidence: '회전 메디신볼 훈련의 회전 파워 근거' },
+    { concept: '압박 잔스텝', focus: '작게 빠르게 붙어 상대 각도를 지우는 발놀림', exercises: '콘 잔스텝 후 폭발, 셔플 파워 스텝, 크로스오버 감속, 신호 반응 셔플', evidence: '방향전환·반응 훈련 근거' },
+    { concept: '한발 안정성과 착지', focus: '한발로 서서 패스하고 착지해도 흔들리지 않는 힘', exercises: '한발 착지 리치, B스탠스 RDL, 스케이터 스쿼트, 측면 홉 스틱', evidence: '신경근 훈련 근거' },
+    { concept: '반복 파워 컨트라스트', focus: '지친 상태에서도 폭발력을 유지하는 힘', exercises: '무거운 스플릿 스쿼트 뒤 점프, 트랩바 점프, 메디신볼 오버헤드 토스, 플라이오 푸시업', evidence: '컨트라스트 훈련 메타분석 근거' },
+    { concept: '햄스트링·내전근 보강', focus: '많은 방향전환 속 다리를 지키는 근육', exercises: '슬라이더 한발 레그 컬, 레이저 컬, 코펜하겐 변형, 솔레우스 카프 레이즈', evidence: '노르딕·코펜하겐 연구 근거' }
+  ],
+  FW: [
+    { concept: 'FW 첫 3보 가속', focus: '수비 뒤 공간으로 먼저 빠져나가는 출발 파워', exercises: '스플릿 스탠스 출발, 컨트라스트 페어, 하프닐링 점프, 메디신볼 스쿱 토스', evidence: '플라이오메트릭·저항 스프린트 가속 근거' },
+    { concept: '감속 후 슈팅 자세', focus: '빠르게 멈춰 슈팅 각도를 만드는 브레이크', exercises: '가속 후 2~3스텝 감속, 역방향 런지, 90도 컷 후 세트, 한발 착지 고정', evidence: '감속 훈련 프레임워크 근거' },
+    { concept: '헤딩 점프와 착지', focus: '높이 떠서 맞히고 안전하게 착지하는 힘', exercises: '한발 점프 캐치 자세, 회전 착지, 스플릿 점프 스위치, 착지 리치', evidence: '축구 플라이오메트릭 메타분석 근거' },
+    { concept: '컷인 방향전환', focus: '측면에서 안으로 꺾어 들어가는 방향전환 파워', exercises: '45도·90도 컷, 측면 바운드 수직 점프, 크로스오버 스텝, 신호 반응 컷', evidence: '방향전환·반응 민첩 근거' },
+    { concept: '지지다리 안정성', focus: '슈팅할 때 디딤발이 흔들리지 않는 힘', exercises: '한발 RDL 리치, 스케이터 스쿼트, 코펜하겐 플랭크, 팔로프 프레스', evidence: '신경근·항회전 훈련 근거' },
+    { concept: '회전 슈팅 파워', focus: '몸통 회전을 슈팅 파워로 바꾸는 힘', exercises: '회전 샷풋 토스, 랜드마인 회전, 하프닐링 스쿱 토스, 한팔 푸시 프레스', evidence: '회전 메디신볼 훈련 근거' },
+    { concept: '햄스트링 고속 보강', focus: '최고 속도 스프린트에서 햄스트링을 지키는 힘', exercises: '노르딕 컬 변형, 레이저 컬, B스탠스 RDL, 솔레우스 아이소메트릭', evidence: '노르딕 운동 부상 위험 감소 연구 근거' }
+  ]
+};
+const __origBuildSeasonAwarePrompt3 = buildSeasonAwarePrompt;
+buildSeasonAwarePrompt = function(prompt, mode) {
+  const base = __origBuildSeasonAwarePrompt3(prompt, mode);
+  if ((mode !== 'physical' && mode !== 'daily') || String(base).includes('[오늘의 컨셉 — 포지션별 일일 로테이션]')) return base;
+  const text = String(base);
+  const posMatch = text.match(/\b(GK|DF|MF|FW)\b/);
+  const position = posMatch ? posMatch[1] : (/골키퍼/.test(text) ? 'GK' : /수비/.test(text) ? 'DF' : /미드필더|미드/.test(text) ? 'MF' : /공격수|포워드/.test(text) ? 'FW' : 'GK');
+  const dateMatch = text.match(/(20\d{2})-(\d{2})-(\d{2})/);
+  let y, m, d;
+  if (dateMatch) { y = Number(dateMatch[1]); m = Number(dateMatch[2]); d = Number(dateMatch[3]); }
+  else { const kst = new Date(Date.now() + 9 * 60 * 60 * 1000); y = kst.getUTCFullYear(); m = kst.getUTCMonth() + 1; d = kst.getUTCDate(); }
+  const list = POSITION_DAILY_CONCEPTS[position] || POSITION_DAILY_CONCEPTS.GK;
+  const dayIndex = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+  const today = list[((dayIndex % list.length) + list.length) % list.length];
+  const lines = [
+    '[오늘의 컨셉 — 포지션별 일일 로테이션]',
+    '날짜 ' + y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0') + ', 포지션 ' + position + ' 기준으로 오늘의 컨셉은 "' + today.concept + '"이다. 매일 날짜가 바뀌면 컨셉이 로테이션되므로, 어제와 같은 프로그램으로 짜지 마라.',
+    '컨셉의 핵심: ' + today.focus + '.',
+    '이 컨셉의 운동 재료: ' + today.exercises + '. 이 재료와 앞의 변형 운동 풀에서 오늘 컨셉에 맞는 종목을 골라 세션 중심을 잡아라. 종목·개수·강도는 코치 판단에 맡기되, 메인 운동들이 컨셉과 연결되게 하라.',
+    '근거 메모(선수에게 논문처럼 말하지 말고 쉬운 효과 설명으로 바꿔라): ' + today.evidence + '.',
+    '포지션 구분을 지켜라: GK 파워는 다이빙·점프·반응·착지 중심이고, 필드플레이어 파워는 스프린트·감속·방향전환 중심이다. 다른 포지션 컨셉을 섞지 마라.',
+    '컨셉은 코치 탭·홈 조언에 자연스럽게 보이게, 제목이나 요약·코치 한마디의 첫머리에 "오늘의 컨셉: ' + today.concept + '"를 한 번 넣어라. 그 뒤에는 왜 오늘 이 컨셉인지 쉬운 말로 한 문장 설명하라.',
+    '단, 통증·회복 필요·경기 일정 같은 안전 신호가 있으면 컨셉 이름은 유지하되 강도와 종목은 회복 버전으로 낮춰라. 컨셉을 지키려고 무리한 파워 운동을 강행하지 마라.'
+  ].join('\n');
+  return base + '\n\n' + lines;
+};
