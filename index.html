@@ -99,10 +99,10 @@
       color: #ffffff !important;
     }
     .stale-coach-body {
-      opacity: 0.24;
+      opacity: 0.55;
       filter: saturate(0.28) contrast(0.88);
       pointer-events: none;
-      user-select: none;
+      user-select: none; pointer-events: auto;
       transition: opacity 0.18s ease, filter 0.18s ease;
     }
 
@@ -1838,7 +1838,7 @@ function renderStructuredPhysicalCards(structuredData, isStale) {
       else if(a==='seasonMode'){state.seasonMode=v;state.phase=SEASON_PHASES[v][0];syncAutoMdFromNextMatch();updateConfirmAndDetectDelta();syncPrefs();render();}
       else if(a==='phase'){state.phase=v;updateConfirmAndDetectDelta();syncPrefs();render();}
       else if(a==='position'){state.position=v;state.role=ROLES[v][0];state.style=state.styleByPosition[v]||getStylesForRole(state.role)[0].name;state.styleByPosition[v]=state.style;syncPrefs();render();}
-      else if(a==='role'){state.role=v;if(getStylesForRole(v).indexOf(state.style)<0)state.style=getStylesForRole(v)[0];syncPrefs();render();}
+      else if(a==='role'){state.role=v;if(!getStylesForRole(v).some(function(s){return s.name===state.style;}))state.style=getStylesForRole(v)[0].name;syncPrefs();render();}
       else if(a==='style'){state.style=v;state.styleByPosition[state.position]=v;syncPrefs();render();}
       else if(a==='askPhysical'){runCoach('physical',0,isCoachSessionStale());}
       else if(a==='askNutrition'){runCoach('nutrition',0,true);}
