@@ -26,9 +26,7 @@ function buildWeeklyAwarePrompt(prompt, mode) { const p = String(prompt || ''); 
     }
 
     const { systemInstruction, temperature, models } = getModeConfig(mode);
-    const effectivePrompt = isPrescriptionMode(mode) ? buildWeeklyAwarePrompt(buildSeasonAwarePrompt(prompt, mode), mode) : (mode === 'nutrition' ? buildNutritionAwarePrompt(prompt) : prompt) + '
-
-[흐름 반영] 프롬프트에 어제 세션 부위·체감 강도·최근 7일 훈련량과 컨디션, 반복 통증, 오늘 먹는 타이밍이 있으면 틀에 맞춰 나열하지 말고 필요한 만큼만 자연스럽게 녹여서 말해줘. 어제 강하게 한 부위는 오늘 또 밀지 말고 다른 부위나 회복 쪽으로 안내해줘. 같은 부위 통증이 반복되면 강도를 낮추고 통증 없는 범위의 가벼운 강화까지만 권해줘. 통증이 3일 이상 이어지거나 단계가 높으면 트레이너와 상의하고 필요하면 병원 상담 시점도 자연스럽게 넣어줘. 영양은 오늘 세션 여부와 시간을 반영해 훈련 전·후·취침 전 타이밍을 구체적으로 말하고 비시즌 맥락을 유지해줘.';
+    const effectivePrompt = isPrescriptionMode(mode) ? buildWeeklyAwarePrompt(buildSeasonAwarePrompt(prompt, mode), mode) : (mode === 'nutrition' ? buildNutritionAwarePrompt(prompt) : prompt) + '\n\n[흐름 반영] 프롬프트에 어제 세션 부위·체감 강도·최근 7일 훈련량과 컨디션, 반복 통증, 오늘 먹는 타이밍이 있으면 틀에 맞춰 나열하지 말고 필요한 만큼만 자연스럽게 녹여서 말해줘. 어제 강하게 한 부위는 오늘 또 밀지 말고 다른 부위나 회복 쪽으로 안내해줘. 같은 부위 통증이 반복되면 강도를 낮추고 통증 없는 범위의 가벼운 강화까지만 권해줘. 통증이 3일 이상 이어지거나 단계가 높으면 트레이너와 상의하고 필요하면 병원 상담 시점도 자연스럽게 넣어줘. 영양은 오늘 세션 여부와 시간을 반영해 훈련 전·후·취침 전 타이밍을 구체적으로 말하고 비시즌 맥락을 유지해줘.';
     const retryableStatuses = [404, 429, 500, 502, 503];
     const callQueue = mode === 'physical'
       ? [...models, ...(models.includes('gemini-3.5-flash-lite') ? [] : ['gemini-3.5-flash-lite'])]
@@ -906,7 +904,7 @@ function buildPainMicroLoadGuidance(prompt) {
   return `[통증 경량 강화·제외 기준] ${notes.join(' ')}`;
 }
 
-function buildNutritionAwarePrompt(prompt) { const seasonRule = isInSeasonPrompt(prompt) ? '시즌 중이므로 경기 일정에 맞는 표현만 사용해.' : '비시즌·전지훈련이므로 경기, 경기 전, MD 표현을 절대 쓰지 말고 훈련·회복 맥락으로만 써. 경기나 강한 훈련 전 같은 표현도 금지야.'; return [prompt, '[영양 맥락 규칙]', seasonRule, '식단 타이밍의 훈련 전·훈련 후·취침 전은 서로 다른 내용으로 써. 취침 전은 훈련 전 내용을 반복하지 말고 수면·회복 중심으로 카제인이나 그릭요거트 같은 가벼운 단백질과 과식 피하기를 안내해.', '[보충제 체크], [스포츠 영양], [식단 타이밍] 같은 대괄호 마커는 항목 내용 안에 넣지 마.'].join(String.fromCharCode(10)); } function buildWeeklyAwarePrompt(buildSeasonAwarePrompt(prompt, mode), mode) {
+function buildNutritionAwarePrompt(prompt) { const seasonRule = isInSeasonPrompt(prompt) ? '시즌 중이므로 경기 일정에 맞는 표현만 사용해.' : '비시즌·전지훈련이므로 경기, 경기 전, MD 표현을 절대 쓰지 말고 훈련·회복 맥락으로만 써. 경기나 강한 훈련 전 같은 표현도 금지야.'; return [prompt, '[영양 맥락 규칙]', seasonRule, '식단 타이밍의 훈련 전·훈련 후·취침 전은 서로 다른 내용으로 써. 취침 전은 훈련 전 내용을 반복하지 말고 수면·회복 중심으로 카제인이나 그릭요거트 같은 가벼운 단백질과 과식 피하기를 안내해.', '[보충제 체크], [스포츠 영양], [식단 타이밍] 같은 대괄호 마커는 항목 내용 안에 넣지 마.'].join(String.fromCharCode(10)); } function buildWeeklyAwarePromptUnused(prompt, mode) {
   const policy = computeUnifiedCoachPolicy(prompt);
   const roleFocus = buildRoleSpecificFocus(prompt);
   const hierarchyLine = '[시즌 강도 위계] 비시즌 강화기(최대) > 전지훈련(주차 기준·중간) > 시즌 중(경기 일정 연동) 순서로 유지하고, 포지션 특화(' + roleFocus + ')는 시즌과 무관하게 반영해.';
