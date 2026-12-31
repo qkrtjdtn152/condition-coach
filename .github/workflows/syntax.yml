@@ -9,63 +9,16 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           python3 - <<'PY'
-          import re, subprocess, itertools
-          orig=open('index.html').read()
-          for kw in ['renderTodaySessionsCard','getWeekBalance','getYesterdaySummary','PAIN_SUB_RULES']:
-              for m in re.finditer(kw,orig):
-                  s=max(0,m.start()-160); print('CTX',kw,repr(orig[s:m.start()+160]))
-          def check(h):
-              ms=list(re.finditer(r'<script(?![^>]*src=)[^>]*>(.*?)</script>',h,re.S))
-              if not ms: return False,''
-              m=max(ms,key=lambda x:len(x.group(1)))
-              open('/tmp/app.js','w').write(m.group(1))
-              r=subprocess.run(['node','--check','/tmp/app.js'],capture_output=True,text=True)
-              return r.returncode==0, r.stderr[-500:]
-          def t1(h):
-              i=h.find('PAIN_SUB_RULES'); j=h.find('function isRecoverySessionType',i)
-              if i>=0 and j>i and '];' not in h[i:j]: return h[:j]+'];'+h[j:]
-              return h
-          def t2(h):
-              lines=h.split(chr(10)); out=[]
-              for l in lines:
-                  if out and l.strip()==out[-1].strip() and 'isRecoverySessionType' in l: continue
-                  out.append(l)
-              return chr(10).join(out)
-          def t3(h): return re.sub(r'\}\s*\}\s*(function renderTodaySessionsCard)',r'} \1',h,count=1)
-          def rm_nth(h,pat,n):
-              ms=list(re.finditer(pat,h))
-              if len(ms)>n:
-                  m=ms[n]; return h[:m.start()]+h[m.end():]
-              return h
-          def t4(h): return rm_nth(h,r'function renderTodaySessionsCard\(\)\s*\{',1)
-          def t5(h): return rm_nth(h,r'function renderTodaySessionsCard\(\)\s*\{',0)
-          def t6(h): return re.sub(r'\}\s*(function getWeekBalance)',r'\1',h,count=1)
-          def t7(h): return re.sub(r"(isRecoverySessionType[^\n]*?includes\('[^']*'\);)\s*\}",r'\1',h)
-          def t8(h): return rm_nth(h,r'function getYesterdaySummary\(\)\s*\{',1)
-          def t9(h): return re.sub(r'\}\s*\}\s*(function getWeekBalance)',r'} \1',h,count=1)
-          def t10(h): return re.sub(r'\}\s*\}\s*(function getYesterdaySummary)',r'} \1',h,count=1)
-          ts=[t1,t2,t3,t4,t5,t6,t7,t8,t9,t10]
-          found=None
-          for r in range(len(ts)+1):
-              for combo in itertools.combinations(range(len(ts)),r):
-                  if 3 in combo and 4 in combo: continue
-                  h=orig
-                  for i in combo: h=ts[i](h)
-                  ok,err=check(h)
-                  if ok:
-                      print('PASS combo',combo); found=h; break
-              if found is not None: break
-          if found is None:
-              ok,err=check(t2(t1(orig))); print('NO PASS, sample err',err)
-              open('/tmp/ok','w').write('0')
-          else:
-              open('index.html','w').write(found); open('/tmp/ok','w').write('1')
+          import re, subprocess
+          h=open('index.html').read()
+          for kw in ['condition_records','createClient','function syncFromCloud','function saveDB','upsert','supabase']:
+              ms=list(re.finditer(re.escape(kw),h))
+              print('KW',kw,len(ms))
+              for m in ms[:6]:
+                  print('CTX',kw,repr(h[max(0,m.start()-120):m.start()+700]))
+          ms=list(re.finditer(r'<script(?![^>]*src=)[^>]*>(.*?)</script>',h,re.S))
+          m=max(ms,key=lambda x:len(x.group(1))); open('/tmp/app.js','w').write(m.group(1))
+          r=subprocess.run(['node','--check','/tmp/app.js'],capture_output=True,text=True)
+          print('NODECHECK',r.returncode,r.stderr[-500:])
+          raise SystemExit(r.returncode)
           PY
-          if [ "$(cat /tmp/ok)" = "1" ] && ! git diff --quiet; then
-            git config user.name "condition-coach-fix"
-            git config user.email "actions@github.com"
-            git add index.html
-            git commit -m "문법 오류 복구: 중복 함수와 여분 괄호 정리"
-            git push
-          fi
-          test "$(cat /tmp/ok)" = "1"
