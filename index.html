@@ -627,7 +627,7 @@
         .trim();
     }
 
-    function structuredTotalMinutes(data) { if (!data || !Array.isArray(data.blocks)) return null; var values = []; data.blocks.forEach(function(b) { (b.exercises || []).forEach(function(e) { values.push(Number(e.minutes) || 0); }); }); if (!values.length || values.some(function(v) { return !(v > 0); })) return null; return values.reduce(function(a, b) { return a + b; }, 0); } function normalizeCoachDisplayText(text) { var out = String(text || ''); var seenCap = false; out = out.replace(/오늘 상한/g, function() { if (seenCap) return '이 기준'; seenCap = true; return '오늘 상한'; }); if (typeof state !== 'undefined' && state.role && state.style) { var roles = ['GK','센터백','사이드백','풀백','윙백','수비형 미드필더','중앙 미드필더','공격형 미드필더','윙어','스트라이커']; var styles = ['스위퍼형','라인 지휘형','반응속도형','빌드업형','파이터형','커버형','공격 가담형','수비 안정형','균형형','홀딩형','박스투박스형','패스마스터형','전진 패스형','플레이메이커형','침투형','스피드형','드리블형','컷인형','포처형','타겟형','압박형']; styles.forEach(function(s) { if (s !== state.style) out = out.split(s).join(state.style); }); roles.forEach(function(r) { if (r !== state.role) { out = out.split(state.style + ' ' + r).join(state.style + ' ' + state.role); out = out.replace(new RegExp(r + '(답게|로서)', 'g'), state.role + '$1'); } }); } if (typeof findTodayRecord === 'function' && !findTodayRecord('morning')) { out = out.replace(/[^.]{0,80}?(?:아침|컨디션|준비도)[^.]{0,24}\d+\s*점[^.]{0,40}\.?/g, '오늘 아침 체크가 없다.'); out = out.replace(/[^.]{0,80}?오늘[^.]{0,24}(?:세션|운동)\s*\d+\s*회[^.]{0,40}\.?/g, ''); out = out.replace(/[^.]{0,80}?(?:누적\s*부하|오늘\s*부하|세션\s*횟수)[^.]{0,30}\d+[^.]{0,30}\.?/g, ''); } return out; } function sanitizeCoachText(text) {
+    function structuredTotalMinutes(data) { if (!data || !Array.isArray(data.blocks)) return null; var values = []; data.blocks.forEach(function(b) { (b.exercises || []).forEach(function(e) { values.push(Number(e.minutes) || 0); }); }); if (!values.length || values.some(function(v) { return !(v > 0); })) return null; return values.reduce(function(a, b) { return a + b; }, 0); } function normalizeCoachDisplayText(text) { var out = String(text || ''); var seenCap = false; out = out.replace(/오늘 상한/g, function() { if (seenCap) return '이 기준'; seenCap = true; return '오늘 상한'; }); if (typeof state !== 'undefined' && state.role && state.style) { var roles = ['GK','센터백','사이드백','풀백','윙백','수비형 미드필더','중앙 미드필더','공격형 미드필더','윙어','스트라이커']; var styles = ['스위퍼형','라인 지휘형','반응속도형','빌드업형','파이터형','커버형','공격 가담형','수비 안정형','균형형','홀딩형','박스투박스형','패스마스터형','전진 패스형','플레이메이커형','침투형','스피드형','드리블형','컷인형','포처형','타겟형','압박형','민첩·잔스텝형','파워·폭발형','공중볼형','스토퍼형','활동량형','연계형','파괴형','침투·득점형','크로스형','활동량·수비 가담형','타깃형']; styles.forEach(function(s) { if (s !== state.style) out = out.split(s).join(state.style); }); roles.forEach(function(r) { if (r !== state.role) { out = out.split(state.style + ' ' + r).join(state.style + ' ' + state.role); out = out.replace(new RegExp(r + '(답게|로서)', 'g'), state.role + '$1'); } }); } if (typeof findTodayRecord === 'function' && !findTodayRecord('morning')) { out = out.replace(/[^.]{0,80}?(?:아침|컨디션|준비도)[^.]{0,24}\d+\s*점[^.]{0,40}\.?/g, '오늘 아침 체크가 없다.'); out = out.replace(/[^.]{0,80}?오늘[^.]{0,24}(?:세션|운동)\s*\d+\s*회[^.]{0,40}\.?/g, ''); out = out.replace(/[^.]{0,80}?(?:누적\s*부하|오늘\s*부하|세션\s*횟수)[^.]{0,30}\d+[^.]{0,30}\.?/g, ''); } return out; } function sanitizeCoachText(text) {
       var out = String(text || '')
         .replace(/전신 피로이/g, '전신 피로가')
         .replace(/스위퍼\s*킵퍼/g, '스위퍼 키퍼')
@@ -753,7 +753,7 @@ function renderStructuredPhysicalCards(structuredData, isStale) {
       var exKey = todayPrefix + '_sd_' + bIdx + '_' + eIdx;
       var metaBase = (ex.sets ? (ex.sets + '바퀴×' + (ex.reps || '') + ' · ') : '') + 'RPE ' + (ex.rpe || '-') + (ex.minutes ? (' · ' + ex.minutes + '분') : '');
       var altObj = getNoEquipmentFallback(ex.name, metaBase, usedAlt, ex.alternative);
-      var useAlt = Boolean(altObj && state.cardAltState[exKey]);
+      var useAlt = Boolean(altObj && (state.cardAltState || {})[exKey]);
       var title = useAlt ? altObj.name : ex.name;
       var meta = useAlt ? (altObj.meta + ' · 대체') : metaBase;
       var info = [getExerciseWhy(ex.name), ex.cue ? ('큐: ' + ex.cue) : ''].filter(Boolean).join(' · ');
@@ -1444,7 +1444,7 @@ function renderStructuredPhysicalCards(structuredData, isStale) {
         var exKey = todayPrefix + '_' + blockKey + '_ex_' + exIdx;
         var needsEquip = requiresEquipmentForExercise(card.name, card.meta);
         var altObj = needsEquip ? getNoEquipmentFallback(card.name, card.meta, usedAlt, item.alt) : null;
-        var useAlt = Boolean(needsEquip && altObj && state.cardAltState[exKey]);
+        var useAlt = Boolean(needsEquip && altObj && (state.cardAltState || {})[exKey]);
         var displayName = useAlt ? altObj.name : card.name;
         var displayMeta = useAlt ? (altObj.meta + ' · 대체') : cleanExerciseMetaForWeight(card.meta);
         if (!hasAnyBaseWeight() && card.hasVideo && !useAlt && needsEquip) hasMissingWeightNotice = true;
@@ -1470,7 +1470,7 @@ function renderStructuredPhysicalCards(structuredData, isStale) {
             var exKey = todayPrefix + '_s_' + bIdx + '_' + eIdx;
             var metaBase = (ex.sets ? (ex.sets + '바퀴×' + (ex.reps || '') + ' · ') : '') + 'RPE ' + (ex.rpe || '-') + (ex.minutes ? (' · ' + ex.minutes + '분') : '');
             var altObj = getNoEquipmentFallback(ex.name, metaBase, usedAlt);
-            var useAlt = Boolean(altObj && state.cardAltState[exKey]);
+            var useAlt = Boolean(altObj && (state.cardAltState || {})[exKey]);
             var title = useAlt ? altObj.name : ex.name;
             var meta = useAlt ? (altObj.meta + ' · 대체') : metaBase;
             var infoLine = [getExerciseWhy(ex.name), ex.cue ? ('큐: ' + ex.cue) : ''].filter(Boolean).join(' · ');
@@ -1797,7 +1797,7 @@ function renderStructuredPhysicalCards(structuredData, isStale) {
       else if(a==='setEquipPref'){state.equipmentPref=v;syncPrefs();render();}
       else if(a==='setDurPref'){state.durationPref=Number(v);syncPrefs();render();}
       else if(a==='toggleTodayRest'){e.stopPropagation();setPersistedTodayRestDay(!state.todayRestDay);updateConfirmAndDetectDelta();showToast(state.todayRestDay?'오늘 휴식 모드로 전환됐어요':'오늘 휴식 모드가 해제됐어요');}
-      else if(a==='toggleCardAlt'){var ck=btn.dataset.key;if(ck){state.cardAltState[ck]=!state.cardAltState[ck];showToast(state.cardAltState[ck]?'선택한 종목을 대체 운동으로 바꿨어요':'원래 종목으로 돌아왔어요');}}
+      else if(a==='toggleCardAlt'){var ck=btn.dataset.key;if(ck){state.cardAltState=state.cardAltState||{};state.cardAltState[ck]=!state.cardAltState[ck];showToast(state.cardAltState[ck]?'선택한 종목을 대체 운동으로 바꿨어요':'원래 종목으로 돌아왔어요');}}
       else if(a==='toggleEveningWeight'){state.eveningWeightOpen=!state.eveningWeightOpen;render();}
       else if(a==='editMorning'){e.stopPropagation();hydrateToday('morning');state.morningEditMode=true;state.quickStep=0;state.quickDir='next';state.quickPicked={};state.quickModalOpen=true;render();}
       else if(a==='openNightCheck'){e.stopPropagation();var tn=findTodayRecord('night');if(tn){state.fatigue=tn.fatigue;state.stress=tn.stress;}state.nightStep=0;state.nightDir='next';state.nightPicked={};state.nightModalOpen=true;render();}
