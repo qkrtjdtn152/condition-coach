@@ -13,9 +13,9 @@ jobs:
           m=max(ms,key=lambda x:len(x.group(1)))
           open('/tmp/app.js','w').write(m.group(1))
           PY
+          npm i acorn --no-save --silent
           node - <<'JS'
-          const fs=require('fs'),vm=require('vm');const s=fs.readFileSync('/tmp/app.js','utf8');const lines=s.split(String.fromCharCode(10));let prev='';
-          for(let i=1;i<=lines.length;i++){try{new vm.Script(lines.slice(0,i).join(String.fromCharCode(10)));if(prev!=='ok'&&i>800)console.log(i,'OK');prev='ok'}catch(e){const m=e.message;if(m!==prev&&i>800)console.log(i,m,lines[i-1].slice(0,160));prev=m}}
-          console.log('total',lines.length,'last',prev);
-          for(const suf of ['}','}}','});','})();'])try{new vm.Script(s+suf);console.log('suffix ok',JSON.stringify(suf))}catch(e){console.log('suffix err',JSON.stringify(suf),e.message)}
+          const fs=require('fs'),acorn=require('acorn');const s=fs.readFileSync('/tmp/app.js','utf8');const lines=s.split(String.fromCharCode(10));const stack=[];
+          try{for(const t of acorn.tokenizer(s,{ecmaVersion:2022,locations:true})){const v=t.type.label;if(v==='{'||v==='('||v==='['||v==='${')stack.push([v,t.loc.start.line+301,lines[t.loc.start.line-1].slice(0,160)]);else if(v==='}'||v===')'||v===']'){const o=stack.pop();if(!o)console.log('extra',v,t.loc.start.line+301)}} }catch(e){console.log('tokenize err',e.message)}
+          console.log('unclosed',JSON.stringify(stack,null,2));
           JS
