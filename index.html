@@ -2220,7 +2220,7 @@ nav{backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) 
   }
   function apply(){
     var label=conceptLabel(); if(!label) return;
-    document.querySelectorAll('p').forEach(function(el){
+    document.querySelectorAll('p,h3').forEach(function(el){
       var t=(el.textContent||'').trim();
       if(/^오늘 구성\s*·/.test(t)&&t.indexOf(label)<0){ el.textContent=label+' · '+t; }
     });
