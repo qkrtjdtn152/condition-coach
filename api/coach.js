@@ -26,7 +26,9 @@ export default async function handler(req, res) {
     }
 
     const { systemInstruction, temperature, models } = getModeConfig(mode);
-    const effectivePrompt = isPrescriptionMode(mode) ? buildSeasonAwarePrompt(prompt, mode) : (mode === 'nutrition' ? buildNutritionAwarePrompt(prompt) : prompt);
+    const effectivePrompt = isPrescriptionMode(mode) ? buildSeasonAwarePrompt(prompt, mode) : (mode === 'nutrition' ? buildNutritionAwarePrompt(prompt) : prompt) + '
+
+[흐름 반영] 프롬프트에 어제 세션 부위·체감 강도·최근 7일 훈련량과 컨디션, 반복 통증, 오늘 먹는 타이밍이 있으면 틀에 맞춰 나열하지 말고 필요한 만큼만 자연스럽게 녹여서 말해줘. 어제 강하게 한 부위는 오늘 또 밀지 말고 다른 부위나 회복 쪽으로 안내해줘. 같은 부위 통증이 반복되면 강도를 낮추고 통증 없는 범위의 가벼운 강화까지만 권해줘. 통증이 3일 이상 이어지거나 단계가 높으면 트레이너와 상의하고 필요하면 병원 상담 시점도 자연스럽게 넣어줘. 영양은 오늘 세션 여부와 시간을 반영해 훈련 전·후·취침 전 타이밍을 구체적으로 말하고 비시즌 맥락을 유지해줘.';
     const retryableStatuses = [404, 429, 500, 502, 503];
     const callQueue = mode === 'physical'
       ? [...models, ...(models.includes('gemini-3.5-flash-lite') ? [] : ['gemini-3.5-flash-lite'])]
