@@ -2206,3 +2206,27 @@ section,article{border-radius:var(--radius-card);}
 nav{backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);background:var(--nav-bg)!important;border-top:1px solid var(--border);}
 ::selection{background:rgba(37,99,235,.25);}
 </style>
+
+<script>
+/* daily-concept-visible: 코치 화면 구성 헤더에 오늘의 컨셉을 자연스럽게 표시 */
+(function(){
+  function conceptLabel(){
+    try{
+      var d=(typeof state!=='undefined'&&state.aiData)||null;
+      var s=d?String(d.summary||d.intent||((d.blocks&&d.blocks[0]&&d.blocks[0].title)||'')):'';
+      var m=s.match(/오늘의 컨셉:\s*([^·.]+)/);
+      return m?('오늘의 컨셉: '+m[1].trim()):'';
+    }catch(e){return '';}
+  }
+  function apply(){
+    var label=conceptLabel(); if(!label) return;
+    document.querySelectorAll('p').forEach(function(el){
+      var t=(el.textContent||'').trim();
+      if(/^오늘 구성\s*·/.test(t)&&t.indexOf(label)<0){ el.textContent=label+' · '+t; }
+    });
+  }
+  var timer=null;
+  new MutationObserver(function(){clearTimeout(timer);timer=setTimeout(apply,120);}).observe(document.documentElement,{childList:true,subtree:true});
+  setTimeout(apply,600);
+})();
+</script>
