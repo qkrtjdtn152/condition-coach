@@ -9,10 +9,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           python3 - <<'PY'
-          import re, subprocess
+          import re, subprocess, shutil
           a=open('api/coach.js').read()
-          a=a.replace('function buildWeeklyAwarePrompt(prompt, mode) {','module.exports = async function handler(req, res) {',1)
-          a=a.replace('function buildWeeklyAwarePrompt(buildSeasonAwarePrompt','buildWeeklyAwarePrompt(buildSeasonAwarePrompt')
           lines=a.split(chr(10)); out=[]; i=0
           while i<len(lines):
               l=lines[i]
@@ -21,10 +19,11 @@ jobs:
                   while i<len(lines):
                       parts.append(lines[i].strip()); done="';" in lines[i] or lines[i].rstrip().endswith("'"); i+=1
                       if done: break
+                  print('MERGED',len(parts))
                   out.append((chr(92)+'n').join(parts)); continue
               out.append(l); i+=1
-          a=chr(10).join(out); open('api/coach.js','w').write(a)
-          r=subprocess.run(['node','--check','api/coach.js'],capture_output=True,text=True)
+          a=chr(10).join(out); open('api/coach.js','w').write(a); open('/tmp/coach.mjs','w').write(a)
+          r=subprocess.run(['node','--check','/tmp/coach.mjs'],capture_output=True,text=True)
           print('APICHECK',r.returncode); print(r.stderr[-1200:])
           ok=r.returncode==0
           h=open('index.html').read()
@@ -34,7 +33,7 @@ jobs:
               rr=subprocess.run(['node','--check','/tmp/app.js'],capture_output=True,text=True); ok=ok and rr.returncode==0
           print('ALLCHECK',ok)
           if ok:
-              cl=['name: syntax','on: [push, workflow_dispatch]','jobs:','  check:','    runs-on: ubuntu-latest','    steps:','      - uses: actions/checkout@v4','      - run: node --check api/coach.js','      - run: |','          python3 - <<PYEOF','          import re, subprocess, sys','          h=open("index.html").read()','          for m in re.finditer(r"<script(?![^>]*src=)[^>]*>(.*?)</script>",h,re.S):','              if len(m.group(1))<20: continue','              open("/tmp/app.js","w").write(m.group(1))','              r=subprocess.run(["node","--check","/tmp/app.js"])','              if r.returncode: sys.exit(r.returncode)','          PYEOF','']
+              cl=['name: syntax','on: [push, workflow_dispatch]','jobs:','  check:','    runs-on: ubuntu-latest','    steps:','      - uses: actions/checkout@v4','      - run: cp api/coach.js /tmp/coach.mjs && node --check /tmp/coach.mjs','      - run: |','          python3 - <<PYEOF','          import re, subprocess, sys','          h=open("index.html").read()','          for m in re.finditer(r"<script(?![^>]*src=)[^>]*>(.*?)</script>",h,re.S):','              if len(m.group(1))<20: continue','              open("/tmp/app.js","w").write(m.group(1))','              r=subprocess.run(["node","--check","/tmp/app.js"])','              if r.returncode: sys.exit(r.returncode)','          PYEOF','']
               open('.github/workflows/syntax.yml','w').write(chr(10).join(cl))
           open('/tmp/ok','w').write('1' if ok else '0')
           PY
@@ -42,7 +41,7 @@ jobs:
             git config user.name "condition-coach-fix"
             git config user.email "actions@github.com"
             git add api/coach.js .github/workflows/syntax.yml
-            git commit -m "서버 코치 핸들러와 문법 복구"
+            git commit -m "서버 코치 문자열 문법 복구"
             git push
           fi
           test "$(cat /tmp/ok)" = "1"
