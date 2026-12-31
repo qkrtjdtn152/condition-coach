@@ -965,7 +965,7 @@
       var items = [];
       if (state.seasonMode === 'inseason') {
         var curMd = (state.phase.match(/^(MD(?:[+-]\d+)?)/)||['MD'])[0];
-        [0,1,2,3,4,5,6].forEach(function(i){var ds=getLocalDateStr(i-2);var wpd=getWeeklyPlanDay(ds);var dd=new Date(ds+'T00:00:00');items.push({label:(dd.getMonth()+1)+'/'+dd.getDate(),intent:(db.holidays&&db.holidays.indexOf(ds)>=0)?'휴일':(isRestDate(ds)?'휴식':(wpd?wpd.intent:'보강')),active:i===2});});MD_ORDER.forEach(function(m){return;
+        [0,1,2,3,4,5,6].forEach(function(i){var ds=getLocalDateStr(i-2);var wpd=getWeeklyPlanDay(ds);var dd=new Date(ds+'T00:00:00');items.push({label:(dd.getMonth()+1)+'/'+dd.getDate(),intent:i<2?(isRestDate(ds)?'휴식':(function(){var s=(db.sessions||[]).find(function(x){return x.date===ds;});return s?(s.sessionType||s.type||'기록'):'기록 없음';})()):((db.holidays&&db.holidays.indexOf(ds)>=0)?'휴일':(isRestDate(ds)?'휴식':(wpd?wpd.intent:'보강'))),active:i===2,past:i<2,dateKey:ds});});MD_ORDER.forEach(function(m){return;
           var intent = m==='MD'?'경기':(m==='MD-1'?'프라이머':(m==='MD+1'?'회복':(m==='MD-2'?'스피드':(m==='MD-3'?'근력':'파워·보강'))));
           items.push({ label: m, intent: intent, active: m===curMd });
         });
