@@ -1,5 +1,7 @@
 name: syntax
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -7,15 +9,44 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           python3 - <<'PY'
-          import re
+          import re, subprocess, sys
           h=open('index.html').read()
+          lines=h.split('\n')
+          for kw in ['PAIN_SUB_RULES','isRecoverySessionType','getYesterdaySummary','getWeekBalance','renderTodaySessionsCard']:
+              for i,l in enumerate(lines):
+                  if kw in l:
+                      print('CTX',kw,i+1,repr(l[:300]),'...TAIL...',repr(l[-200:]))
+          # fix 1: close PAIN_SUB_RULES array if function follows without ];
+          for i,l in enumerate(lines):
+              if 'PAIN_SUB_RULES' in l:
+                  for j in range(i+1,min(i+4,len(lines))):
+                      if 'function isRecoverySessionType' in lines[j] and '];' not in ''.join(lines[i:j]):
+                          lines[j]=' ];'+lines[j]
+                          print('FIX close array at',j+1)
+                          break
+                  break
+          # fix 2: dedupe consecutive identical isRecovery lines
+          out=[]
+          for l in lines:
+              if out and l.strip()==out[-1].strip() and 'isRecoverySessionType' in l:
+                  print('FIX dedupe')
+                  continue
+              out.append(l)
+          h='\n'.join(out)
+          open('index.html','w').write(h)
           ms=list(re.finditer(r'<script(?![^>]*src=)[^>]*>(.*?)</script>',h,re.S))
           m=max(ms,key=lambda x:len(x.group(1)))
           open('/tmp/app.js','w').write(m.group(1))
+          r=subprocess.run(['node','--check','/tmp/app.js'],capture_output=True,text=True)
+          print('NODECHECK',r.returncode)
+          print(r.stdout[-2000:]); print(r.stderr[-2000:])
+          open('/tmp/ok','w').write('1' if r.returncode==0 else '0')
           PY
-          npm i acorn --no-save --silent
-          node - <<'JS'
-          const fs=require('fs'),acorn=require('acorn');const s=fs.readFileSync('/tmp/app.js','utf8');const lines=s.split(String.fromCharCode(10));const stack=[];
-          try{for(const t of acorn.tokenizer(s,{ecmaVersion:2022,locations:true})){const v=t.type.label;if(v==='{'||v==='('||v==='['||v==='${')stack.push([v,t.loc.start.line+301,lines[t.loc.start.line-1].slice(0,160)]);else if(v==='}'||v===')'||v===']'){const o=stack.pop();if(!o)console.log('extra',v,t.loc.start.line+301)}} }catch(e){console.log('tokenize err',e.message)}
-          console.log('unclosed',JSON.stringify(stack,null,2));
-          JS
+          if [ "$(cat /tmp/ok)" = "1" ] && ! git diff --quiet; then
+            git config user.name "condition-coach-fix"
+            git config user.email "actions@github.com"
+            git add index.html
+            git commit -m "문법 오류 자동 복구: 배열 닫힘과 중복 함수 정리"
+            git push
+          fi
+          test "$(cat /tmp/ok)" = "1"
