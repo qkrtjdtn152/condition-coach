@@ -32,15 +32,12 @@ jobs:
               open('/tmp/app.js','w').write(m.group(1))
               rr=subprocess.run(['node','--check','/tmp/app.js'],capture_output=True,text=True); ok=ok and rr.returncode==0
           print('ALLCHECK',ok)
-          if ok:
-              cl=['name: syntax','on: [push, workflow_dispatch]','jobs:','  check:','    runs-on: ubuntu-latest','    steps:','      - uses: actions/checkout@v4','      - run: cp api/coach.js /tmp/coach.mjs && node --check /tmp/coach.mjs','      - run: |','          python3 - <<PYEOF','          import re, subprocess, sys','          h=open("index.html").read()','          for m in re.finditer(r"<script(?![^>]*src=)[^>]*>(.*?)</script>",h,re.S):','              if len(m.group(1))<20: continue','              open("/tmp/app.js","w").write(m.group(1))','              r=subprocess.run(["node","--check","/tmp/app.js"])','              if r.returncode: sys.exit(r.returncode)','          PYEOF','']
-              open('.github/workflows/syntax.yml','w').write(chr(10).join(cl))
           open('/tmp/ok','w').write('1' if ok else '0')
           PY
           if [ "$(cat /tmp/ok)" = "1" ] && ! git diff --quiet; then
             git config user.name "condition-coach-fix"
             git config user.email "actions@github.com"
-            git add api/coach.js .github/workflows/syntax.yml
+            git add api/coach.js
             git commit -m "서버 코치 문법 복구"
             git push
           fi
