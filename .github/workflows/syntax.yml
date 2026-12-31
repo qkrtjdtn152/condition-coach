@@ -11,14 +11,21 @@ jobs:
           python3 - <<'PY'
           import re, subprocess
           h=open('index.html').read()
-          for kw in ['condition_records','createClient','function syncFromCloud','function saveDB','upsert','supabase']:
-              ms=list(re.finditer(re.escape(kw),h))
-              print('KW',kw,len(ms))
-              for m in ms[:6]:
-                  print('CTX',kw,repr(h[max(0,m.start()-120):m.start()+700]))
+          def show(name,start,n=1400):
+              i=h.find(start)
+              print('SEG',name,i)
+              if i<0: return
+              s=h[i:i+n]
+              for k in range(0,len(s),160): print(name,k,repr(s[k:k+160]))
+          show('saveDB','function saveDB')
+          show('syncPrefs','async function syncPrefsFromCloud')
+          show('loadDB','function loadDB')
+          for kw in ['localStorage.getItem','localStorage.setItem','컨펌','준비 중','메인운동','휴식 0','자세 팁','chip','selected']:
+              ms=list(re.finditer(re.escape(kw),h)); print('KW',kw,len(ms))
+              for m in ms[:4]: print('CTX',kw,repr(h[max(0,m.start()-80):m.start()+180]))
           ms=list(re.finditer(r'<script(?![^>]*src=)[^>]*>(.*?)</script>',h,re.S))
           m=max(ms,key=lambda x:len(x.group(1))); open('/tmp/app.js','w').write(m.group(1))
           r=subprocess.run(['node','--check','/tmp/app.js'],capture_output=True,text=True)
-          print('NODECHECK',r.returncode,r.stderr[-500:])
+          print('NODECHECK',r.returncode)
           raise SystemExit(r.returncode)
           PY
