@@ -1723,3 +1723,9 @@ buildSeasonAwarePrompt = function(prompt, mode) {
   if ((mode !== 'physical' && mode !== 'daily') || String(base).includes('[회복일에도 변형으로]')) return base;
   return base + '\n\n[회복일에도 변형으로]\n컨디션이 낮거나 아침 체크가 덜 됐거나 회복이 필요한 날에도 기본 운동만 나열하지 마라. 강도는 낮추되 오늘 컨셉의 저강도 변형으로 짜라. 예: 한발 균형 리치, 스플릿 스탠스 팔로프 프레스, 짧은 지레 코펜하겐, 솔레우스 아이소메트릭, 작은 측면 홉 후 착지 고정, 신호 듣고 세트 포지션 잡기. 종목 카드의 cue 첫 문장에는 그 운동이 무슨 효과를 주는지 쉬운 말로 쓰고, 그다음 자세 핵심을 써라. 근거 줄에만 효과 설명을 쓰지 마라. 근거 줄은 화면에 안 보일 수 있다.';
 };
+
+const __origWeeklyAwarePrompt = buildWeeklyAwarePrompt;
+buildWeeklyAwarePrompt = function(prompt, mode) {
+  const guidance = ' [웰니스·RPE 기준] 아침 웰니스는 수면 질·피로/상쾌함·근육통·스트레스·기분 5항목, 각 1~5이고 5가 가장 좋은 상태다. 통증은 점수와 분리하고, 제외만이 아니라 통증 없는 범위 경량 강화까지 포함한다. 부하는 Foster session-RPE(시간×RPE)로 보며 급성:만성 비율은 보수적 조절 참고일 뿐 부상 예측처럼 단정하지 않는다.';
+  return __origWeeklyAwarePrompt(String(prompt || '') + guidance, mode);
+};
