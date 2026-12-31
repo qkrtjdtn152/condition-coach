@@ -2103,3 +2103,16 @@ new MutationObserver(function(){fix();}).observe(document.documentElement,{child
 fix();
 })();
 </script>
+<script>
+/* audit-fix-3b: settings values + phase button labels */
+(function(){
+function findVal(key){var out='';try{for(var i=0;i<localStorage.length;i++){var raw=localStorage.getItem(localStorage.key(i))||'';var m=raw.match(new RegExp('"'+key+'"\\s*:\\s*"([^"]+)"'));if(m){out=m[1];break;}}}catch(e){}return out;}
+var busy=false;
+function fix(){if(busy)return;busy=true;try{
+document.querySelectorAll('button').forEach(function(b){var oc=b.getAttribute('onclick')||'';var m=oc.match(/setPhase\('([^']+)'\)/);if(m&&/경기 날짜 미입력/.test(b.textContent))b.textContent=m[1]==='MD'?'MD(경기당일)':(m[1]==='MD+1'?'MD+1(다음날)':m[1]);});
+[['stackNoteInput','stackNote'],['dietNoteInput','dietNote']].forEach(function(pair){var input=document.getElementById(pair[0]);if(!input||input.value)return;var v=findVal(pair[1]);if(!v)try{v=(db.lastPrefs&&db.lastPrefs[pair[1]])||state[pair[1]]||'';}catch(e){}if(v)input.value=v;});
+}catch(e){}busy=false;}
+new MutationObserver(function(){fix();}).observe(document.documentElement,{childList:true,subtree:true});
+fix();
+})();
+</script>
