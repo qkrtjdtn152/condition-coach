@@ -1,5 +1,7 @@
 name: syntax
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -8,19 +10,30 @@ jobs:
       - run: |
           python3 - <<'PY'
           import re, subprocess
-          h=open('index.html').read()
-          for kw in ['조건이 바뀌었','coachSessionCache','sessionKey','cacheKey']:
-              ms=list(re.finditer(re.escape(kw),h)); print('KW',kw,len(ms))
-              for m in ms[:5]:
-                  s=h[max(0,m.start()-200):m.start()+300]
-                  for k in range(0,len(s),160): print(kw,repr(s[k:k+160]))
-          ok=True
+          a=open('api/coach.js').read()
+          lines=a.split(chr(10)); out=[]; i=0
+          while i<len(lines):
+              l=lines[i]
+              if l.rstrip().endswith("+ '") and i+1<len(lines):
+                  print('MERGE',i+1,repr(l[-80:]),repr(lines[i+1][:120]))
+                  out.append(l.rstrip()+chr(92)+'n'+lines[i+1].lstrip()); i+=2; continue
+              out.append(l); i+=1
+          a=chr(10).join(out); open('api/coach.js','w').write(a)
+          h=open('index.html').read(); ok=True
           for m in re.finditer(r'<script(?![^>]*src=)[^>]*>(.*?)</script>',h,re.S):
               if len(m.group(1))<20: continue
               open('/tmp/app.js','w').write(m.group(1))
               r=subprocess.run(['node','--check','/tmp/app.js'],capture_output=True,text=True)
-              print('INDEXCHECK',r.returncode); ok=ok and r.returncode==0
+              print('INDEXCHECK',r.returncode,r.stderr[-500:]); ok=ok and r.returncode==0
           r=subprocess.run(['node','--check','api/coach.js'],capture_output=True,text=True)
           print('APICHECK',r.returncode,r.stderr[-800:]); ok=ok and r.returncode==0
-          raise SystemExit(0 if ok else 1)
+          open('/tmp/ok','w').write('1' if ok else '0')
           PY
+          if [ "$(cat /tmp/ok)" = "1" ] && ! git diff --quiet; then
+            git config user.name "condition-coach-fix"
+            git config user.email "actions@github.com"
+            git add api/coach.js
+            git commit -m "서버 코치 문자열 문법 복구"
+            git push
+          fi
+          test "$(cat /tmp/ok)" = "1"
