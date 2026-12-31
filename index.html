@@ -1884,20 +1884,20 @@
   function snapshot(){var copy={};Object.keys(db||{}).forEach(function(k){if(k!=='coachSessionCache')copy[k]=db[k];});return copy;}
   function schedulePush(){if(!pulled)return;clearTimeout(timer);timer=setTimeout(pushSnapshot,1200);}
   async function pushSnapshot(){
-    if(!pulled||typeof sb==='undefined'||!sb||typeof currentUser==='undefined'||!currentUser||!meaningful(db))return;
+    if(!pulled||typeof sb==='undefined'||!sb||typeof state.user==='undefined'||!state.user||!meaningful(db))return;
     try{
       var prefs=Object.assign({},db.lastPrefs||{},{seasonMode:state.seasonMode,playerType:state.playerType,nextMatchDate:state.nextMatchDate,__snapshot:{db:snapshot(),at:db.__updatedAt||Date.now()}});
-      var r=await sb.from('user_prefs').upsert({user_id:currentUser.id,prefs:prefs,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+      var r=await sb.from('condition_records').upsert({user_id:state.user.id,date:'1970-01-01',check_type:'meta',payload:prefs},{onConflict:'user_id,date,check_type'});
       if(!r.error)setSyncLabel('동기화 완료');
     }catch(e){}
   }
   async function pullAll(){
-    if(pulling||typeof sb==='undefined'||!sb||typeof currentUser==='undefined'||!currentUser)return;
+    if(pulling||typeof sb==='undefined'||!sb||typeof state.user==='undefined'||!state.user)return;
     pulling=true;
     try{
       var localCount=arr(db.records).length,localAt=db.__updatedAt||0;
-      var pr=await sb.from('user_prefs').select('prefs,updated_at').eq('user_id',currentUser.id).maybeSingle();
-      var prefs=(pr&&pr.data&&pr.data.prefs)||null;
+      var pr=await sb.from('condition_records').select('payload').eq('user_id',state.user.id).eq('check_type','meta').maybeSingle();
+      var prefs=(pr&&pr.data&&pr.data.payload)||null;
       var snap=prefs&&prefs.__snapshot&&prefs.__snapshot.db;
       var snapAt=(prefs&&prefs.__snapshot&&prefs.__snapshot.at)||0;
       if(snap){
@@ -1907,7 +1907,7 @@
         db.holidays=union(db.holidays,snap.holidays);
         db.matchDates=union(db.matchDates,snap.matchDates);
         db.weeklyPlans=Object.assign({},snap.weeklyPlans||{},db.weeklyPlans||{});
-        if(!meaningful({records:arr(db.records).slice(0,localCount)})||snapAt>localAt||arr(snap.records).length>localCount){
+        var snapKeys={};arr(snap.records).forEach(function(r){if(r&&r.score!=null)snapKeys[r.date+'_'+(r.checkType||'morning')]=1;});var localAhead=arr(db.records).some(function(r){return r&&r.score!=null&&!snapKeys[r.date+'_'+(r.checkType||'morning')];});if(!localAhead&&(!meaningful({records:arr(db.records).slice(0,localCount)})||snapAt>localAt||arr(snap.records).length>localCount)){
           ['lastPrefs','theme','todayRestDay','todayRestDate','lastPhysical','lastConfirmSnap','blockSets','videoPrefs'].forEach(function(k){if(snap[k]!==undefined)db[k]=snap[k];});
           if(db.lastPrefs)Object.assign(state,db.lastPrefs);
           if(prefs.seasonMode)state.seasonMode=prefs.seasonMode;
@@ -1918,16 +1918,16 @@
       }else if(prefs&&!meaningful(db)){
         Object.assign(state,prefs);db.lastPrefs=Object.assign({},db.lastPrefs||{},prefs);delete db.lastPrefs.__snapshot;
       }
-      var rr=await sb.from('condition_records').select('id,date,data,updated_at').eq('user_id',currentUser.id);
+      var rr=await sb.from('condition_records').select('date,check_type,payload').eq('user_id',state.user.id);
       if(rr&&rr.data){
-        var cloud=rr.data.map(function(r){var d=Object.assign({},r.data||{});d.id=d.id||r.id;d.date=d.date||r.date;d.updatedAt=d.updatedAt||r.updated_at;return d;});
+        var cloud=rr.data.map(function(r){var d=Object.assign({},r.payload||{});d.id=d.id||r.id;d.date=d.date||r.date;d.checkType=d.checkType||r.check_type;d.updatedAt=d.updatedAt||r.updated_at;return d;});
         db.records=mergeById(db.records,cloud);
         cloud.forEach(function(r){if(r.isRestDay||r.todayRestDay||r.restDay)db.restDates=union(db.restDates,[r.date]);});
       }
       persist();pulled=true;lastPull=Date.now();
       if(typeof render==='function')render();
       setSyncLabel('동기화 완료');
-      if(meaningful(db)&&(!snap||localAt>snapAt))schedulePush();
+      if(meaningful(db)&&(!snap||localAt>snapAt||(typeof localAhead!=='undefined'&&localAhead)))schedulePush();
     }catch(e){pulled=true;setSyncLabel('동기화 실패 · 다시 열어줘');}
     pulling=false;
   }
@@ -1943,7 +1943,7 @@
   }
   var tries=0;
   var iv=setInterval(function(){tries++;
-    if(typeof currentUser!=='undefined'&&currentUser){clearInterval(iv);pullAll();}
+    if(typeof state.user!=='undefined'&&state.user){clearInterval(iv);pullAll();}
     else if(tries>120){clearInterval(iv);pulled=true;}
   },1000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-lastPull>60000)pullAll();});
