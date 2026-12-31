@@ -2191,3 +2191,18 @@ setTimeout(function(){syncNow();},1500);
 try{sb.auth.onAuthStateChange(function(){setTimeout(function(){syncNow();},400);});}catch(e){}
 })();
 </script>
+<style>
+/* premium-design-20261231: design only, no logic/data changes */
+:root{--bg:#eef2f7;--surface:#ffffff;--surface-sub:#f6f8fb;--surface-muted:#e6ecf3;--border:rgba(15,23,42,.07);--border-strong:rgba(15,23,42,.12);--text-main:#0b1220;--text-sub:#44546a;--text-muted:#718096;--accent:#1d4ed8;--accent-soft:rgba(37,99,235,.10);--mint:#0f766e;--mint-soft:rgba(13,148,136,.11);--mint-border:rgba(13,148,136,.30);--card-shadow:0 10px 30px -12px rgba(15,23,42,.14),0 2px 6px rgba(15,23,42,.04);--nav-bg:rgba(255,255,255,.86);--radius-card:24px;}
+@media (prefers-color-scheme:dark){:root{--bg:#070d18;--surface:#101a2c;--surface-sub:#0c1524;--surface-muted:#1b2942;--border:rgba(148,184,255,.12);--border-strong:rgba(148,184,255,.20);--text-main:#f2f6fd;--text-sub:#b9c6da;--text-muted:#8fa1ba;--accent:#5b9bff;--accent-soft:rgba(91,155,255,.16);--mint:#2dd4bf;--mint-soft:rgba(45,212,191,.14);--mint-border:rgba(45,212,191,.38);--card-shadow:0 14px 34px -14px rgba(0,0,0,.65),0 2px 8px rgba(0,0,0,.35);--nav-bg:rgba(10,17,30,.86);}}
+html{scroll-behavior:smooth;}
+body{background:radial-gradient(900px 480px at 85% -10%,rgba(37,99,235,.16),transparent 60%),radial-gradient(700px 420px at -10% 0%,rgba(13,148,136,.14),transparent 55%),var(--bg)!important;color:var(--text-main);font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Pretendard','Noto Sans KR',sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased;}
+h1,h2,h3{letter-spacing:-.03em;}
+button{transition:transform .15s ease,box-shadow .15s ease,background .15s ease,opacity .15s ease;}
+button:active{transform:scale(.98);}
+input,select,textarea{border-radius:14px!important;outline:none;transition:border-color .15s ease,box-shadow .15s ease;}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)!important;box-shadow:0 0 0 4px var(--accent-soft);}
+section,article{border-radius:var(--radius-card);}
+nav{backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);background:var(--nav-bg)!important;border-top:1px solid var(--border);}
+::selection{background:rgba(37,99,235,.25);}
+</style>
