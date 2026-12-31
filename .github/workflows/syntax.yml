@@ -11,12 +11,11 @@ jobs:
           h=open('index.html').read()
           ms=list(re.finditer(r'<script(?![^>]*src=)[^>]*>(.*?)</script>',h,re.S))
           m=max(ms,key=lambda x:len(x.group(1)))
-          print('script html line',h[:m.start(1)].count(chr(10))+1,'lines',m.group(1).count(chr(10))+1)
           open('/tmp/app.js','w').write(m.group(1))
           PY
           node - <<'JS'
           const fs=require('fs'),vm=require('vm');const s=fs.readFileSync('/tmp/app.js','utf8');const lines=s.split(String.fromCharCode(10));let prev='';
-          for(let i=1;i<=lines.length;i++){try{new vm.Script(lines.slice(0,i).join(String.fromCharCode(10)));if(prev!=='ok')console.log(i,'OK');prev='ok'}catch(e){const m=e.message;if(m!==prev)console.log(i,m,lines[i-1].slice(0,160));prev=m}}
+          for(let i=1;i<=lines.length;i++){try{new vm.Script(lines.slice(0,i).join(String.fromCharCode(10)));if(prev!=='ok'&&i>800)console.log(i,'OK');prev='ok'}catch(e){const m=e.message;if(m!==prev&&i>800)console.log(i,m,lines[i-1].slice(0,160));prev=m}}
           console.log('total',lines.length,'last',prev);
-          for(const suf of ['}','}}','});','})();','`','`;','`;}'])try{new vm.Script(s+suf);console.log('suffix ok',JSON.stringify(suf))}catch(e){console.log('suffix err',JSON.stringify(suf),e.message)}
+          for(const suf of ['}','}}','});','})();'])try{new vm.Script(s+suf);console.log('suffix ok',JSON.stringify(suf))}catch(e){console.log('suffix err',JSON.stringify(suf),e.message)}
           JS
