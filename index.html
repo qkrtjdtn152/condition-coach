@@ -2116,3 +2116,16 @@ new MutationObserver(function(){fix();}).observe(document.documentElement,{child
 fix();
 })();
 </script>
+<script>
+/* audit-fix-4: phase labels + coach cue */
+(function(){
+function txt(el){return (el&&el.textContent||'').replace(/\s+/g,' ').trim();}
+var busy=false;
+function fix(){if(busy)return;busy=true;try{
+document.querySelectorAll('button[data-action="phase"]').forEach(function(b){var v=b.getAttribute('data-val');if(v&&/경기 날짜 미입력/.test(b.textContent))b.textContent=v==='MD'?'MD(경기당일)':(v==='MD+1'?'MD+1(다음날)':v);});
+document.querySelectorAll('.ex-card *').forEach(function(el){if(el.children.length)return;var s=txt(el);if(/포인트\s*[:：]\s*휴식/.test(s))el.textContent=s.replace(/포인트\s*[:：]\s*휴식\s*(\d+초|없음)?/,'포인트: 자세를 유지하고 호흡을 멈추지 않으며 통증 없는 범위에서 수행하세요 (세트 사이 휴식 $1)');});
+}catch(e){}busy=false;}
+new MutationObserver(function(){fix();}).observe(document.documentElement,{childList:true,subtree:true});
+fix();
+})();
+</script>
