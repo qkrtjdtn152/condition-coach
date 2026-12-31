@@ -633,7 +633,7 @@
         .replace(/스위퍼\s*킵퍼/g, '스위퍼 키퍼')
         .replace(/비장근/g, '비복근')
         .replace(/반영합니다/g, '오늘은 이렇게 가자')
-        .replace(/\*\*/g, '').replace(/\*/g, '').replace(/`/g, '')
+        .replace(/\*\*/g, '').replace(/\*/g, '').replace(/`/g, '').replace(/\[(?:보충제\s*체크|스포츠\s*영양|식단\s*타이밍|영양\s*체크|보충제)\]\s*/g, '')
         .replace(/^#{1,4}\s*/gm, '').replace(/^>\s*/gm, '').replace(/^\s*[-–—]{2,}\s*$/gm, '')
         .replace(/\n{3,}/g, '\n\n').trim();
       out = out.split(/\r?\n/).map(function(line){
@@ -994,7 +994,7 @@ function renderStructuredPhysicalCards(structuredData, isStale) {
     }
     function isCoachSessionStale() {
       var c = db.coachSessionCache || null;
-      return Boolean(c && c.key !== getCoachSessionCacheKey());
+      var hasPlan = Boolean(state.aiReply || db.lastPhysicalReply || state.aiData || db.lastPhysicalData); if (hasPlan && (db.lastPhysicalDate !== getLocalDateStr(0) || !isMorningComplete(findTodayRecord('morning') || state))) return true; return Boolean(c && c.key !== getCoachSessionCacheKey());
     }
 
     var lastAnimatedScore = null, countUpTimer = null;
@@ -1379,7 +1379,7 @@ function renderStructuredPhysicalCards(structuredData, isStale) {
     function buildNutritionPrompt() {
       var sc = calcReadiness();
       var nutRule = isYouth() ? '유소년 모드: 보충제 권장은 최소화하고 성장기 식단·수분·수면 타이밍 중심으로 작성.' : '프로 모드: 기존 복용 스택(' + (state.stackNote||'미입력') + ')과 중복을 피하고, 식단(' + (state.dietNote||'저유당·식물성 고려') + ') + KADA/WADA 도핑 안전·가성비 후보 제시.';
-      return '[대상] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · 준비도 ' + (sc!==null?sc+'점':'미입력') + ' · 13시 카페인 컷오프:' + (state.caffeineCutoffOk?'준수':'미준수') + '\n' + nutRule + '\n[식단 타이밍]\n훈련 전: ...\n훈련 후: ...\n취침 전: ...\n[보충제 체크]\n- ...';
+      nutRule += ' 시즌 모드: ' + getSeasonLabelKo() + '. ' + (state.seasonMode === 'inseason' ? '시즌 중이므로 경기 일정에 맞는 표현만 사용해.' : '비시즌·전지훈련이므로 경기, 경기 전, MD 표현을 절대 쓰지 말고 훈련·회복 맥락으로만 써.') + ' 식단 타이밍의 훈련 전·훈련 후·취침 전은 서로 다른 내용으로 써. 취침 전은 훈련 전 내용을 반복하지 말고 수면·회복 중심으로 카제인이나 그릭요거트 같은 가벼운 단백질과 과식 피하기를 안내해. [보충제 체크] 같은 대괄호 마커는 항목 내용 안에 넣지 마.'; return '[대상] ' + (isYouth()?'유소년·대학':'프로·세미프로') + ' · ' + state.role + ' · 준비도 ' + (sc!==null?sc+'점':'미입력') + ' · 13시 카페인 컷오프:' + (state.caffeineCutoffOk?'준수':'미준수') + '\n' + nutRule + '\n[식단 타이밍]\n훈련 전: ...\n훈련 후: ...\n취침 전: ...\n[보충제 체크]\n- ...';
     }
 
     function isNonExerciseItem(name) {
@@ -1756,7 +1756,7 @@ function renderStructuredPhysicalCards(structuredData, isStale) {
           + '</div>';
         if (state.aiError) html += '<div class="surface p-3.5 border-rose-300 bg-rose-50 text-xs font-bold text-rose-700">'+escapeHtml(String(state.aiError))+'</div>';
         if (state.coachSub === 'physical') {
-          html += formatCoachPlan(state.aiReply || db.lastPhysicalReply || '', false, false, staleCoach, state.aiData);
+          if (staleCoach && (state.aiReply || db.lastPhysicalReply || state.aiData)) html += '<div class="coach-changed-banner">조건이 바뀌었어요. 다시 받아주세요. 아침 체크를 완료한 뒤 새 처방을 받아주세요.</div>'; html += formatCoachPlan(state.aiReply || db.lastPhysicalReply || '', false, false, staleCoach, state.aiData);
         } else if (state.coachSub === 'nutrition') {
           html += '<div class="surface p-3"><button type="button" data-action="askNutrition" class="w-full py-3 rounded-xl bg-blue-600 text-xs font-bold text-white">' + (state.nutritionLoading?'영양 분석 중...':'영양 코칭 받기') + '</button></div>' + (state.nutritionReply ? formatCoachPlan(state.nutritionReply, true, false, isNutritionPlanInvalidated()) : '');
         } else {
