@@ -294,7 +294,7 @@
       html:not(.light-theme) .quick-overlay .chip-active .text-slate-500,
       html:not(.light-theme) .quick-overlay .chip-active .text-slate-600 { color: rgba(248, 250, 252, 0.9) !important; }
     }
-  </style>
+  .chip-active{background:#0f766e!important;color:#fff!important;border-color:#0f766e!important}.dark .chip-active,[data-theme="dark"] .chip-active{background:#14b8a6!important;color:#04211d!important;border-color:#14b8a6!important}</style>
 </head>
 <body class="pb-24">
   <div id="app" class="max-w-lg mx-auto px-4 pt-4"></div>
@@ -745,7 +745,7 @@
   return '<div class="nutrition-box"><div class="flex justify-between items-center mb-2.5"><h3 class="flex items-center gap-1.5">' + ICONS.utensils + '<span>식단 타이밍</span></h3><span class="text-xs font-bold mint-chip px-2.5 py-0.5 rounded-full">저유당·식물성</span></div><div class="space-y-2">' + lines.map(function (l) { return '<div class="md-li"><span class="md-dot">•</span><span>' + escapeHtml(l) + '</span></div>'; }).join('') + '</div></div>';
 }
 
-/* 기존 저장 처방 표시 정규화: 비시즌·전지훈련에서는 저녁 웨이트를 따로 나누지 않고 4블록으로 재배치한다(표시 단계 전용, 저장 데이터 불변). */ function isOffSeasonOrCampForDisplay(){try{return typeof state!=='undefined'&&!!state&&(state.seasonMode==='offseason'||state.seasonMode==='camp');}catch(e){return false;}} function cleanDisplayCue(cue,meta){var c=String(cue||'');if(!c)return c;c=c.replace(/((?:[A-Za-z가-힣]+ 기준\s+){2,})/g,function(m){var p=m.trim().split(/\s+/);return p[0]+' '+p[1]+' ';});c=c.replace(/(\S+ 기준)(?:\s+\1)+/g,'$1');if(/\d+(?:\.\d+)?\s*kg/i.test(String(meta||''))||true){c=c.replace(/\([^)]*(?:기준|%|kg)[^)]*\)\s*(?:으로|로)?/gi,'').replace(/\[[^\]]*(?:기준|%|kg)[^\]]*\]\s*(?:으로|로)?/gi,'').replace(/(?:\S+\s*)?기준\s*\d+(?:\.\d+)?\s*(?:%|kg)(?:\s*[·,]\s*\d+(?:\.\d+)?\s*(?:%|kg))?\s*(?:으로|로)?/gi,'').replace(/\d+(?:\.\d+)?\s*(?:%|kg)\s*(?:으로|로)?/gi,'').replace(/^(?:으로|로)\s+/,'');}if(false){c=c.replace(/\s*·?\s*\d+(?:\.\d+)?\s*kg/gi,'');}c=c.replace(/\(\s*·\s*/g,'(').replace(/\s*·\s*\)/g,')').replace(/\(\s*\)/g,'').replace(/\s*·\s*·\s*/g,' · ').replace(/[ 	]{2,}/g,' ').replace(/\s+([,.])/g,'$1').trim();c=c.replace(/^·\s*/,'').replace(/\s*·$/,'');return c;} function getSpecificExerciseWhy(name){var n=String(name||'');var rules=[[/폼롤러/,'뭉친 부위를 풀어 관절 가동 범위를 확보하기 위해 넣은 종목이야'],[/트레드밀|걷기/,'체온과 혈류를 올려 본운동 준비를 하기 위해 넣은 종목이야'],[/자전거|바이크|쿨다운/,'심박을 천천히 낮추고 회복을 돕기 위해 넣은 종목이야'],[/밴드.*가동성|가동성/,'관절 가동성을 회복하고 뻣뻣함을 줄이기 위해 넣은 종목이야'],[/런지|스플릿|스텝업|싱글/,'좌우 균형과 한쪽 다리 근력을 보강하기 위해 넣은 종목이야'],[/스쿼트/,'하체 근력과 지면 반발력을 키우기 위해 넣은 종목이야'],[/벤치프레스|푸시업|체스트/,'상체 미는 힘과 가슴·삼두 근력을 키우기 위해 넣은 종목이야'],[/데드리프트|힙 ?쓰러스트|글루트/,'둔근과 햄스트링의 후면 사슬 힘을 키우기 위해 넣은 종목이야'],[/레그 ?레이즈|플랭크|코어|크런치|데드버그|팔로프|복근/,'코어 안정성과 몸통 제어력을 키우기 위해 넣은 종목이야'],[/케이블/,'케이블 저항으로 목표 근육을 안정적으로 보강하기 위해 넣은 종목이야'],[/로우|랫풀|풀업|친업/,'등 근력과 당기는 힘을 보강하기 위해 넣은 종목이야'],[/오버헤드|숄더|레터럴|어깨/,'어깨 근력과 상체 안정성을 키우기 위해 넣은 종목이야'],[/레그 ?프레스|레그 ?익스텐션|레그 ?컬|카프|햄스트링/,'하체 보조 근육을 보강해 메인 운동을 뒷받침하기 위해 넣은 종목이야'],[/컬|익스텐션|트라이셉스|이두|삼두/,'팔 근력을 보강해 상체 운동 수행을 돕기 위해 넣은 종목이야'],[/스트레칭|호흡|이완/,'긴장을 풀고 회복을 돕기 위해 넣은 종목이야']];for(var i=0;i<rules.length;i++){if(rules[i][0].test(n))return rules[i][1];}return '';} function getDisplayExerciseWhy(name,storedWhy){var w=String(storedWhy||'').trim();var generic=/비시즌 전체 균형|전체 균형과 회복|회복 리듬을 맞추기/.test(w);if(w&&!generic)return w;var specific=getSpecificExerciseWhy(name);if(specific)return specific;var base=(typeof getExerciseWhy==='function')?getExerciseWhy(name):'';if(base&&!/전체 균형|회복 리듬/.test(base))return base;return String(name||'이 종목')+'의 목적에 맞춰 수행 능력을 보강하기 위해 넣은 종목이야';} function classifyExerciseForDisplay(name,originalTitle){var n=String(name||'');var t=String(originalTitle||'');if(/워밍업|준비/.test(t)&&/폼롤러|트레드밀|걷기|자전거|바이크|동적/.test(n))return '워밍업';if(/폼롤러/.test(n))return '워밍업';if(/자전거|바이크|사이클/.test(n)&&/쿨다운|마무리|가볍|천천히|회복|정리/.test(n+' '+t))return '마무리 운동';if(/데드\s*버그|버드\s*독|코어|플랭크|할로우|팔로프/.test(n))return '보조·기능운동';if(/쿨다운|마무리|정적 스트레칭|호흡|이완|밴드.*가동성/.test(n))return '마무리 운동';if(/자전거|바이크/.test(n)&&/쿨다운|마무리|가볍|천천히|회복/.test(n+t))return '마무리 운동';if(/폼롤러|트레드밀|걷기|워밍업|준비운동|동적 스트레칭|점핑|스킵|가벼운 러닝|조깅/.test(n))return '워밍업';if(/케이블|레그 ?레이즈|코어|플랭크|크런치|데드버그|버드독|팔로프|레터럴|페이스풀|플라이|컬|익스텐션|불가리안|스플릿|루마니안|카프|어브덕션|원암|싱글|시티드|랫풀다운|보강/.test(n))return '보조·기능운동';if(/스쿼트|벤치프레스|데드리프트|오버헤드|밀리터리|바벨 ?로우|풀업|친업|힙 ?쓰러스트|레그 ?프레스|클린|스내치|푸시프레스|저크|런지/.test(n))return '메인운동';if(/워밍업|준비/.test(t))return '워밍업';if(/마무리|쿨다운/.test(t))return '마무리 운동';if(/보조|기능|저녁|웨이트/.test(t))return '보조·기능운동';return '메인운동';} function normalizeStructuredForDisplay(structuredData){if(!structuredData||!Array.isArray(structuredData.blocks))return structuredData;var cleanedBlocks=structuredData.blocks.map(function(blk){return Object.assign({},blk,{exercises:(blk.exercises||[]).map(function(ex){return Object.assign({},ex,{cue:cleanDisplayCue(ex.cue,[ex.meta,ex.detail,ex.weight,ex.weightKg,ex.load,ex.kg].filter(Boolean).join(' '))});})});});if(!isOffSeasonOrCampForDisplay())return Object.assign({},structuredData,{blocks:cleanedBlocks});var titles=cleanedBlocks.map(function(b){return String(b.title||'');});var total=cleanedBlocks.reduce(function(s,b){return s+(b.exercises||[]).length;},0);var needsRearrange=titles.some(function(t){return /저녁|메인 세션|훈련 전 보강/.test(t);})||titles.some(function(t){return !!t&&!/워밍업|메인운동|보조·기능운동|보조|기능운동|마무리/.test(t);});if(!needsRearrange||!total)return Object.assign({},structuredData,{blocks:cleanedBlocks});var order=['워밍업','메인운동','보조·기능운동','마무리 운동'];var buckets={};order.forEach(function(k){buckets[k]=[];});cleanedBlocks.forEach(function(blk){(blk.exercises||[]).forEach(function(ex){buckets[classifyExerciseForDisplay(ex.name,blk.title)].push(ex);});});return Object.assign({},structuredData,{blocks:order.map(function(title){return {title:title,exercises:buckets[title]};})});} function renderStructuredPhysicalCards(structuredData, isStale) {
+/* 기존 저장 처방 표시 정규화: 비시즌·전지훈련에서는 저녁 웨이트를 따로 나누지 않고 4블록으로 재배치한다(표시 단계 전용, 저장 데이터 불변). */ function isOffSeasonOrCampForDisplay(){try{return typeof state!=='undefined'&&!!state&&(state.seasonMode==='offseason'||state.seasonMode==='camp');}catch(e){return false;}} function cleanDisplayCue(cue,meta){var c=String(cue||'');if(!c)return c;c=c.replace(/((?:[A-Za-z가-힣]+ 기준\s+){2,})/g,function(m){var p=m.trim().split(/\s+/);return p[0]+' '+p[1]+' ';});c=c.replace(/(\S+ 기준)(?:\s+\1)+/g,'$1');if(/\d+(?:\.\d+)?\s*kg/i.test(String(meta||''))||true){c=c.replace(/\([^)]*(?:기준|%|kg)[^)]*\)\s*(?:으로|로)?/gi,'').replace(/\[[^\]]*(?:기준|%|kg)[^\]]*\]\s*(?:으로|로)?/gi,'').replace(/(?:\S+\s*)?기준\s*\d+(?:\.\d+)?\s*(?:%|kg)(?:\s*[·,]\s*\d+(?:\.\d+)?\s*(?:%|kg))?\s*(?:으로|로)?/gi,'').replace(/\d+(?:\.\d+)?\s*(?:%|kg)\s*(?:으로|로)?/gi,'').replace(/^(?:으로|로)\s+/,'');}if(false){c=c.replace(/\s*·?\s*\d+(?:\.\d+)?\s*kg/gi,'');}c=c.replace(/\(\s*·\s*/g,'(').replace(/\s*·\s*\)/g,')').replace(/\(\s*\)/g,'').replace(/\s*·\s*·\s*/g,' · ').replace(/[ 	]{2,}/g,' ').replace(/\s+([,.])/g,'$1').trim();c=c.replace(/^·\s*/,'').replace(/\s*·$/,'');return c;} function getSpecificExerciseWhy(name){var n=String(name||'');var rules=[[/폼롤러/,'뭉친 부위를 풀어 관절 가동 범위를 확보하기 위해 넣은 종목이야'],[/트레드밀|걷기/,'체온과 혈류를 올려 본운동 준비를 하기 위해 넣은 종목이야'],[/자전거|바이크|쿨다운/,'심박을 천천히 낮추고 회복을 돕기 위해 넣은 종목이야'],[/밴드.*가동성|가동성/,'관절 가동성을 회복하고 뻣뻣함을 줄이기 위해 넣은 종목이야'],[/런지|스플릿|스텝업|싱글/,'좌우 균형과 한쪽 다리 근력을 보강하기 위해 넣은 종목이야'],[/스쿼트/,'하체 근력과 지면 반발력을 키우기 위해 넣은 종목이야'],[/벤치프레스|푸시업|체스트/,'상체 미는 힘과 가슴·삼두 근력을 키우기 위해 넣은 종목이야'],[/데드리프트|힙 ?쓰러스트|글루트/,'둔근과 햄스트링의 후면 사슬 힘을 키우기 위해 넣은 종목이야'],[/레그 ?레이즈|플랭크|코어|크런치|데드버그|팔로프|복근/,'코어 안정성과 몸통 제어력을 키우기 위해 넣은 종목이야'],[/케이블/,'케이블 저항으로 목표 근육을 안정적으로 보강하기 위해 넣은 종목이야'],[/로우|랫풀|풀업|친업/,'등 근력과 당기는 힘을 보강하기 위해 넣은 종목이야'],[/오버헤드|숄더|레터럴|어깨/,'어깨 근력과 상체 안정성을 키우기 위해 넣은 종목이야'],[/레그 ?프레스|레그 ?익스텐션|레그 ?컬|카프|햄스트링/,'하체 보조 근육을 보강해 메인 운동을 뒷받침하기 위해 넣은 종목이야'],[/컬|익스텐션|트라이셉스|이두|삼두/,'팔 근력을 보강해 상체 운동 수행을 돕기 위해 넣은 종목이야'],[/스트레칭|호흡|이완/,'긴장을 풀고 회복을 돕기 위해 넣은 종목이야']];for(var i=0;i<rules.length;i++){if(rules[i][0].test(n))return rules[i][1];}return '';} function getDisplayExerciseWhy(name,storedWhy){var w=String(storedWhy||'').trim();var generic=/비시즌 전체 균형|전체 균형과 회복|회복 리듬을 맞추기/.test(w);if(w&&!generic)return w;var specific=getSpecificExerciseWhy(name);if(specific)return specific;var base=(typeof getExerciseWhy==='function')?getExerciseWhy(name):'';if(base&&!/전체 균형|회복 리듬/.test(base))return base;return String(name||'이 종목')+'의 목적에 맞춰 수행 능력을 보강하기 위해 넣은 종목이야';} function classifyExerciseForDisplay(name,originalTitle){var n=String(name||'');var t=String(originalTitle||'');if(/워밍업|준비/.test(t)&&/폼롤러|트레드밀|걷기|자전거|바이크|동적/.test(n))return '워밍업';if(/폼롤러/.test(n))return '워밍업';if(/자전거|바이크|사이클/.test(n)&&/쿨다운|마무리|가볍|천천히|회복|정리/.test(n+' '+t))return '마무리 운동';if(/데드\s*버그|버드\s*독|코어|플랭크|할로우|팔로프/.test(n))return '보조·기능운동';if(/쿨다운|마무리|정적 스트레칭|호흡|이완|밴드.*가동성/.test(n))return '마무리 운동';if(/자전거|바이크/.test(n)&&/쿨다운|마무리|가볍|천천히|회복/.test(n+t))return '마무리 운동';if(/폼롤러|트레드밀|걷기|워밍업|준비운동|동적 스트레칭|점핑|스킵|가벼운 러닝|조깅/.test(n))return '워밍업';if(/케이블|레그 ?레이즈|코어|플랭크|크런치|데드버그|버드독|팔로프|레터럴|페이스풀|플라이|컬|익스텐션|불가리안|스플릿|루마니안|카프|어브덕션|원암|싱글|시티드|랫풀다운|보강/.test(n))return '보조·기능운동';if(/스쿼트|벤치프레스|데드리프트|오버헤드|밀리터리|바벨 ?로우|풀업|친업|힙 ?쓰러스트|레그 ?프레스|클린|스내치|푸시프레스|저크|런지/.test(n))return '메인운동';if(/워밍업|준비/.test(t))return '워밍업';if(/마무리|쿨다운/.test(t))return '마무리 운동';if(/보조|기능|저녁|웨이트/.test(t))return '보조·기능운동';return '보조·기능운동';} function normalizeStructuredForDisplay(structuredData){if(!structuredData||!Array.isArray(structuredData.blocks))return structuredData;var cleanedBlocks=structuredData.blocks.map(function(blk){return Object.assign({},blk,{exercises:(blk.exercises||[]).map(function(ex){return Object.assign({},ex,{cue:cleanDisplayCue(ex.cue,[ex.meta,ex.detail,ex.weight,ex.weightKg,ex.load,ex.kg].filter(Boolean).join(' '))});})});});if(!isOffSeasonOrCampForDisplay())return Object.assign({},structuredData,{blocks:cleanedBlocks});var titles=cleanedBlocks.map(function(b){return String(b.title||'');});var total=cleanedBlocks.reduce(function(s,b){return s+(b.exercises||[]).length;},0);var needsRearrange=titles.some(function(t){return /저녁|메인 세션|훈련 전 보강/.test(t);})||titles.some(function(t){return !!t&&!/워밍업|메인운동|보조·기능운동|보조|기능운동|마무리/.test(t);});if(!needsRearrange||!total)return Object.assign({},structuredData,{blocks:cleanedBlocks});var order=['워밍업','메인운동','보조·기능운동','마무리 운동'];var buckets={};order.forEach(function(k){buckets[k]=[];});cleanedBlocks.forEach(function(blk){(blk.exercises||[]).forEach(function(ex){buckets[classifyExerciseForDisplay(ex.name,blk.title)].push(ex);});});return Object.assign({},structuredData,{blocks:order.map(function(title){return {title:title,exercises:buckets[title]};})});} function renderStructuredPhysicalCards(structuredData, isStale) {
   if (!structuredData || !Array.isArray(structuredData.blocks) || !structuredData.blocks.length) return ''; structuredData = normalizeStructuredForDisplay(structuredData);
   var usedAlt = {}, todayPrefix = getLocalDateStr(0);
   var html = structuredData.blocks.map(function (blk, bIdx) {
@@ -756,7 +756,7 @@
       var useAlt = Boolean(altObj && (state.cardAltState || {})[exKey]);
       var title = useAlt ? altObj.name : ex.name;
       var meta = useAlt ? (altObj.meta + ' · 대체') : metaBase;
-      var info = [getDisplayExerciseWhy(ex.name), ex.cue ? ('자세 팁: ' + ex.cue) : ''].filter(Boolean).join(' · ');
+      var info = [getDisplayExerciseWhy(ex.name), ex.cue ? ('포인트: ' + ex.cue) : ''].filter(Boolean).join(' · ');
       var altBtn = altObj ? '<button type="button" data-action="toggleCardAlt" data-key="' + escapeHtml(exKey) + '" class="px-2.5 py-2 rounded-xl border text-xs font-bold shrink-0 ' + (useAlt ? 'chip-active' : 'bg-white border-slate-200 text-slate-700') + '">' + (useAlt ? '원래 종목' : '도구 없음') + '</button>' : '';
       return '<div class="ex-card"><div class="flex items-start justify-between gap-2.5"><div class="min-w-0"><div class="text-[15px] font-bold text-slate-900">' + escapeHtml(title) + '</div>' + (meta ? '<div class="text-xs text-slate-600 mt-1">' + escapeHtml(meta) + '</div>' : '') + '</div><div class="flex items-center gap-1.5 shrink-0">' + altBtn + '<a href="' + escapeHtml(getYoutubeSearchUrl(title + ' 자세 방법')) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl video-btn-neutral text-xs font-bold shrink-0">' + ICONS.film + '<span>영상</span></a></div></div><div class="text-[11px] text-slate-500 mt-2 leading-relaxed">' + escapeHtml(info) + '</div></div>';
     }).join('');
@@ -1474,7 +1474,7 @@
             var useAlt = Boolean(altObj && (state.cardAltState || {})[exKey]);
             var title = useAlt ? altObj.name : ex.name;
             var meta = useAlt ? (altObj.meta + ' · 대체') : metaBase;
-            var infoLine = [getDisplayExerciseWhy(ex.name), ex.cue ? ('자세 팁: ' + ex.cue) : ''].filter(Boolean).join(' · ');
+            var infoLine = [getDisplayExerciseWhy(ex.name), ex.cue ? ('포인트: ' + ex.cue) : ''].filter(Boolean).join(' · ');
             var altBtn = altObj ? '<button type="button" data-action="toggleCardAlt" data-key="' + escapeHtml(exKey) + '" class="px-2.5 py-2 rounded-xl border text-xs font-bold shrink-0 ' + (useAlt ? 'chip-active' : 'bg-white border-slate-200 text-slate-700') + '">' + (useAlt ? '원래 종목' : '도구 없음') + '</button>' : '';
             return '<div class="ex-card"><div class="flex items-start justify-between gap-2.5"><div class="min-w-0"><div class="text-[15px] font-bold text-slate-900">' + escapeHtml(title) + '</div>' + (meta ? '<div class="text-xs text-slate-600 mt-1">' + escapeHtml(meta) + '</div>' : '') + '</div><div class="flex items-center gap-1.5 shrink-0">' + altBtn + '<a href="' + escapeHtml(getYoutubeSearchUrl(title + ' 자세 방법')) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl video-btn-neutral text-xs font-bold shrink-0">' + ICONS.film + '<span>영상</span></a></div></div><div class="text-[11px] text-slate-500 mt-2 leading-relaxed">' + escapeHtml(infoLine) + '</div></div>';
           }).join('');
@@ -1731,7 +1731,7 @@
         var staleCard = state.todayRestDay ? false : isCoachSessionStale();
 
         html += '<div class="surface p-5 cursor-pointer" data-action="toggleReason">'
-          + '<div class="flex items-center justify-between gap-2 mb-3"><div class="flex items-center gap-1.5 flex-wrap"><span class="text-xs font-extrabold mint-chip px-2.5 py-1 rounded-full">오늘의 컨펌</span>' + diffAvgBadge + '</div><div class="flex items-center gap-1.5 shrink-0"><button type="button" data-action="toggleTodayRest" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold ' + (state.todayRestDay ? 'chip-rest-active' : 'bg-slate-100 border-slate-200 text-slate-700') + '">' + (state.todayRestDay ? '오늘 휴식 ✓' : '오늘 휴식') + '</button><button type="button" data-action="editMorning" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700">' + (hasMorning ? '수정' : '아침 체크하기') + '</button></div></div>'
+          + '<div class="flex items-center justify-between gap-2 mb-3"><div class="flex items-center gap-1.5 flex-wrap"><span class="text-xs font-extrabold mint-chip px-2.5 py-1 rounded-full">오늘 상태</span>' + diffAvgBadge + '</div><div class="flex items-center gap-1.5 shrink-0"><button type="button" data-action="toggleTodayRest" class="px-2.5 py-1 rounded-lg border text-[11px] font-bold ' + (state.todayRestDay ? 'chip-rest-active' : 'bg-slate-100 border-slate-200 text-slate-700') + '">' + (state.todayRestDay ? '오늘 휴식 ✓' : '오늘 휴식') + '</button><button type="button" data-action="editMorning" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700">' + (hasMorning ? '수정' : '아침 체크하기') + '</button></div></div>'
           + '<div class="flex items-baseline justify-between mb-2"><div class="flex items-baseline gap-2"><span class="text-5xl font-extrabold ' + info.color + '" data-countup-score="' + (sc !== null ? sc : 0) + '">' + (sc !== null ? sc : '--') + '</span><span class="text-base font-bold ' + info.color + '">' + info.label + '</span></div><span class="text-xs font-extrabold text-slate-800">RPE 상한 ' + snap.rpeCap + ' · ' + snap.direction + '</span></div>'
           + '<div class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 mb-2">' + escapeHtml(snap.sessionKind + (state.todayRestDay ? '' : (' · ' + (totalMinUnified ? totalMinUnified + '분' : '시간 미정')))) + '</div>'
           + '<div class="text-xs font-medium text-slate-700 mb-3' + (staleCard ? ' stale-coach-body' : '') + '">' + escapeHtml(snap.reason) + '</div>'
@@ -1863,5 +1863,103 @@
     })();
   </script>
   <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');</script>
+
+<script>
+/* 동기화·표시 정합성 복구: 기본값이 클라우드를 덮지 않고, 기록·세션·휴식·설정을 함께 맞춘다. */
+(function(){
+  var pulled=false,pulling=false,timer=null,lastPull=0;
+  function arr(x){return Array.isArray(x)?x:[]}
+  function meaningful(d){return !!d&&(arr(d.records).length||arr(d.sessions).length||arr(d.restDates).length)}
+  function keyOf(x){return x&&(x.id||x.date||x.createdAt||JSON.stringify(x).slice(0,80))}
+  function mergeById(local,cloud){
+    var map={},out=[];
+    arr(local).concat(arr(cloud)).forEach(function(x){var k=keyOf(x);if(!k)return;var old=map[k];
+      if(!old||String(x.updatedAt||x.createdAt||'')>=String(old.updatedAt||old.createdAt||''))map[k]=x;});
+    Object.keys(map).forEach(function(k){out.push(map[k])});
+    return out.sort(function(a,b){return String(a.date||a.createdAt||'').localeCompare(String(b.date||b.createdAt||''))});
+  }
+  function union(a,b){var s={};arr(a).concat(arr(b)).forEach(function(x){s[x]=1});return Object.keys(s)}
+  function setSyncLabel(t){document.querySelectorAll('*').forEach(function(el){if(el.children.length===0&&/동기화/.test(el.textContent||'')&&(el.textContent||'').length<40)el.textContent=t;});}
+  function persist(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(db));}catch(e){}}
+  function snapshot(){var copy={};Object.keys(db||{}).forEach(function(k){if(k!=='coachSessionCache')copy[k]=db[k];});return copy;}
+  function schedulePush(){if(!pulled)return;clearTimeout(timer);timer=setTimeout(pushSnapshot,1200);}
+  async function pushSnapshot(){
+    if(!pulled||typeof sb==='undefined'||!sb||typeof currentUser==='undefined'||!currentUser||!meaningful(db))return;
+    try{
+      var prefs=Object.assign({},db.lastPrefs||{},{seasonMode:state.seasonMode,playerType:state.playerType,nextMatchDate:state.nextMatchDate,__snapshot:{db:snapshot(),at:db.__updatedAt||Date.now()}});
+      var r=await sb.from('user_prefs').upsert({user_id:currentUser.id,prefs:prefs,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+      if(!r.error)setSyncLabel('동기화 완료');
+    }catch(e){}
+  }
+  async function pullAll(){
+    if(pulling||typeof sb==='undefined'||!sb||typeof currentUser==='undefined'||!currentUser)return;
+    pulling=true;
+    try{
+      var localCount=arr(db.records).length,localAt=db.__updatedAt||0;
+      var pr=await sb.from('user_prefs').select('prefs,updated_at').eq('user_id',currentUser.id).maybeSingle();
+      var prefs=(pr&&pr.data&&pr.data.prefs)||null;
+      var snap=prefs&&prefs.__snapshot&&prefs.__snapshot.db;
+      var snapAt=(prefs&&prefs.__snapshot&&prefs.__snapshot.at)||0;
+      if(snap){
+        db.records=mergeById(db.records,snap.records);
+        db.sessions=mergeById(db.sessions,snap.sessions);
+        db.restDates=union(db.restDates,snap.restDates);
+        db.holidays=union(db.holidays,snap.holidays);
+        db.matchDates=union(db.matchDates,snap.matchDates);
+        db.weeklyPlans=Object.assign({},snap.weeklyPlans||{},db.weeklyPlans||{});
+        if(!meaningful({records:arr(db.records).slice(0,localCount)})||snapAt>localAt||arr(snap.records).length>localCount){
+          ['lastPrefs','theme','todayRestDay','todayRestDate','lastPhysical','lastConfirmSnap','blockSets','videoPrefs'].forEach(function(k){if(snap[k]!==undefined)db[k]=snap[k];});
+          if(db.lastPrefs)Object.assign(state,db.lastPrefs);
+          if(prefs.seasonMode)state.seasonMode=prefs.seasonMode;
+          if(prefs.playerType)state.playerType=prefs.playerType;
+          if(prefs.nextMatchDate!==undefined)state.nextMatchDate=prefs.nextMatchDate;
+        }
+        db.__updatedAt=Math.max(localAt,snapAt);
+      }else if(prefs&&!meaningful(db)){
+        Object.assign(state,prefs);db.lastPrefs=Object.assign({},db.lastPrefs||{},prefs);delete db.lastPrefs.__snapshot;
+      }
+      var rr=await sb.from('condition_records').select('id,date,data,updated_at').eq('user_id',currentUser.id);
+      if(rr&&rr.data){
+        var cloud=rr.data.map(function(r){var d=Object.assign({},r.data||{});d.id=d.id||r.id;d.date=d.date||r.date;d.updatedAt=d.updatedAt||r.updated_at;return d;});
+        db.records=mergeById(db.records,cloud);
+        cloud.forEach(function(r){if(r.isRestDay||r.todayRestDay||r.restDay)db.restDates=union(db.restDates,[r.date]);});
+      }
+      persist();pulled=true;lastPull=Date.now();
+      if(typeof render==='function')render();
+      setSyncLabel('동기화 완료');
+      if(meaningful(db)&&(!snap||localAt>snapAt))schedulePush();
+    }catch(e){pulled=true;setSyncLabel('동기화 실패 · 다시 열어줘');}
+    pulling=false;
+  }
+  if(typeof saveDB==='function'&&!saveDB.__quality){
+    var origSave=saveDB;
+    saveDB=function(){try{db.__updatedAt=Date.now();}catch(e){}var r=origSave.apply(this,arguments);schedulePush();return r;};
+    saveDB.__quality=1;
+  }
+  if(typeof savePrefsToCloud==='function'&&!savePrefsToCloud.__quality){
+    var origPrefs=savePrefsToCloud;
+    savePrefsToCloud=function(){if(!pulled)return Promise.resolve();var r=origPrefs.apply(this,arguments);schedulePush();return r;};
+    savePrefsToCloud.__quality=1;
+  }
+  var tries=0;
+  var iv=setInterval(function(){tries++;
+    if(typeof currentUser!=='undefined'&&currentUser){clearInterval(iv);pullAll();}
+    else if(tries>120){clearInterval(iv);pulled=true;}
+  },1000);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-lastPull>60000)pullAll();});
+  function cleanText(){
+    var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n;
+    while(n=w.nextNode()){
+      var t=n.nodeValue,u=t.replace(/휴식\s*0초\s*·?\s*/g,'').replace(/0시간\s*/g,'').replace(/(\d+)시간\s*0분/g,'$1시간').replace(/오늘의 컨펌/g,'오늘 상태');
+      if(u!==t)n.nodeValue=u;
+    }
+    document.querySelectorAll('*').forEach(function(el){
+      if(el.children.length===0&&/SyntaxError|Unexpected/.test(el.textContent||''))el.textContent='화면을 여는 중 문제가 생겼어. 새로고침해줘.';
+    });
+  }
+  new MutationObserver(function(){cleanText();}).observe(document.documentElement,{childList:true,subtree:true});
+  cleanText();
+})();
+</script>
 </body>
 </html>
