@@ -860,20 +860,20 @@ function buildRoleStyleCue(prompt) {
   const role = extractPromptRoleLabel(prompt);
   if (/스위퍼/.test(prompt) && /GK|골키퍼/.test(role)) return '발밑 배급·잔스텝·라인 밖 커버 전환 자세를 한 번 더 점검해';
   if (/사이드백/.test(role)) return '반복 스프린트와 감속 제동 자세를 한 번 더 점검해';
-  if (/민첩|잔스텝/.test(prompt)) return '짧은 리액션 스텝 후 중심 흔들림 없이 멈추는 큐를 넣어';
-  if (/공중볼/.test(prompt)) return '도약 전 시선 고정과 공중 균형 유지 큐를 넣어';
-  if (/센터백|스토퍼|파이터/.test(prompt)) return '대인 경합 직전 골반 각도와 첫 스텝 브레이킹 큐를 넣어';
-  if (/윙어/.test(prompt)) return '공수 전환 첫 3보 가속과 감속 밸런스 큐를 넣어';
-  return `${role} 특성에 맞는 첫 스텝·중심 이동 큐를 1개 넣어`;
+  if (/민첩|잔스텝/.test(prompt)) return '짧은 리액션 스텝 후 중심 흔들림 없이 멈추는 자세 팁을 넣어';
+  if (/공중볼/.test(prompt)) return '도약 전 시선 고정과 공중 균형 유지 자세 팁을 넣어';
+  if (/센터백|스토퍼|파이터/.test(prompt)) return '대인 경합 직전 골반 각도와 첫 스텝 브레이킹 자세 팁을 넣어';
+  if (/윙어/.test(prompt)) return '공수 전환 첫 3보 가속과 감속 밸런스 자세 팁을 넣어';
+  return `${role} 특성에 맞는 첫 스텝·중심 이동 자세 팁을 1개 넣어`;
 }
 
 function buildPositionExamplesGuide() {
   return [
     '[훈련 전 보강 참고 예시 · 목록 고정 아님, 수준 참고용]',
-    '- GK: 90/90 고관절 전환 + 누운 호흡·복압 세팅 + 발밑 배급·잔스텝·라인 밖 커버 큐',
-    '- DF: 둔근 브릿지(비체중/저강도) + 내전근 아이소메트릭 + 반복 스프린트·감속 브레이킹 큐',
-    '- MF: 고관절 굴곡근 이완 + 코어 항회전 홀드 + 전환 첫 3보 가속 큐',
-    '- FW: 햄스트링 가벼운 펌핑 + 발목 배굴 활성화 + 스프린트 감속 밸런스 큐'
+    '- GK: 90/90 고관절 전환 + 누운 호흡·복압 세팅 + 발밑 배급·잔스텝·라인 밖 커버 자세 팁',
+    '- DF: 둔근 브릿지(비체중/저강도) + 내전근 아이소메트릭 + 반복 스프린트·감속 브레이킹 자세 팁',
+    '- MF: 고관절 굴곡근 이완 + 코어 항회전 홀드 + 전환 첫 3보 가속 자세 팁',
+    '- FW: 햄스트링 가벼운 펌핑 + 발목 배굴 활성화 + 스프린트 감속 밸런스 자세 팁'
   ].join('\n');
 }
 
@@ -921,7 +921,7 @@ function buildNutritionAwarePrompt(prompt) { const seasonRule = isInSeasonPrompt
   if (!isInSeasonPrompt(prompt)) return [prompt, uncheckedLine, cardioLine, noEquipLine, hierarchyLine, unifiedLine].filter(Boolean).join('\n\n');
   const sig = parseLoadSignals(prompt);
   const shouldSwitchEveningToRecovery = policy.isRecoveryCap || sig.totalLoad >= 800 || sig.sessionCount >= 3 || sig.pain2Count >= 2 || /MD-1|MD\+1|MD\b/.test(prompt);
-  return `${prompt}\n\n${['[시즌 중 처방 메뉴 분리 지침]', '- 비시즌과 전지훈련 구조는 건드리지 말고 시즌 중 처방만 구성해.', '- 워밍업·메인·보조·마무리 본체 구간을 반드시 유지해.', `- MD 판단 근거: ${extractMdRationale(prompt)}`, shouldSwitchEveningToRecovery ? '- 오늘은 추가 운동 없이 휴식/회복 우선 판단이면 부가 섹션을 "선택 회복 메뉴"로 통일하고 "저녁 웨이트 메뉴"는 쓰지 마.' : '- 본체와 분리해서 1. 훈련 전 보강 메뉴 2. 저녁 웨이트 메뉴를 함께 제시해.', `- 포지션·스타일 큐: 훈련 전 보강에 "${buildRoleStyleCue(prompt)}".`, noEquipLine, hierarchyLine, buildPainMicroLoadGuidance(prompt), buildPositionExamplesGuide(), unifiedLine].filter(Boolean).join('\n')}`;
+  return `${prompt}\n\n${['[시즌 중 처방 메뉴 분리 지침]', '- 비시즌과 전지훈련 구조는 건드리지 말고 시즌 중 처방만 구성해.', '- 워밍업·메인·보조·마무리 본체 구간을 반드시 유지해.', `- MD 판단 근거: ${extractMdRationale(prompt)}`, shouldSwitchEveningToRecovery ? '- 오늘은 추가 운동 없이 휴식/회복 우선 판단이면 부가 섹션을 "선택 회복 메뉴"로 통일하고 "저녁 웨이트 메뉴"는 쓰지 마.' : '- 본체와 분리해서 1. 훈련 전 보강 메뉴 2. 저녁 웨이트 메뉴를 함께 제시해.', `- 포지션·스타일 자세 팁: 훈련 전 보강에 "${buildRoleStyleCue(prompt)}".`, noEquipLine, hierarchyLine, buildPainMicroLoadGuidance(prompt), buildPositionExamplesGuide(), unifiedLine].filter(Boolean).join('\n')}`;
 }
 
 const PAIN_BLOCKED_EXERCISES = {
@@ -1506,7 +1506,7 @@ buildSeasonAwarePrompt = function (prompt, mode) {
     + '- EPL 1군 피지컬 코치가 실제 선수에게 처방하듯 구체적으로 짜라. 일반적인 문장·뻔한 이유 반복 금지.\n'
     + '- blocks는 정확히 4개만: "워밍업", "메인운동", "보조·기능운동", "마무리 운동" 순서. 블록 안 종목 개수·선택·강도는 코치 판단에 맡기며 고정 개수를 강제하지 않는다.\n'
     + (offSeason ? '- 비시즌/전지훈련이므로 저녁 웨이트·보강을 별도 프로그램이나 블록으로 만들지 말고 하나의 통합 세션 안에 녹여라. "저녁 웨이트"라는 표현 자체를 쓰지 마라.\n' : '- 시즌 중에는 기존대로 훈련 전 보강/저녁 웨이트 분리를 유지하되, 각 세션 안에서는 위 4블록 구조를 지켜라.\n')
-    + '- 각 종목마다 세트·반복(또는 시간/거리)·RPE·휴식·minutes와, 이 선수의 포지션·플레이 스타일에 왜 필요한지 구체적 이유(reason), 자세 큐(cue)를 써라. GK면 민첩·잔스텝·측면 반응·착지/다이빙 준비처럼 포지션 특화 큐를 반영하라.\n'
+    + '- 각 종목마다 세트·반복(또는 시간/거리)·RPE·휴식·minutes와, 이 선수의 포지션·플레이 스타일에 왜 필요한지 구체적 이유(reason), 자세 팁(cue)을 써라. cue에는 중량(kg)·비율(%)·기준 표기를 절대 넣지 말고 "(스쿼트 기준 50% · 70kg)로" 같은 괄호 표기도 쓰지 마라. 중량과 비율은 meta에만 쓰고 cue는 자세 팁만 써라. GK면 민첩·잔스텝·측면 반응·착지/다이빙 준비처럼 포지션 특화 자세 팁을 반영하라.\n'
     + '- 장비 선택을 전제로 하지 마라. 일단 제대로 된 세션을 짜되, 장비가 필요한 종목은 alternative에 같은 목적·같은 세트/반복/RPE/minutes를 유지하는 맨몸·무도구 대체 종목을 AI 코치 지식으로 제시하라(포지션 맥락 반영). 장비가 필요 없는 종목은 alternative를 비워라.\n'
     + '- 모든 종목 minutes 합계는 목표 시간과 정확히 일치시키고 totalMinutes도 그 값으로 써라.';
 };
