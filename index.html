@@ -2295,3 +2295,57 @@ window.addEventListener('focus',function(){setTimeout(explain,800);});
 <script>
 (function(){function insert(){try{if(document.getElementById('wellness-basis'))return;var els=document.querySelectorAll('div,section,article');var host=null;for(var i=0;i<els.length;i++){var tx=els[i].textContent||'';if(tx.indexOf('오늘 상태')>=0&&tx.indexOf('RPE 상한')>=0&&tx.length<2500){if(!host||tx.length<(host.textContent||'').length)host=els[i];}}if(!host)return;var b=window.__wellnessBaseline?__wellnessBaseline():null;var t=typeof findTodayRecord==='function'?findTodayRecord('morning'):null;var sc=window.__wellnessScore?__wellnessScore(t):null;var baseTxt=(b&&sc!=null)?' 개인 기준선은 최근 '+b.n+'개 기록 평균 '+b.avg+'점이고 오늘은 '+(sc-b.avg>=0?'+':'')+(sc-b.avg)+'점이야.':(b?' 개인 기준선은 최근 '+b.n+'개 기록 평균 '+b.avg+'점이야.':' 개인 기준선은 기록이 쌓이면 최근 평균으로 보여줄게.');var d=document.createElement('div');d.id='wellness-basis';d.style.cssText='margin:10px 0;padding:12px 14px;border-radius:16px;background:rgba(37,99,235,.08);font-size:13px;line-height:1.55';d.textContent='점수 근거: 축구 웰니스 5항목(수면 질·피로/상쾌함·근육통·스트레스·기분)을 각 1~5점, 5가 가장 좋은 상태로 묻고 합계÷25×100으로 고정 계산해.'+baseTxt+' 통증 부위·강도는 점수에 섞지 않고 따로 조절하며, 통증 없는 범위 경량 강화까지 포함해. RPE는 세션 카드에서 한 번만 묻고, 부하는 Foster session-RPE(시간×RPE)로 봐. 구간은 1~3 가벼움, 4~6 보통, 7~8 힘듦, 9~10 최대야. 어제·최근 부하와 급성:만성 비율은 보수적으로 조절하는 참고일 뿐 부상 예측이 아니야.';host.appendChild(d);}catch(e){}}setInterval(insert,2000);setTimeout(insert,500);})();
 </script>
+
+<script>
+/* 기록 수정: 통증 부위·단계, 근육통 부위, 기분 수정·삭제. 칩을 누를 때마다 0→1→2→3→0 단계로 바뀐다. */
+(function(){
+function flatSites(list){var out=[];(list||[]).forEach(function(x){if(typeof x==='string')out.push(x);else if(x&&Array.isArray(x.sites))out=out.concat(x.sites);else if(x&&Array.isArray(x.items))out=out.concat(x.items);else if(x&&(x.name||x.label))out.push(x.name||x.label);});return out;}
+function chipRow(title,sites,draft,key){
+var wrap=document.createElement('div');wrap.style.cssText='margin-top:14px';
+var h=document.createElement('div');h.textContent=title+' (칩을 눌러 단계 변경, 3 다음은 삭제)';h.style.cssText='font-weight:700;font-size:14px;margin-bottom:8px';wrap.appendChild(h);
+var row=document.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:8px';
+sites.forEach(function(site){var b=document.createElement('button');b.type='button';function paint(){var lv=draft[key][site]||0;b.textContent=site+(lv?' · '+lv+'단계':'');b.style.cssText='padding:9px 12px;border-radius:999px;border:1px solid '+(lv?'#2563eb':'#cbd5e1')+';background:'+(lv?'#2563eb':'#fff')+';color:'+(lv?'#fff':'#0f172a')+';font-size:13px;font-weight:600';}paint();b.onclick=function(){var lv=((draft[key][site]||0)+1)%4;if(lv)draft[key][site]=lv;else delete draft[key][site];paint();};row.appendChild(b);});
+wrap.appendChild(row);return wrap;}
+var origOpen=window.openEditRecord;
+if(typeof origOpen!=='function')return;
+window.openEditRecord=function(id){
+var result=origOpen.apply(this,arguments);
+try{
+var rec=((typeof db!=='undefined'&&db&&db.records)||[]).find(function(r){return r&&r.id===id;});
+var overlay=document.getElementById('editRecordOverlay');if(!rec||!overlay)return result;
+var draft={painLevels:Object.assign({},rec.painLevels||{}),domsLevels:Object.assign({},rec.domsLevels||{})};
+var box=document.createElement('div');box.id='er-pain-edit';
+if((rec.checkType||'morning')==='morning'){
+var moodWrap=document.createElement('div');moodWrap.style.cssText='margin-top:14px';
+moodWrap.innerHTML='<label style="font-weight:700;font-size:14px;display:block;margin-bottom:6px">기분 (5가 가장 좋음)</label>';
+var sel=document.createElement('select');sel.id='er-mood';sel.style.cssText='width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:12px';
+sel.innerHTML='<option value="">없음</option>'+[5,4,3,2,1].map(function(v){return '<option value="'+v+'">'+v+'</option>';}).join('');
+sel.value=rec.mood!=null?String(rec.mood):'';moodWrap.appendChild(sel);box.appendChild(moodWrap);}
+var painSites=flatSites(typeof PAIN_SITES!=='undefined'?PAIN_SITES:[]);
+var domsSites=flatSites(typeof DOMS_SITES!=='undefined'?DOMS_SITES:[]);
+Object.keys(draft.painLevels).forEach(function(s){if(painSites.indexOf(s)<0)painSites.push(s);});
+Object.keys(draft.domsLevels).forEach(function(s){if(domsSites.indexOf(s)<0)domsSites.push(s);});
+box.appendChild(chipRow('통증 부위·단계',painSites,draft,'painLevels'));
+box.appendChild(chipRow('근육통 부위·단계',domsSites,draft,'domsLevels'));
+var saveBtn=document.getElementById('er-save');
+if(saveBtn&&saveBtn.parentNode)saveBtn.parentNode.parentNode.insertBefore(box,saveBtn.parentNode);else overlay.appendChild(box);
+overlay.addEventListener('click',function(ev){
+if(!ev.target||ev.target.id!=='er-save')return;
+rec.painLevels=Object.assign({},draft.painLevels);rec.domsLevels=Object.assign({},draft.domsLevels);
+rec.painSites=Object.keys(rec.painLevels);rec.domsSites=Object.keys(rec.domsLevels);
+var moodSel=document.getElementById('er-mood');
+if(moodSel){if(moodSel.value)rec.mood=Number(moodSel.value);else delete rec.mood;}
+rec.painUpdatedAt=new Date().toISOString();
+setTimeout(function(){try{
+if(window.__wellnessScore&&__wellnessScore(rec)!=null)rec.score=__wellnessScore(rec);
+rec.updatedAt=new Date().toISOString();
+if(typeof state!=='undefined'&&rec.date===state.today){state.painLevels=Object.assign({},rec.painLevels);state.domsLevels=Object.assign({},rec.domsLevels);if(rec.mood!=null)state.mood=rec.mood;}
+if(typeof saveDB==='function')saveDB();
+if(typeof render==='function')render();
+if(typeof syncNow==='function')syncNow();
+}catch(e){}},1300);
+},true);
+}catch(e){}
+return result;};
+})();
+</script>
