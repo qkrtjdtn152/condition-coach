@@ -26,7 +26,7 @@ export default async function handler(req, res) {
     }
 
     const { systemInstruction, temperature, models } = getModeConfig(mode);
-    const effectivePrompt = isPrescriptionMode(mode) ? buildSeasonAwarePrompt(prompt, mode) : prompt;
+    const effectivePrompt = isPrescriptionMode(mode) ? buildSeasonAwarePrompt(prompt, mode) : (mode === 'nutrition' ? buildNutritionAwarePrompt(prompt) : prompt);
     const retryableStatuses = [404, 429, 500, 502, 503];
     const callQueue = mode === 'physical'
       ? [...models, ...(models.includes('gemini-3.5-flash-lite') ? [] : ['gemini-3.5-flash-lite'])]
@@ -904,7 +904,7 @@ function buildPainMicroLoadGuidance(prompt) {
   return `[통증 경량 강화·제외 기준] ${notes.join(' ')}`;
 }
 
-function buildSeasonAwarePrompt(prompt, mode) {
+function buildNutritionAwarePrompt(prompt) { const seasonRule = isInSeasonPrompt(prompt) ? '시즌 중이므로 경기 일정에 맞는 표현만 사용해.' : '비시즌·전지훈련이므로 경기, 경기 전, MD 표현을 절대 쓰지 말고 훈련·회복 맥락으로만 써. 경기나 강한 훈련 전 같은 표현도 금지야.'; return [prompt, '[영양 맥락 규칙]', seasonRule, '식단 타이밍의 훈련 전·훈련 후·취침 전은 서로 다른 내용으로 써. 취침 전은 훈련 전 내용을 반복하지 말고 수면·회복 중심으로 카제인이나 그릭요거트 같은 가벼운 단백질과 과식 피하기를 안내해.', '[보충제 체크], [스포츠 영양], [식단 타이밍] 같은 대괄호 마커는 항목 내용 안에 넣지 마.'].join(String.fromCharCode(10)); } function buildSeasonAwarePrompt(prompt, mode) {
   const policy = computeUnifiedCoachPolicy(prompt);
   const roleFocus = buildRoleSpecificFocus(prompt);
   const hierarchyLine = '[시즌 강도 위계] 비시즌 강화기(최대) > 전지훈련(주차 기준·중간) > 시즌 중(경기 일정 연동) 순서로 유지하고, 포지션 특화(' + roleFocus + ')는 시즌과 무관하게 반영해.';
@@ -1352,12 +1352,12 @@ function buildStructuredNutritionLocal(prompt, draft) {
   const lines = src.split(/\r?\n/).map((l) => l.replace(/^[-*•·]\s*/, '').trim()).filter(Boolean);
   const pick = (re, fallback) => {
     const hit = lines.find((l) => re.test(l) && !/바퀴|세트|RPE\s*\d/.test(l));
-    return hit ? stripPlayerLeakage(hit.replace(/^[^:：]+[:：]\s*/, ''), prompt) : fallback;
+    return hit ? stripPlayerLeakage(hit.replace(/^[^:：]+[:：]\s*/, ''), prompt).replace(/\[(?:보충제\s*체크|스포츠\s*영양|식단\s*타이밍)\]\s*/g, '') : fallback;
   };
   const meals = [
-    { timing: '훈련 전', title: '훈련 전 에너지 식단', detail: pick(/훈련\s*전/, '소화가 편한 탄수화물과 가벼운 단백질로 에너지를 채워.') },
+    { timing: '훈련 전', title: '훈련 전 에너지 식단', detail: (isInSeasonPrompt(prompt) ? pick(/훈련\s*전/, '소화가 편한 탄수화물과 가벼운 단백질로 에너지를 채워.') : pick(/훈련\s*전/, '소화가 편한 탄수화물과 가벼운 단백질로 에너지를 채워.').replace(/경기나 강한 훈련 전|경기 전|경기/g, '훈련 전')) },
     { timing: '훈련 후', title: '훈련 후 회복 식단', detail: pick(/훈련\s*후/, '단백질과 복합탄수화물을 함께 챙겨 근회복을 도와.') },
-    { timing: '취침 전', title: '취침 전 마무리 식단', detail: pick(/취침\s*전|자기\s*전/, '위 부담을 줄인 식단으로 마무리하고 숙면 환경을 만들어.') }
+    { timing: '취침 전', title: '취침 전 마무리 식단', detail: (() => { const d = pick(/취침\s*전|자기\s*전/, '카제인이나 그릭요거트 같은 가벼운 단백질로 마무리하고, 과식은 피해 수면과 회복을 도와.'); return /훈련\s*전|경기/.test(d) ? '카제인이나 그릭요거트 같은 가벼운 단백질로 마무리하고, 과식은 피해 수면과 회복을 도와.' : d; })() }
   ];
   const summary = unchecked
     ? '오늘 아침 체크가 없어서 컨디션은 확인이 필요해. 식단과 수분은 기본 리듬대로 챙기자.'
