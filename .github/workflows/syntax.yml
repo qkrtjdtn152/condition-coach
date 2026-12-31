@@ -14,8 +14,9 @@ jobs:
           open('/tmp/app.js','w').write(s)
           bal=0
           for i,l in enumerate(s.splitlines(),1):
+              before=bal
               bal+=l.count('{')-l.count('}')
-              if i%50==0: print(i,bal)
+              if 'function ' in l: print(i,before,'->',bal,l.strip()[:100])
           print('final',bal)
           PY
           node --check /tmp/app.js
