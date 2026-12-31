@@ -1500,7 +1500,7 @@ function cleanCoachText(text) { text = dedupeTodayCapText(text);
 let __lastPhysicalPrompt = '';
 const __origBuildSeasonAwarePrompt = buildSeasonAwarePrompt;
 buildSeasonAwarePrompt = function (prompt, mode) {
-  const base = __origbuildWeeklyAwarePrompt(buildSeasonAwarePrompt(prompt, mode), mode);
+  const base = __origBuildSeasonAwarePrompt(prompt, mode);
   if (mode !== 'physical') return base;
   __lastPhysicalPrompt = String(prompt || '');
   const offSeason = /비시즌|전지훈련/.test(__lastPhysicalPrompt);
