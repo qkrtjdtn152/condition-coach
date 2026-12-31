@@ -9,63 +9,40 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           python3 - <<'PY'
-          import re, subprocess, itertools
-          orig=open('api/coach.js').read()
-          def merge(a):
-              lines=a.split(chr(10)); out=[]; i=0
-              while i<len(lines):
-                  l=lines[i]
-                  if l.rstrip().endswith("+ '"):
-                      parts=[l.rstrip()]; i+=1
-                      while i<len(lines):
-                          parts.append(lines[i].strip()); done="';" in lines[i] or lines[i].rstrip().endswith("'"); i+=1
-                          if done: break
-                      out.append((chr(92)+'n').join(parts)); continue
-                  out.append(l); i+=1
-              return chr(10).join(out)
-          def t_call(a): return a.replace('function buildWeeklyAwarePrompt(buildSeasonAwarePrompt','buildWeeklyAwarePrompt(buildSeasonAwarePrompt')
-          def rename_nth(a,n):
-              ms=list(re.finditer(r'function buildWeeklyAwarePrompt',a))
-              if len(ms)>n:
-                  m=ms[n]; return a[:m.start()]+'function buildWeeklyAwarePromptUnused'+a[m.end():]
-              return a
-          def t_r1(a): return rename_nth(a,1)
-          def t_r0(a): return rename_nth(a,0)
-          def check(a):
-              open('/tmp/coach.js','w').write(a)
-              r=subprocess.run(['node','--check','/tmp/coach.js'],capture_output=True,text=True)
-              return r.returncode==0,r.stderr[-600:]
-          ts=[merge,t_call,t_r1,t_r0]
-          found=None
-          for r in range(5):
-              for combo in itertools.combinations(range(4),r):
-                  if 2 in combo and 3 in combo: continue
-                  a=orig
-                  for i in combo: a=ts[i](a)
-                  ok,err=check(a)
-                  print('TRY',combo,ok)
-                  if ok: found=a; print('PASS',combo); break
-              if found is not None: break
-          if found is None:
-              ok,err=check(t_r1(t_call(merge(orig)))); print('ERR',err); open('/tmp/ok','w').write('0')
-          else:
-              open('api/coach.js','w').write(found)
-              h=open('index.html').read(); ok=True
-              for m in re.finditer(r'<script(?![^>]*src=)[^>]*>(.*?)</script>',h,re.S):
-                  if len(m.group(1))<20: continue
-                  open('/tmp/app.js','w').write(m.group(1))
-                  rr=subprocess.run(['node','--check','/tmp/app.js'],capture_output=True,text=True); ok=ok and rr.returncode==0
-              print('INDEXCHECK',ok)
-              if ok:
-                  cl=['name: syntax','on: [push, workflow_dispatch]','jobs:','  check:','    runs-on: ubuntu-latest','    steps:','      - uses: actions/checkout@v4','      - run: node --check api/coach.js','      - run: |','          python3 - <<PYEOF','          import re, subprocess, sys','          h=open("index.html").read()','          for m in re.finditer(r"<script(?![^>]*src=)[^>]*>(.*?)</script>",h,re.S):','              if len(m.group(1))<20: continue','              open("/tmp/app.js","w").write(m.group(1))','              r=subprocess.run(["node","--check","/tmp/app.js"])','              if r.returncode: sys.exit(r.returncode)','          PYEOF','']
-                  open('.github/workflows/syntax.yml','w').write(chr(10).join(cl))
-              open('/tmp/ok','w').write('1' if ok else '0')
+          import re, subprocess
+          a=open('api/coach.js').read()
+          a=a.replace('function buildWeeklyAwarePrompt(prompt, mode) {','module.exports = async function handler(req, res) {',1)
+          a=a.replace('function buildWeeklyAwarePrompt(buildSeasonAwarePrompt','buildWeeklyAwarePrompt(buildSeasonAwarePrompt')
+          lines=a.split(chr(10)); out=[]; i=0
+          while i<len(lines):
+              l=lines[i]
+              if l.rstrip().endswith("+ '"):
+                  parts=[l.rstrip()]; i+=1
+                  while i<len(lines):
+                      parts.append(lines[i].strip()); done="';" in lines[i] or lines[i].rstrip().endswith("'"); i+=1
+                      if done: break
+                  out.append((chr(92)+'n').join(parts)); continue
+              out.append(l); i+=1
+          a=chr(10).join(out); open('api/coach.js','w').write(a)
+          r=subprocess.run(['node','--check','api/coach.js'],capture_output=True,text=True)
+          print('APICHECK',r.returncode); print(r.stderr[-1200:])
+          ok=r.returncode==0
+          h=open('index.html').read()
+          for m in re.finditer(r'<script(?![^>]*src=)[^>]*>(.*?)</script>',h,re.S):
+              if len(m.group(1))<20: continue
+              open('/tmp/app.js','w').write(m.group(1))
+              rr=subprocess.run(['node','--check','/tmp/app.js'],capture_output=True,text=True); ok=ok and rr.returncode==0
+          print('ALLCHECK',ok)
+          if ok:
+              cl=['name: syntax','on: [push, workflow_dispatch]','jobs:','  check:','    runs-on: ubuntu-latest','    steps:','      - uses: actions/checkout@v4','      - run: node --check api/coach.js','      - run: |','          python3 - <<PYEOF','          import re, subprocess, sys','          h=open("index.html").read()','          for m in re.finditer(r"<script(?![^>]*src=)[^>]*>(.*?)</script>",h,re.S):','              if len(m.group(1))<20: continue','              open("/tmp/app.js","w").write(m.group(1))','              r=subprocess.run(["node","--check","/tmp/app.js"])','              if r.returncode: sys.exit(r.returncode)','          PYEOF','']
+              open('.github/workflows/syntax.yml','w').write(chr(10).join(cl))
+          open('/tmp/ok','w').write('1' if ok else '0')
           PY
           if [ "$(cat /tmp/ok)" = "1" ] && ! git diff --quiet; then
             git config user.name "condition-coach-fix"
             git config user.email "actions@github.com"
             git add api/coach.js .github/workflows/syntax.yml
-            git commit -m "서버 코치 문법 복구와 검사 워크플로 정리"
+            git commit -m "서버 코치 핸들러와 문법 복구"
             git push
           fi
           test "$(cat /tmp/ok)" = "1"
