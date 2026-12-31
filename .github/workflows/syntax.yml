@@ -1,44 +1,18 @@
 name: syntax
 on: [push, workflow_dispatch]
-permissions:
-  contents: write
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: cp api/coach.js /tmp/coach.mjs && node --check /tmp/coach.mjs
       - run: |
           python3 - <<'PY'
-          import re, subprocess
-          a=open('api/coach.js').read()
-          a=a.replace('function buildWeeklyAwarePrompt(buildSeasonAwarePrompt(prompt, mode), mode) {','function buildWeeklyAwarePromptUnused(prompt, mode) {')
-          lines=a.split(chr(10)); out=[]; i=0
-          while i<len(lines):
-              l=lines[i]
-              if l.rstrip().endswith("+ '"):
-                  parts=[l.rstrip()]; i+=1
-                  while i<len(lines):
-                      parts.append(lines[i].strip()); done="';" in lines[i] or lines[i].rstrip().endswith("'"); i+=1
-                      if done: break
-                  out.append((chr(92)+'n').join(parts)); continue
-              out.append(l); i+=1
-          a=chr(10).join(out); open('api/coach.js','w').write(a); open('/tmp/coach.mjs','w').write(a)
-          r=subprocess.run(['node','--check','/tmp/coach.mjs'],capture_output=True,text=True)
-          print('APICHECK',r.returncode); print(r.stderr[-1200:])
-          ok=r.returncode==0
+          import re, subprocess, sys
           h=open('index.html').read()
           for m in re.finditer(r'<script(?![^>]*src=)[^>]*>(.*?)</script>',h,re.S):
               if len(m.group(1))<20: continue
               open('/tmp/app.js','w').write(m.group(1))
-              rr=subprocess.run(['node','--check','/tmp/app.js'],capture_output=True,text=True); ok=ok and rr.returncode==0
-          print('ALLCHECK',ok)
-          open('/tmp/ok','w').write('1' if ok else '0')
+              r=subprocess.run(['node','--check','/tmp/app.js'])
+              if r.returncode: sys.exit(r.returncode)
           PY
-          if [ "$(cat /tmp/ok)" = "1" ] && ! git diff --quiet; then
-            git config user.name "condition-coach-fix"
-            git config user.email "actions@github.com"
-            git add api/coach.js
-            git commit -m "서버 코치 문법 복구"
-            git push
-          fi
-          test "$(cat /tmp/ok)" = "1"
