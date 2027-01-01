@@ -1011,7 +1011,7 @@
       countUpTimer = setInterval(function(){
         step++;
         var cur = Math.round(start + (target - start) * (step / steps));
-        els.forEach(function(el){ el.textContent = String(cur); });
+        els.forEach(function(el){ el.textContent = String(target); });
         if (step >= steps) { clearInterval(countUpTimer); countUpTimer = null; }
       }, 22);
     }
