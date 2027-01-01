@@ -1,7 +1,7 @@
 {
   "name": "30초 컨디션 체크 & AI 리커버리 코치",
   "short_name": "컨디션코치",
-  "description": "프로·유소년 축구 선수를 위한 30초 컨디션 체크 및 AI 리커버리 코치",
+  "description": "30초 컨디션 체크와 AI 리커버리 코치",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
@@ -14,5 +14,8 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "id": "/",
+  "scope": "/",
+  "lang": "ko"
 }
