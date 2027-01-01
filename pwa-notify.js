@@ -93,12 +93,12 @@ function buildCard(){
 function findAnchor(){
  var els=document.querySelectorAll("div,section,h2,h3");
  for(var i=0;i<els.length;i++){var t=(els[i].textContent||"").trim();if(t==="화면 테마"||(t.indexOf("화면 테마")===0&&t.length<30)){
-  var el=els[i];for(var d=0;d<5&&el.parentElement;d++){el=el.parentElement;if(el.querySelector&&el.querySelector("button")&&(el.textContent||"").indexOf("다크")>=0)return el;}
+  var el=els[i];for(var d=0;d<5&&el.parentElement;d++){el=el.parentElement;if(el.querySelector&&el.querySelector("button")&&(el.textContent||"").indexOf("다크")>=0&&(el.textContent||"").length<300)return el;}
   return els[i];}}
  return null;
 }
 var scheduled=false;
-function ensureCard(){if(document.getElementById("cc-pwa-card"))return;var anchor=findAnchor();if(!anchor||!anchor.parentElement)return;anchor.parentElement.insertBefore(buildCard(),anchor.nextSibling);}
+function ensureCard(){var anchor=findAnchor();var existing=document.getElementById("cc-pwa-card");if(!anchor){if(existing)existing.remove();return;}if(existing||!anchor.parentElement)return;anchor.parentElement.insertBefore(buildCard(),anchor.nextSibling);}
 function schedule(){if(scheduled)return;scheduled=true;requestAnimationFrame(function(){scheduled=false;ensureCard();});}
 new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});
 document.addEventListener("click",function(){setTimeout(schedule,350);},true);
