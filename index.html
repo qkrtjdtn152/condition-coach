@@ -1842,7 +1842,7 @@ function extractExerciseCard(line) {
       else if(a==='position'){state.position=v;state.role=ROLES[v][0];state.style=state.styleByPosition[v]||getStylesForRole(state.role)[0].name;state.styleByPosition[v]=state.style;syncPrefs();render();}
       else if(a==='role'){state.role=v;if(!getStylesForRole(v).some(function(s){return s.name===state.style;}))state.style=getStylesForRole(v)[0].name;syncPrefs();render();}
       else if(a==='style'){state.style=v;state.styleByPosition[state.position]=v;syncPrefs();render();}
-      else if(a==='askPhysical'){runCoach('physical',0,isCoachSessionStale());}
+      else if(a==='askPhysical'){runCoach('physical',0,true);}
       else if(a==='askNutrition'){runCoach('nutrition',0,true);}
       else if(a==='copyBriefing'){if(navigator.clipboard)navigator.clipboard.writeText(buildBriefingText()).then(function(){showToast('브리핑 복사 완료');});}
       else if(a==='saveReportImg'){var card=document.getElementById('weeklyReportCapture');if(card&&typeof html2canvas==='function')html2canvas(card,{backgroundColor:'#ffffff',scale:2}).then(function(c){var a=document.createElement('a');a.download='condition-briefing.png';a.href=c.toDataURL('image/png');a.click();});}
