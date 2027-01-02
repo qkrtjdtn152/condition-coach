@@ -2047,8 +2047,8 @@ function cc2Context(prompt) {
     text: t, pains: pains, maxPain: maxPain, prevRpe: prevRpe, actualRpe: actualRpe,
     soreness: soreness, learning: learning, painStage: painStage, painCap: painCap,
     targetMinutes: targetM ? Number(targetM[1]) : null,
-    noEquipment: /도구 없음|장비 없음|장비 없이|맨몸만|도구 없이/.test(t),
-    smallSpace: /공간 좁|좁은 공간|제자리/.test(t),
+    noEquipment: /장비 없음|장비 없이|맨몸만|도구 없이/.test(t),
+    smallSpace: /공간 좁|좁은 공간/.test(t),
     lowImpact: /점프 어려움|점프 없이|저충격|이동 어려움/.test(t)
   };
 }
