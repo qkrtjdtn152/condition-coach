@@ -18,7 +18,7 @@ function buildWeeklyAwarePrompt(prompt, mode) { const p = String(prompt || ''); 
     }
 
     const sessionKey = buildSharedSessionKey(prompt, mode);
-    const cacheKey = "v46" + `${mode}::${sessionKey}`;
+    const cacheKey = "v76" + `${mode}::${sessionKey}`;
     const cached = getCoachCache(cacheKey);
     if (cached) {
       res.setHeader('X-Coach-Cache', 'HIT');
@@ -2198,3 +2198,25 @@ var MAIN=[ex('덤벨 루마니안 데드리프트(경량)','3','8회','6.5',12,'
 var AUX=[ex('카프 레이즈','3','12회','6',6,'종아리·아킬레스 조직 내성을 키워 반복 점프와 착지를 버티기 위해서야.','엄지발가락 쪽으로 끝까지 올라가 천천히 내려와.'),ex('데드버그','2','각 8회','5',5,'몸통 강성을 키워 다이빙·착지 때 힘이 새지 않게 하기 위해서야.','갈비뼈를 내리고 허리가 뜨지 않게 팔·다리를 뻗어.')];
 function guard(data){if(!data||!Array.isArray(data.blocks))return data;var main=null,aux=null;data.blocks.forEach(function(b){var t=String(b.title||b.name||b.type||'');if(/메인/.test(t))main=b;if(/보조|액세서리/.test(t))aux=b});if(!main){main={title:'메인운동',exercises:[]};data.blocks.splice(Math.min(1,data.blocks.length),0,main)}var names={};data.blocks.forEach(function(b){(b.exercises||[]).forEach(function(e){names[String(e.name||'').replace(/\s+/g,'')]=1})});for(var i=0;i<MAIN.length&&main.exercises.length<2;i++){if(!names[MAIN[i].name.replace(/\s+/g,'')])main.exercises.push(MAIN[i])}if(aux){for(var j=0;j<AUX.length&&aux.exercises.length<2;j++){if(!names[AUX[j].name.replace(/\s+/g,'')])aux.exercises.push(AUX[j])}}data.totalMinutes=data.blocks.reduce(function(a,b){return a+(b.exercises||[]).reduce(function(x,e){return x+(Number(e.minutes)||0)},0)},0);return data}
 var __orig3=buildStructuredPhysicalLocal;buildStructuredPhysicalLocal=function(prompt,reply,mode){var data=__orig3(prompt,reply,mode);return(mode==='physical'||mode==='daily')?guard(data):data};})();
+
+// Final session sanitation: notes/nutrition never enter exercise blocks; main never empty.
+(function(){var NOTE=/예상 RPE|예상 근육통|이번 주 목표|오늘 역할|중단 신호|영양|수면|허용 범위|MD[+-]?\d|완전 회복|다음 강한 날/;
+function cleanNote(s){return String(s||'').replace(/MD[+-]?\d+\s*(·|\([^)]*\))?/g,'').replace(/완전 회복/g,'비시즌 근력·파워 유지').replace(/예상 RPE\s*[0-4](?:\.\d)?/g,'예상 RPE 6.5~7.5').replace(/\s+/g,' ').trim()}
+function ex(name,sets,reps,rpe,minutes,reason,cue){return{name:name,sets:sets,reps:reps,dose:sets+'세트×'+reps,rpe:rpe,minutes:minutes,reason:reason,point:cue,cue:cue}}
+var MAIN=[ex('덤벨 루마니안 데드리프트(경량)','3','8회','6.5',12,'후면사슬 앵커 근력을 키워 점프·착지·첫 스텝의 힘 기반을 만들기 위해서야.','엉덩이를 뒤로 빼고 덤벨을 다리에 붙인 채 등 각도를 유지해.'),ex('한발 힙힌지 리치','3','각 8회','6',10,'편측 힙힌지와 골반 안정성을 키워 착지와 측면 이동을 버티기 위해서야.','골반 수평을 유지하고 지지발 전체로 바닥을 눌러.')];
+var AUX=[ex('카프 레이즈','3','12회','6',6,'종아리·아킬레스 조직 내성을 키워 반복 점프와 착지를 버티기 위해서야.','엄지발가락 쪽으로 끝까지 올라가 천천히 내려와.'),ex('데드버그','2','각 8회','5',5,'몸통 강성을 키워 다이빙·착지 때 힘이 새지 않게 하기 위해서야.','갈비뼈를 내리고 허리가 뜨지 않게 팔·다리를 뻗어.')];
+var COOL=[ex('호흡·전신 이완','1','3분','2',3,'훈련 후 긴장을 낮추고 회복으로 전환하기 위해서야.','길게 내쉬며 어깨와 갈비뼈의 긴장을 풀어.')];
+function sanitize(data){if(!data||!Array.isArray(data.blocks))return data;var notes=[];
+data.blocks.forEach(function(b){b.exercises=(b.exercises||[]).filter(function(e){if(e&&NOTE.test(String(e.name||''))){notes.push(cleanNote(e.name));return false}return !!e});['note','body','text'].forEach(function(k){if(b[k]&&NOTE.test(String(b[k]))){notes.push(cleanNote(b[k]));delete b[k]}})});
+var warm=null,main=null,aux=null,cool=null;data.blocks.forEach(function(b){var t=String(b.title||b.name||b.type||'');if(/워밍업|준비/.test(t))warm=b;if(/메인/.test(t))main=b;if(/보조|액세서리/.test(t))aux=b;if(/마무리|정리|쿨/.test(t))cool=b});
+if(main){var moved=main.exercises.filter(function(e){return /흉추|네발기기|몬스터 워크|캣카우|가동성|활성화/.test(e.name)});if(moved.length){main.exercises=main.exercises.filter(function(e){return moved.indexOf(e)<0});if(!warm){warm={title:'워밍업',exercises:[]};data.blocks.unshift(warm)}warm.exercises=warm.exercises.concat(moved)}}
+if(!main){main={title:'메인운동',exercises:[]};data.blocks.splice(warm?1:0,0,main)}if(!aux){aux={title:'보조·기능운동',exercises:[]};data.blocks.push(aux)}if(!cool){cool={title:'마무리',exercises:[]};data.blocks.push(cool)}
+var names={};data.blocks.forEach(function(b){b.exercises.forEach(function(e){names[String(e.name||'').replace(/\s+/g,'')]=1;if(!e.cue||/^(RPE\s*[\d.]+|소요시간\s*\d+분?)$/.test(String(e.cue).trim())){e.cue='통증 없이 일정한 속도로, 자세가 무너지면 세트를 멈춰.';e.point=e.cue}})});
+function fill(block,items,min){for(var i=0;i<items.length&&block.exercises.length<min;i++){if(!names[items[i].name.replace(/\s+/g,'')]){block.exercises.push(JSON.parse(JSON.stringify(items[i])));names[items[i].name.replace(/\s+/g,'')]=1}}}
+fill(main,MAIN,2);fill(aux,AUX,2);fill(cool,COOL,1);
+var gn=(Array.isArray(data.guidanceNotes)?data.guidanceNotes:[]).concat(notes).flatMap(function(s){return String(s||'').split(/\n|(?=오늘 예상 RPE)|(?=이번 주 목표)|(?=오늘 역할)|(?=중단 신호)/)}).map(cleanNote).filter(function(s){return s&&!/영양/.test(s)});
+data.guidanceNotes=Array.from(new Set(gn)).slice(0,4);
+if(data.expectedRpe!=null&&Number(data.expectedRpe)<5)data.expectedRpe=7;
+data.totalMinutes=data.blocks.reduce(function(a,b){return a+b.exercises.reduce(function(x,e){return x+(Number(e.minutes)||0)},0)},0);return data}
+var __origFinal=buildStructuredPhysicalLocal;buildStructuredPhysicalLocal=function(prompt,reply,mode){return sanitize(__origFinal(prompt,reply,mode))};
+if(typeof formatPhysicalTextLocal==='function'){var __origFmt=formatPhysicalTextLocal;formatPhysicalTextLocal=function(data){sanitize(data);return String(__origFmt(data)||'').split('\n').filter(function(line){return !/^영양/.test(line.trim())}).map(cleanNote).join('\n')}}})();
