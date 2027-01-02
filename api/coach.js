@@ -18,7 +18,7 @@ function buildWeeklyAwarePrompt(prompt, mode) { const p = String(prompt || ''); 
     }
 
     const sessionKey = buildSharedSessionKey(prompt, mode);
-    const cacheKey = "v4:" + `${mode}::${sessionKey}`;
+    const cacheKey = "v45" + `${mode}::${sessionKey}`;
     const cached = getCoachCache(cacheKey);
     if (cached) {
       res.setHeader('X-Coach-Cache', 'HIT');
