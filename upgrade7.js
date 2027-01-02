@@ -11,7 +11,7 @@ function db(){var out={records:[]};try{for(var i=0;i<localStorage.length;i++){va
 function arr(x){return Array.isArray(x)?x:[]}
 function num(x){var n=Number(x);return isFinite(n)?n:null}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
-function isGK(){var p=(window.state&&window.state.profile)||db().profile||{};return /GK|goalkeeper/i.test(String(p.position||p.pos||''))||document.body.innerText.slice(0,4000).indexOf('골키퍼')>=0}
+function isGK(){var p=(window.state&&window.state.profile)||db().profile||{};return /GK|goalkeeper/i.test(String(p.position||p.pos||''))||document.body.innerText.slice(0,4000).indexOf('골키퍼')>=0||document.body.innerText.slice(0,4000).indexOf('GK')>=0}
 function morning(){var r=arr(db().records).filter(function(x){return x.checkType!=='evening'});r.sort(function(a,b){return String(a.date||'').localeCompare(String(b.date||''))});var t=r.filter(function(x){return x.date===today()});return{all:r,cur:t[t.length-1]||r[r.length-1]||null}}
 function recentLoad(){var s=0,c=0;morning().all.slice(-7).forEach(function(r){var v=num(r.sessionLoad)||((num(r.rpe)||0)*(num(r.duration)||0));if(v){s+=v;c++}});return{sum:Math.round(s),days:c}}
 function painInfo(){var logs=arr(db().painLogs);if(!logs.length)return{max:null,text:'통증 기록 없음(임의값 사용 금지)'};var last=logs[logs.length-1],vals=[],mx=null;Object.keys(last||{}).forEach(function(k){if(/knee|calf|ankle|hip|shoulder|wrist/i.test(k)){var v=num(last[k]);if(v!=null){vals.push(k+' '+v);mx=mx==null?v:Math.max(mx,v)}}});return{max:mx,text:vals.length?vals.join(', '):'최근 통증 기록 있음(수치 미확인)'}}
