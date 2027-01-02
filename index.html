@@ -2540,3 +2540,37 @@ window.syncNow=async function(){if(running){queued=true;return;}running=true;try
 setTimeout(function(){try{window.syncNow();}catch(e){}},900);
 setTimeout(function(){try{window.syncNow();}catch(e){}},3500);
 }catch(e){}})();</script>
+<script>/*동기화 복구3: 백업 맵까지 읽고, UTC 날짜 등으로 어제 날짜에 저장됐지만 오늘 저장된 아침 체크는 오늘 기록으로 복구한다(어제 기록은 그대로 둔다).*/
+(function(){try{if(window.__ccSyncFix3)return;window.__ccSyncFix3=1;
+var first=true,running=false,queued=false;
+function normDate(s){var m=String(s||'').match(/(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})/);return m?m[1]+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[3]).padStart(2,'0'):null;}
+function ts(r){var v=r&&(r.updatedAt||r.updated_at||r.savedAt||r.ts||r.createdAt),n=Number(v);if(n>100000000000)return n;var d=Date.parse(v);return isNaN(d)?0:d;}
+function mergeRec(a,b){if(!a)return b;if(!b)return a;var newer=ts(b)>=ts(a)?b:a,older=newer===b?a:b,out={},k;for(k in older)out[k]=older[k];for(k in newer){var v=newer[k];if(v===null||v===undefined||v==='')continue;if(['sleep','fatigue','freshness','muscle','muscleState','energy','stress','calm','mood','score'].indexOf(k)>=0&&!(Number(v)>0))continue;out[k]=v;}return out;}
+async function recover(){
+if(typeof db==='undefined')return false;
+var map={};
+function collect(list){(list||[]).forEach(function(r){if(!r)return;var d=normDate(r.date);if(!d)return;var rec=Object.assign({},r,{date:d});var k=d+'|'+(rec.checkType||'morning');map[k]=mergeRec(map[k],rec);});}
+collect(db.records);
+try{var bk=JSON.parse(localStorage.getItem('cc_morning_backup_v1')||'null');if(bk)collect([{date:bk.date,checkType:'morning',sleep:bk.sleep,freshness:bk.freshness,muscle:bk.muscle,calm:bk.calm,mood:bk.mood,fatigue:bk.freshness,energy:bk.muscle,stress:bk.calm,updatedAt:bk.ts||0}]);}catch(e){}
+try{var bm=JSON.parse(localStorage.getItem('condition-coach-morning-backup-v1')||'null');if(bm)Object.keys(bm).forEach(function(d){var r=bm[d];if(r)collect([Object.assign({},r,{date:r.date||d,checkType:r.checkType||'morning'})]);});}catch(e){}
+var canCloud=(typeof sb!=='undefined'&&sb&&typeof state!=='undefined'&&state.user);
+if(canCloud){var res=await sb.from('condition_records').select('date,check_type,payload,updated_at').eq('user_id',state.user.id);
+if(!res.error&&res.data)res.data.forEach(function(row){if(row.check_type==='meta'){var snap=row.payload&&row.payload.__snapshot;if(snap){if(snap.db)collect(snap.db.records);collect(snap.records);}}else if(row.payload)collect([Object.assign({},row.payload,{date:row.payload.date||row.date,checkType:row.payload.checkType||row.check_type})]);});}
+var arr=Object.keys(map).map(function(k){return map[k];});
+try{var t=getLocalDateStr(0),y=getLocalDateStr(-1),tm=getLocalDateStr(1);var hasToday=arr.some(function(r){return r.date===t&&(r.checkType||'morning')==='morning'&&Number(r.sleep)>0;});
+if(!hasToday){var start=Date.parse(t+'T00:00:00+09:00'),end=start+86400000;var cand=arr.find(function(r){return (r.date===y||r.date===tm)&&(r.checkType||'morning')==='morning'&&Number(r.sleep)>0&&ts(r)>=start&&ts(r)<end;});
+if(cand)arr.push(Object.assign({},cand,{date:t,checkType:'morning'}));}}catch(e){}
+db.records=arr.sort(function(a,b){return String(b.date).localeCompare(String(a.date));});
+var today=null;try{var tt=getLocalDateStr(0);today=db.records.find(function(r){return r.date===tt&&(r.checkType||'morning')==='morning'&&Number(r.sleep)>0;});}catch(e){}
+if(today&&typeof state!=='undefined'){state.sleep=today.sleep;state.fatigue=today.fatigue!=null?today.fatigue:today.freshness;state.energy=today.energy!=null?today.energy:today.muscle;state.stress=today.stress!=null?today.stress:today.calm;if(today.mood!=null)state.mood=today.mood;state.freshness=today.freshness;state.muscle=today.muscle;state.calm=today.calm;state.morningDone=true;}
+try{saveDB();}catch(e){}
+try{render();}catch(e){}
+if(first){first=false;if(today)Array.prototype.slice.call(document.querySelectorAll('button')).forEach(function(b){if(b.textContent.trim()==='나중에')b.click();});}
+return canCloud;}
+async function push(){var rows=db.records.filter(function(r){return normDate(r.date);}).map(function(r){return{user_id:state.user.id,date:r.date,check_type:r.checkType||'morning',payload:r,updated_at:new Date().toISOString()};});
+if(rows.length)await sb.from('condition_records').upsert(rows,{onConflict:'user_id,date,check_type'});
+await sb.from('condition_records').upsert({user_id:state.user.id,date:'1970-01-01',check_type:'meta',payload:{__snapshot:{db:db,at:Date.now()}},updated_at:new Date().toISOString()},{onConflict:'user_id,date,check_type'});}
+window.syncNow=async function(){if(running){queued=true;return;}running=true;try{var can=await recover();if(can)await push();try{updateSyncBadge('동기화 완료','ok');}catch(e){}}catch(e){console.warn('[syncFix3]',e);}finally{running=false;if(queued){queued=false;window.syncNow();}}};
+setTimeout(function(){try{window.syncNow();}catch(e){}},900);
+setTimeout(function(){try{window.syncNow();}catch(e){}},3500);
+}catch(e){}})();</script>
