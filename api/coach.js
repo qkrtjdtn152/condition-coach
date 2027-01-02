@@ -2164,3 +2164,17 @@ if(typeof formatPhysicalTextLocal==='function'){var __origFormat=formatPhysicalT
 var __origReview=buildUpgrade7Review;
 buildUpgrade7Review=function(prompt,mode){var base=__origReview(prompt,mode);if(mode!=='physical'&&mode!=='daily')return base;return base+'[서버 검수 — 세션 카드 구조]\n종목명과 용량(세트×회/초/걸음)은 반드시 같은 종목 안에 함께 써라. 세트·횟수·시간만 있는 줄을 별도 종목으로 만들지 마라. 같은 종목을 이름 카드와 용량 카드로 중복하지 마라. 바퀴×분 같은 표기를 만들지 말고 소요 시간은 minutes로만 분리하라. 네발기기 흉추 회전·밴드 몬스터 워크 같은 가동성·활성화는 워밍업/준비에 두고, 메인운동에는 앵커 근력·파워·편측·후면사슬 자극을 넣어라. 비시즌 메인 세션이 준비 운동 위주로 약해지면 보완하라(통증·낮은 점수·회복일 예외). 종목 이유와 포인트는 그 종목의 실제 목적·수행 큐로 쓰고 같은 문장을 반복하지 마라.\n\n'};
 })();
+
+// Weak-session guard: never ship an empty main block in offseason strength sessions.
+(function(){
+function ex(name,sets,reps,rpe,minutes,reason,cue){return{name:name,sets:sets,reps:reps,dose:sets+'세트×'+reps,rpe:rpe,minutes:minutes,reason:reason,point:cue,cue:cue}}
+var MAIN=[ex('덤벨 루마니안 데드리프트(경량)','3','8회','6.5',12,'후면사슬 앵커 근력을 키워 점프·착지·첫 스텝의 힘 기반을 만들기 위해서야.','엉덩이를 뒤로 빼고 덤벨을 다리에 붙인 채 등 각도를 유지해.'),ex('한발 힙힌지 리치','3','각 8회','6',10,'편측 힙힌지와 골반 안정성을 키워 착지와 측면 이동을 버티기 위해서야.','골반 수평을 유지하고 지지발 전체로 바닥을 눌러.')];
+var AUX=[ex('카프 레이즈','3','12회','6',6,'종아리·아킬레스 조직 내성을 키워 반복 점프와 착지를 버티기 위해서야.','엄지발가락 쪽으로 끝까지 올라가 천천히 내려와.'),ex('데드버그','2','각 8회','5',5,'몸통 강성을 키워 다이빙·착지 때 힘이 새지 않게 하기 위해서야.','갈비뼈를 내리고 허리가 뜨지 않게 팔·다리를 뻗어.')];
+function guard(data,prompt){if(!data||!Array.isArray(data.blocks))return data;var p=String(prompt||'');if(/오늘 역할[^\n]*(회복|휴식)|회복일|휴식일/.test(p))return data;
+var main=null,aux=null;data.blocks.forEach(function(b){var t=String(b.title||b.name||b.type||'');if(/메인/.test(t))main=b;if(/보조|액세서리/.test(t))aux=b});
+if(!main){main={title:'메인운동',exercises:[]};data.blocks.splice(Math.min(1,data.blocks.length),0,main)}
+var names={};data.blocks.forEach(function(b){(b.exercises||[]).forEach(function(e){names[String(e.name||'').replace(/\s+/g,'')]=1;if(!e.cue||/^RPE\s*[\d.]+$/i.test(String(e.cue).trim())||/^[\d\s·]+$/.test(String(e.cue).trim())){e.cue='통증 없이 일정한 속도로, 자세가 무너지면 세트를 멈춰.';e.point=e.cue}})});
+for(var i=0;i<MAIN.length&&main.exercises.length<2;i++){if(!names[MAIN[i].name.replace(/\s+/g,'')])main.exercises.push(MAIN[i])}
+if(aux){for(var j=0;j<AUX.length&&aux.exercises.length<2;j++){if(!names[AUX[j].name.replace(/\s+/g,'')])aux.exercises.push(AUX[j])}}
+data.totalMinutes=data.blocks.reduce(function(a,b){return a+(b.exercises||[]).reduce(function(x,e){return x+(Number(e.minutes)||0)},0)},0);return data}
+var __orig=buildStructuredPhysicalLocal;buildStructuredPhysicalLocal=function(prompt,reply,mode){var data=__orig(prompt,reply,mode);return(mode==='physical'||mode==='daily')?guard(data,prompt):data};})();
