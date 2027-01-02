@@ -2559,4 +2559,4 @@ body{background-color:var(--cc-bg)!important;color:var(--cc-ink)!important}
 <style>/*dark toast pill is light, so its text is dark*/html.dark-theme #app .app-toast,html.dark-theme #app .app-toast *{color:#0f172a!important;-webkit-text-fill-color:#0f172a!important}</style>
 <style>@media(prefers-color-scheme:dark){html:not(.light-theme) #app .app-toast,html:not(.light-theme) #app .app-toast *{color:#0f172a!important;-webkit-text-fill-color:#0f172a!important}}</style>
 <script>/*처방-반응 학습 연결: 저장된 이전 prediction을 다음 프롬프트에 포함*/(function(){try{if(window.__ccPredLink)return;window.__ccPredLink=1;var o=buildPhysicalPrompt;buildPhysicalPrompt=function(){var p=o();try{var d=(typeof db!=='undefined'&&db&&db.lastPhysicalData)||null;var pr=d&&d.prediction;if(pr)p+='\n[이전 처방 예측] 예상 RPE '+(pr.expectedRpe!=null?pr.expectedRpe:'')+', 예상 근육통 '+(pr.expectedSoreness||'')+', 자극 '+((pr.stimulus||[]).join('/')||'')+', 조정 기준 '+(pr.adjustRule||'');}catch(e){}return p;};}catch(e){}})();</script>
-<script src="/upgrade7.js?v=11"></script>
+<script src="/upgrade7.js?v=12"></script>
