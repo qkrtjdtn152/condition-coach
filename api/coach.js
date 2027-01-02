@@ -18,7 +18,7 @@ function buildWeeklyAwarePrompt(prompt, mode) { const p = String(prompt || ''); 
     }
 
     const sessionKey = buildSharedSessionKey(prompt, mode);
-    const cacheKey = "v3:" + `${mode}::${sessionKey}`;
+    const cacheKey = "v4:" + `${mode}::${sessionKey}`;
     const cached = getCoachCache(cacheKey);
     if (cached) {
       res.setHeader('X-Coach-Cache', 'HIT');
@@ -2020,4 +2020,115 @@ const __origBuildStructuredPhysicalLocalQuality = buildStructuredPhysicalLocal;
 buildStructuredPhysicalLocal = function (prompt, reply, mode) {
   const data = __origBuildStructuredPhysicalLocalQuality(prompt, reply, mode);
   return (mode === 'physical' || mode === 'daily') ? ccqApplyQuality(data, prompt) : data;
+};
+/* 처방-반응 학습 + 통증·힘줄 24시간 사다리 + 상황별 압축·대체. 기존 입력만 재활용한다. */
+function cc2Context(prompt) {
+  const t = ccqOriginalPrompt(prompt);
+  const pains = parsePainLevelsFromPrompt(t);
+  const maxPain = pains.reduce(function (a, p) { return Math.max(a, p.level || 0); }, 0);
+  const prevM = t.match(/\[이전 처방 예측\][^\n]*예상 RPE\s*(\d+(?:\.\d+)?)/);
+  const actualM = t.match(/어제 운동 후 RPE\s*(\d+(?:\.\d+)?)/) || t.match(/운동 후 RPE\s*(\d+(?:\.\d+)?)/);
+  const soreM = t.match(/근육통[^0-9]{0,12}([1-5])(?:\s*\/\s*5)?/);
+  const targetM = t.match(/목표 시간[^0-9]{0,12}(\d{2,3})\s*분/) || t.match(/(\d{2,3})\s*분\s*(?:세션|운동|목표)/);
+  const prevRpe = prevM ? Number(prevM[1]) : null;
+  const actualRpe = actualM ? Number(actualM[1]) : null;
+  const soreness = soreM ? Number(soreM[1]) : null;
+  let learning = 'none';
+  if (prevRpe !== null && actualRpe !== null) {
+    if (actualRpe >= prevRpe + 1 || (soreness !== null && soreness <= 2) || maxPain >= 3) learning = 'down';
+    else if (actualRpe <= prevRpe - 1 && (soreness === null || soreness >= 4) && maxPain < 2) learning = 'up';
+    else learning = 'keep';
+  } else if (actualRpe !== null || soreness !== null) learning = 'actual-only';
+  let painStage = '안정', painCap = null;
+  if (maxPain >= 5) { painStage = '높음·고부하 제외'; painCap = 5; }
+  else if (maxPain >= 3) { painStage = '중간·부하 축소'; painCap = 6; }
+  else if (maxPain >= 1) { painStage = '가벼움·등척성/경량'; painCap = 7; }
+  return {
+    text: t, pains: pains, maxPain: maxPain, prevRpe: prevRpe, actualRpe: actualRpe,
+    soreness: soreness, learning: learning, painStage: painStage, painCap: painCap,
+    targetMinutes: targetM ? Number(targetM[1]) : null,
+    noEquipment: /도구 없음|장비 없음|장비 없이|맨몸만|도구 없이/.test(t),
+    smallSpace: /공간 좁|좁은 공간|제자리/.test(t),
+    lowImpact: /점프 어려움|점프 없이|저충격|이동 어려움/.test(t)
+  };
+}
+function cc2DesignText(ctx) {
+  const lines = ['[처방-반응 학습·통증 사다리·압축 대체]'];
+  if (ctx.learning === 'up') lines.push('지난 반응 학습: 실제 RPE가 예상보다 쉬웠고 다음 날 반응이 좋았다. 같은 자극은 세트·반복·RPE 중 하나만 조금 올릴 후보로 두되, RPE 상한과 통증 안전선은 넘지 마라.');
+  else if (ctx.learning === 'down') lines.push('지난 반응 학습: 실제가 예상보다 힘들었거나 근육통·통증이 남았다. 같은 자극 허용량을 낮추고 세트나 강도를 줄여라.');
+  else if (ctx.learning === 'keep') lines.push('지난 반응 학습: 실제 반응이 예상과 비슷했다. 같은 자극을 유지하며 품질만 다듬어라.');
+  else lines.push('지난 반응 학습: 비교할 이전 예측이 충분하지 않다. 없는 반응을 지어내지 말고, 이번 처방의 예상 RPE·예상 근육통·자극·조정 기준을 구조화 데이터에 남겨 다음에 비교하라.');
+  if (ctx.maxPain > 0) lines.push('통증·힘줄 24시간 사다리: 현재 단계는 "' + ctx.painStage + '"이다. 가벼운 통증은 등척성·경량 강화와 중단 기준을 함께 주고, 중간 통증은 부하를 줄이고 점프·고강도를 제한하며, 높은 통증은 고부하를 제외하고 의료진 확인을 안내하라. 다음 날 통증이 늘면 한 단계 내리고, 안정되거나 줄면 통증 없는 범위에서 조금씩 올려라. 날카로운 통증·붓기·저림·힘 빠짐이면 중단하라.');
+  else lines.push('통증·힘줄 24시간 사다리: 현재 통증 신호가 없으면 불필요한 경고를 길게 쓰지 마라. 다만 다음 날 통증이 늘면 한 단계 내리는 기준은 유지하라.');
+  if (ctx.targetMinutes && ctx.targetMinutes <= 35) lines.push('상황 압축: 목표 시간이 ' + ctx.targetMinutes + '분으로 짧다. 세션 목적은 유지하되 메인·보조 핵심만 남기고 종목과 세트를 압축하라.');
+  if (ctx.noEquipment || ctx.smallSpace || ctx.lowImpact) lines.push('상황 대체: 장비 없음/좁은 공간/점프 어려움 신호가 있으면 세션 전체를 같은 목적의 맨몸·제자리·저충격 버전으로 바꿔라.');
+  lines.push('선수 화면에는 지난 반응, 통증 단계, 압축·대체 여부를 각각 한 줄 이내로만 보여라. 긴 표를 만들지 마라.');
+  return lines.join('\n');
+}
+const __origBuildSeasonAwarePromptLearn = buildSeasonAwarePrompt;
+buildSeasonAwarePrompt = function (prompt, mode) {
+  const base = __origBuildSeasonAwarePromptLearn(prompt, mode);
+  if ((mode !== 'physical' && mode !== 'daily') || String(base).includes('[처방-반응 학습')) return base;
+  return base + '\n\n' + cc2DesignText(cc2Context(prompt));
+};
+function cc2Apply(data, prompt) {
+  try {
+    if (!data || !Array.isArray(data.blocks)) return data;
+    const ctx = cc2Context(prompt);
+    const notes = [];
+    let compressed = false, substituted = false;
+    if (ctx.targetMinutes && ctx.targetMinutes <= 35) {
+      compressed = true;
+      data.blocks.forEach(function (block) {
+        const keep = /메인/.test(String(block.title || '')) ? 3 : 2;
+        block.exercises = (block.exercises || []).slice(0, keep);
+        block.exercises.forEach(function (ex) { ex.sets = Math.min(Number(ex.sets) || 2, 2); });
+      });
+    }
+    const all = [];
+    data.blocks.forEach(function (block) { (block.exercises || []).forEach(function (ex) { if (ex && ex.name) all.push(ex); }); });
+    all.forEach(function (ex) {
+      if (ctx.painCap) ex.rpe = Math.min(Number(ex.rpe) || ctx.painCap, ctx.painCap);
+      if (ctx.learning === 'down') ex.rpe = Math.max(4, Math.round(((Number(ex.rpe) || 7) - 0.5) * 2) / 2);
+      if (ctx.maxPain >= 3 && /점프|바운드|홉|플라이오|스프린트/.test(String(ex.name))) {
+        ex.sets = 1; ex.reps = '가볍게 3회';
+        ex.cue = String(ex.cue || '') + ' 통증이 늘면 바로 중단하고 다음 날 한 단계 낮춰요.';
+      }
+      if (ctx.noEquipment || ctx.smallSpace || ctx.lowImpact) {
+        substituted = true;
+        ex.equipment = '맨몸';
+        if (!ex.alternative) ex.alternative = '제자리 맨몸 버전으로 같은 목적 유지';
+        if (/점프|바운드|홉/.test(String(ex.name))) ex.cue = String(ex.cue || '') + ' 점프 대신 제자리에서 빠르게 밀고 착지는 고정해요.';
+      }
+    });
+    const stimulus = data.coachingQuality && data.coachingQuality.stimulus ? Object.keys(data.coachingQuality.stimulus) : [];
+    const expectedRpe = all.reduce(function (a, ex) { return Math.max(a, Number(ex.rpe) || 0); }, 0) || null;
+    data.prediction = {
+      expectedRpe: expectedRpe,
+      expectedSoreness: stimulus.includes('햄스트링') ? '햄스트링·엉덩이 가벼운 뻐근함' : (stimulus.includes('근력') ? '하체 가벼운 뻐근함' : '전신 가벼운 피로'),
+      stimulus: stimulus,
+      adjustRule: '실제 RPE가 예상보다 1 이상 높거나 다음 날 근육통·통증이 남으면 같은 자극을 낮추고, 1 이상 낮고 반응이 좋으면 하나만 조금 올린다',
+      painStage: ctx.painStage,
+      targetMinutes: ctx.targetMinutes,
+      compressed: compressed,
+      substituted: substituted
+    };
+    if (ctx.learning === 'up') notes.push('지난 반응을 보고 오늘은 같은 자극을 조금 올릴 수 있게 잡았어요.');
+    else if (ctx.learning === 'down') notes.push('지난 반응을 보고 오늘은 같은 자극 허용량을 낮췄어요.');
+    else if (ctx.learning === 'keep') notes.push('지난 반응을 보고 오늘은 같은 자극을 유지했어요.');
+    if (ctx.maxPain > 0) notes.push('통증 단계: ' + ctx.painStage + ' · 다음 날 통증이 늘면 한 단계 낮춰요.');
+    if (compressed) notes.push(ctx.targetMinutes + '분 압축 버전으로 핵심만 남겼어요.');
+    if (substituted) notes.push('장비 없이 같은 목적을 유지하는 버전이에요.');
+    if (expectedRpe) notes.push('오늘 예상 RPE ' + expectedRpe + ' · 예상 근육통: ' + data.prediction.expectedSoreness + '.');
+    if (notes.length) data.coachNote = notes.join('\n') + (data.coachNote ? '\n' + data.coachNote : '');
+    data.totalMinutes = data.blocks.reduce(function (sum, block) {
+      return sum + (block.exercises || []).reduce(function (a, ex) { return a + (Number(ex.minutes) || 0); }, 0);
+    }, 0);
+    return data;
+  } catch (e) { return data; }
+}
+const __origBuildStructuredPhysicalLocalLearn = buildStructuredPhysicalLocal;
+buildStructuredPhysicalLocal = function (prompt, reply, mode) {
+  const data = __origBuildStructuredPhysicalLocalLearn(prompt, reply, mode);
+  return (mode === 'physical' || mode === 'daily') ? cc2Apply(data, prompt) : data;
 };
