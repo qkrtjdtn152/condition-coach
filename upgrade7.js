@@ -7,12 +7,12 @@ function store(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e)
 function save(s){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function plusDays(n){var d=new Date();d.setDate(d.getDate()+n);return (d.getMonth()+1)+'/'+d.getDate()}
-function db(){if(window.db)return window.db;try{return JSON.parse(localStorage.getItem('cc_db_v2')||'{}')}catch(e){return{}}}
+function db(){var out={records:[]};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k===KEY)continue;var v;try{v=JSON.parse(localStorage.getItem(k))}catch(e){continue}if(v&&Array.isArray(v.records)&&v.records.length>=out.records.length)out=v;if(v&&Array.isArray(v.predictions)&&!out.predictions)out.predictions=v.predictions;if(v&&Array.isArray(v.coachPlans)&&!out.coachPlans)out.coachPlans=v.coachPlans;if(v&&Array.isArray(v.painLogs)&&!out.painLogs)out.painLogs=v.painLogs}}catch(e){}return out}
 function arr(x){return Array.isArray(x)?x:[]}
 function num(x){var n=Number(x);return isFinite(n)?n:null}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function isGK(){var p=(window.state&&window.state.profile)||db().profile||{};return /GK|goalkeeper/i.test(String(p.position||p.pos||''))||document.body.innerText.slice(0,4000).indexOf('골키퍼')>=0}
-function morning(){var r=arr(db().records).slice();r.sort(function(a,b){return String(a.date||'').localeCompare(String(b.date||''))});var t=r.filter(function(x){return x.date===today()});return{all:r,cur:t[t.length-1]||r[r.length-1]||null}}
+function morning(){var r=arr(db().records).filter(function(x){return x.checkType!=='evening'});r.sort(function(a,b){return String(a.date||'').localeCompare(String(b.date||''))});var t=r.filter(function(x){return x.date===today()});return{all:r,cur:t[t.length-1]||r[r.length-1]||null}}
 function recentLoad(){var s=0,c=0;morning().all.slice(-7).forEach(function(r){var v=num(r.sessionLoad)||((num(r.rpe)||0)*(num(r.duration)||0));if(v){s+=v;c++}});return{sum:Math.round(s),days:c}}
 function painInfo(){var logs=arr(db().painLogs);if(!logs.length)return{max:null,text:'통증 기록 없음(임의값 사용 금지)'};var last=logs[logs.length-1],vals=[],mx=null;Object.keys(last||{}).forEach(function(k){if(/knee|calf|ankle|hip|shoulder|wrist/i.test(k)){var v=num(last[k]);if(v!=null){vals.push(k+' '+v);mx=mx==null?v:Math.max(mx,v)}}});return{max:mx,text:vals.length?vals.join(', '):'최근 통증 기록 있음(수치 미확인)'}}
 function lastPrediction(){var p=arr(db().predictions).filter(function(x){return x&&x.outcome});var l=p[p.length-1];if(!l)return null;var d=(num(l.outcome.actualRpe)!=null&&num(l.expectedRpe)!=null)?Math.round((l.outcome.actualRpe-l.expectedRpe)*10)/10:null;return{diff:d,readiness:num(l.outcome.nextMorningReadiness)}}
@@ -20,7 +20,7 @@ function exposure(){var s=store();return(s.exposure&&s.exposure.date===today())?
 function warmup(){var s=store();return(s.warmup&&s.warmup.date===today())?s.warmup.value:''}
 function tests(){return arr(store().tests)}
 function model(){var m=morning(),c=m.cur||{},load=recentLoad(),pain=painInfo(),pred=lastPrediction();
-var sleep=num(c.sleepQuality),fat=num(c.fatigue),sore=num(c.soreness),stress=num(c.stress),score=num(c.score);
+var sleep=num(c.sleep)!=null?num(c.sleep):num(c.sleepQuality),fat=num(c.freshness)!=null?6-num(c.freshness):num(c.fatigue),sore=num(c.muscle)!=null?6-num(c.muscle):num(c.soreness),stress=num(c.calm)!=null?6-num(c.calm):num(c.stress),score=num(c.readinessScore)!=null?num(c.readinessScore):num(c.score);
 var sleepDebt=sleep==null?'기준선 만드는 중':(sleep<=2?'높음':sleep===3?'보통':'낮음');
 var neural=(fat==null||stress==null)?'기준선 만드는 중':((fat>=4||stress>=4)?'높음':(fat===3||stress===3)?'보통':'낮음');
 var tissue=(sore==null&&pain.max==null)?'기준선 만드는 중':(((sore||0)>=4||(pain.max||0)>=4)?'높음':((sore||0)===3||(pain.max||0)>=2)?'보통':'낮음');
@@ -60,7 +60,7 @@ if(wu)lines.push('워밍업 후 몸 상태: '+wu);
 lines.push('실행 기준: 파워·점프는 속도·착지 품질이 떨어지면 중단. 부상 확률 숫자·카메라 분석·HRV 단독 취소 금지. 종목 교체 시 이유 명시.');
 if(kind==='nutrition')lines.push('영양 실행: 단백질 끼니 분배, 카페인 컷오프, 수분·전해질, 훈련/경기일 식사 타임라인, 보충제 도핑 체크(제3자 인증·성분표), 수면 나쁜 날 낮잠·카페인·취침 전 행동을 짧게 행동 단위로. 체중 없으면 총량 지어내지 말고 음식 환산·비율로.');
 return lines.join('\n')}
-function shareText(){var md=model(),dc=decision(),rec=morning().all.slice(-7);var scores=rec.map(function(r){return(r.date||'')+' '+(r.score==null?'-':r.score)}).join(', ');
+function shareText(){var md=model(),dc=decision(),rec=morning().all.slice(-7);var scores=rec.map(function(r){return(r.date||'')+' '+(r.readinessScore==null?(r.score==null?'-':r.score):r.readinessScore)}).join(', ');
 return ['[코치·피지오 공유 리포트]','주간 부하(최근 7일 기록 합): '+md.load.sum+' (기록 '+md.load.days+'일)','아침 점수 흐름: '+(scores||'기록 없음'),'통증 흐름: '+md.pain.text,'처방-반응: '+(md.pred?('예상 대비 실제 RPE 차이 '+(md.pred.diff==null?'미확인':md.pred.diff)+', 다음날 준비도 '+(md.pred.readiness==null?'미확인':md.pred.readiness)):'기록 부족 — 기준선 만드는 중'),'상태 모델 핵심: '+md.line+' ('+md.axes.map(function(a){return a[0]+' '+a[1]}).join(', ')+')',abilityLine(),'결정 로그: 강도 '+dc.direction+' / 뺀 자극 '+dc.removed+' / 지난 반응: '+dc.reaction+' / 노출: '+dc.exposure,'다음 주 방향: 다음 강한 날 '+dc.nextStrong+', 부족한 능력(○ 표시) 우선, 겹치는 자극 제거'].join('\n')}
 function panel(id,html){var d=document.createElement('div');d.id=id;d.setAttribute('style','margin:10px 0;padding:10px 12px;border:1px solid var(--border,#8884);border-radius:12px;background:var(--surface-sub,transparent);color:inherit;font-size:13px;line-height:1.55');d.innerHTML=html;return d}
 function chip(label,active,fn){var b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('style','margin:2px;padding:6px 10px;border-radius:999px;border:1px solid var(--border,#8886);background:'+(active?'var(--accent,#2563eb)':'transparent')+';color:'+(active?'#fff':'inherit')+';font-size:12px');b.onclick=fn;return b}
