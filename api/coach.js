@@ -26,7 +26,7 @@ function buildWeeklyAwarePrompt(prompt, mode) { const p = String(prompt || ''); 
     }
 
     const { systemInstruction, temperature, models } = getModeConfig(mode);
-    const effectivePrompt = (isPrescriptionMode(mode) ? buildWeeklyAwarePrompt(buildSeasonAwarePrompt(prompt, mode), mode) : (mode === 'nutrition' ? buildNutritionAwarePrompt(prompt) : prompt)) + '\n\n[흐름 반영] 프롬프트에 어제 세션 부위·체감 강도·최근 7일 훈련량과 컨디션, 반복 통증, 오늘 먹는 타이밍이 있으면 틀에 맞춰 나열하지 말고 필요한 만큼만 자연스럽게 녹여서 말해줘. 어제 강하게 한 부위는 오늘 또 밀지 말고 다른 부위나 회복 쪽으로 안내해줘. 같은 부위 통증이 반복되면 강도를 낮추고 통증 없는 범위의 가벼운 강화까지만 권해줘. 통증이 3일 이상 이어지거나 단계가 높으면 트레이너와 상의하고 필요하면 병원 상담 시점도 자연스럽게 넣어줘. 영양은 오늘 세션 여부와 시간을 반영해 훈련 전·후·취침 전 타이밍을 구체적으로 말하고 비시즌 맥락을 유지해줘.' + " [오늘 영양 목표] " + buildDailyNutritionNote(prompt, null) + " 영양 안내는 이 양·타이밍·메뉴를 오늘 값으로 삼아 짧게 1~2줄로 쓰고 어제와 같은 일반 문장을 반복하지 마라. 안내 문장(영양·수면·회복·허용 범위·중단 신호)은 운동 종목 줄로 쓰지 말고 종목 목록 뒤 안내로 분리하라. 종목 줄에는 실제 운동만 쓴다. 비시즌이면 점수와 통증이 허용할 때 가벼운 보강·모빌리티 위주로 끝내지 말고 주운동·보조 근력·단측/햄스트링·코어·컨디셔닝 중 오늘 목적에 맞는 블록을 충분히 채워 프로 선수 훈련 세션답게 구성하라. 종목 수와 강도는 고정하지 말고 코치가 판단하되 상한 안에서는 도전적으로 처방하라.";
+    const effectivePrompt = buildUpgrade7Review(prompt, mode) + ((isPrescriptionMode(mode) ? buildWeeklyAwarePrompt(buildSeasonAwarePrompt(prompt, mode), mode) : (mode === 'nutrition' ? buildNutritionAwarePrompt(prompt) : prompt)) + '\n\n[흐름 반영] 프롬프트에 어제 세션 부위·체감 강도·최근 7일 훈련량과 컨디션, 반복 통증, 오늘 먹는 타이밍이 있으면 틀에 맞춰 나열하지 말고 필요한 만큼만 자연스럽게 녹여서 말해줘. 어제 강하게 한 부위는 오늘 또 밀지 말고 다른 부위나 회복 쪽으로 안내해줘. 같은 부위 통증이 반복되면 강도를 낮추고 통증 없는 범위의 가벼운 강화까지만 권해줘. 통증이 3일 이상 이어지거나 단계가 높으면 트레이너와 상의하고 필요하면 병원 상담 시점도 자연스럽게 넣어줘. 영양은 오늘 세션 여부와 시간을 반영해 훈련 전·후·취침 전 타이밍을 구체적으로 말하고 비시즌 맥락을 유지해줘.' + " [오늘 영양 목표] " + buildDailyNutritionNote(prompt, null) + " 영양 안내는 이 양·타이밍·메뉴를 오늘 값으로 삼아 짧게 1~2줄로 쓰고 어제와 같은 일반 문장을 반복하지 마라. 안내 문장(영양·수면·회복·허용 범위·중단 신호)은 운동 종목 줄로 쓰지 말고 종목 목록 뒤 안내로 분리하라. 종목 줄에는 실제 운동만 쓴다. 비시즌이면 점수와 통증이 허용할 때 가벼운 보강·모빌리티 위주로 끝내지 말고 주운동·보조 근력·단측/햄스트링·코어·컨디셔닝 중 오늘 목적에 맞는 블록을 충분히 채워 프로 선수 훈련 세션답게 구성하라. 종목 수와 강도는 고정하지 말고 코치가 판단하되 상한 안에서는 도전적으로 처방하라.";
     const retryableStatuses = [404, 429, 500, 502, 503];
     const callQueue = mode === 'physical'
       ? [...models, ...(models.includes('gemini-3.5-flash-lite') ? [] : ['gemini-3.5-flash-lite'])]
@@ -2132,3 +2132,11 @@ buildStructuredPhysicalLocal = function (prompt, reply, mode) {
   const data = __origBuildStructuredPhysicalLocalLearn(prompt, reply, mode);
   return (mode === 'physical' || mode === 'daily') ? cc2Apply(data, prompt) : data;
 };
+
+function buildUpgrade7Review(prompt, mode) {
+  const p = String(prompt || '');
+  if (!p.includes('[업그레이드 상태 모델')) return '';
+  const lines = ['[서버 검수 — 업그레이드 상태 모델]', '아래 상태 모델·결정 로그가 처방에 실제로 반영됐는지 검수하라. 오늘 처방을 바꾼 축과 뺀 자극을 다시 넣지 말고, 기존 아침 점수와 RPE 상한을 절대 넘기지 마라.', '팀 훈련·경기 노출이 있으면 겹치는 자극은 제거하고 부족한 자극만 채워라. GK 경기 미출전은 보강 후보, 경기 출전 후는 회복 우선으로 구분하라.', '능력 지도에서 ○인 능력을 우선하되 제한 축과 충돌하면 제한 축을 우선하라. 월간 테스트 입력이 없으면 값을 만들지 마라.', '파워·점프는 속도·착지 품질이 떨어지면 중단 기준을 명시하고, 종목 교체 시 이유를 밝혀라. 부상 확률 숫자·카메라 자세 분석·HRV 단독 취소는 금지한다.'];
+  if (mode === 'nutrition') lines.push('영양 검수: 단백질 끼니 분배, 카페인 컷오프, 수분·전해질, 식사 타임라인, 보충제 도핑 체크, 수면 나쁜 날 회복 액션을 행동 단위로 짧게 포함하라. 체중이 없으면 총량을 지어내지 말고 음식 환산·비율로 안내하라.');
+  return lines.join('\n') + '\n\n';
+}
