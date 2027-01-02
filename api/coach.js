@@ -904,7 +904,7 @@ function buildPainMicroLoadGuidance(prompt) {
   return `[통증 경량 강화·제외 기준] ${notes.join(' ')}`;
 }
 
-function buildNutritionAwarePrompt(prompt) { const seasonRule = isInSeasonPrompt(prompt) ? '시즌 중이므로 경기 일정에 맞는 표현만 사용해.' : '비시즌·전지훈련이므로 경기, 경기 전, MD 표현을 절대 쓰지 말고 훈련·회복 맥락으로만 써. 경기나 강한 훈련 전 같은 표현도 금지야.'; return [prompt, '[영양 맥락 규칙]', seasonRule, '식단 타이밍의 훈련 전·훈련 후·취침 전은 서로 다른 내용으로 써. 취침 전은 훈련 전 내용을 반복하지 말고 수면·회복 중심으로 카제인이나 그릭요거트 같은 가벼운 단백질과 과식 피하기를 안내해.', '[보충제 체크], [스포츠 영양], [식단 타이밍] 같은 대괄호 마커는 항목 내용 안에 넣지 마.'].join(String.fromCharCode(10)); } function buildWeeklyAwarePromptUnused(prompt, mode) {
+function buildNutritionAwarePrompt(prompt) { prompt=String(prompt||"")+" [오늘 영양 목표] "+buildDailyNutritionNote(prompt,null)+" 영양 안내는 이 양·타이밍·메뉴를 오늘 값으로 삼아 짧게 1~2줄로 쓰고 어제와 같은 일반 문장을 반복하지 마라. 안내 문장(영양·수면·회복·허용 범위·중단 신호)은 운동 종목 줄로 쓰지 말고 종목 목록 뒤 안내로 분리하라. 종목 줄에는 실제 운동만 쓴다. 비시즌이면 점수와 통증이 허용할 때 가벼운 보강·모빌리티 위주로 끝내지 말고 주운동·보조 근력·단측/햄스트링·코어·컨디셔닝 중 오늘 목적에 맞는 블록을 충분히 채워 프로 선수 훈련 세션답게 구성하라. 종목 수와 강도는 고정하지 말고 코치가 판단하되 상한 안에서는 도전적으로 처방하라."; const seasonRule = isInSeasonPrompt(prompt) ? '시즌 중이므로 경기 일정에 맞는 표현만 사용해.' : '비시즌·전지훈련이므로 경기, 경기 전, MD 표현을 절대 쓰지 말고 훈련·회복 맥락으로만 써. 경기나 강한 훈련 전 같은 표현도 금지야.'; return [prompt, '[영양 맥락 규칙]', seasonRule, '식단 타이밍의 훈련 전·훈련 후·취침 전은 서로 다른 내용으로 써. 취침 전은 훈련 전 내용을 반복하지 말고 수면·회복 중심으로 카제인이나 그릭요거트 같은 가벼운 단백질과 과식 피하기를 안내해.', '[보충제 체크], [스포츠 영양], [식단 타이밍] 같은 대괄호 마커는 항목 내용 안에 넣지 마.'].join(String.fromCharCode(10)); } function buildWeeklyAwarePromptUnused(prompt, mode) {
   const policy = computeUnifiedCoachPolicy(prompt);
   const roleFocus = buildRoleSpecificFocus(prompt);
   const hierarchyLine = '[시즌 강도 위계] 비시즌 강화기(최대) > 전지훈련(주차 기준·중간) > 시즌 중(경기 일정 연동) 순서로 유지하고, 포지션 특화(' + roleFocus + ')는 시즌과 무관하게 반영해.';
@@ -990,7 +990,29 @@ function containsBlockedExercise(lineOrText, blockedList) {
   const normText = normalizeNoSpace(lineOrText);
   return normText ? blockedList.filter((b) => normText.includes(b.norm)) : [];
 }
-function isExerciseCardLine(line) {
+
+function isGuidanceNoteLine(line){
+ const t=String(line||"").replace(/^[-*•0-9.) ]+/,"").trim(); if(!t)return false;
+ const head=t.split("|")[0];
+ return /(영양|수면|취침|식단|단백질|탄수화물|수분 ?섭취|보충제|회복 ?(안내|가이드|전략|체크)|허용 ?범위|중단 ?신호|주의 ?(사항|신호|점)|통증[^|]*(중단|멈추)|어지러|호흡 ?곤란|내일 ?체크|체크포인트)/.test(head)||/^(안내|참고|메모|코치 ?노트) ?[:：]/.test(t);
+}
+function buildDailyNutritionNote(prompt,policy){
+ const p=String(prompt||"");
+ const sm=p.match(/(오늘 ?점수|컨디션 ?점수|종합 ?점수|점수) ?[:：]? ?([0-9]{1,3})/); const score=sm?Number(sm[2]):null;
+ const mm=p.match(/MD ?([+-][0-9]+)?/i); const md=mm?(mm[1]?Number(mm[1]):0):null;
+ const dm=p.match(/([0-9]{4})-([0-9]{2})-([0-9]{2})/); const nk=new Date(Date.now()+9*3600*1000);
+ const y=dm?Number(dm[1]):nk.getUTCFullYear(),mo=dm?Number(dm[2]):nk.getUTCMonth()+1,d=dm?Number(dm[3]):nk.getUTCDate();
+ const dow=new Date(Date.UTC(y,mo-1,d)).getUTCDay(); const seed=Math.floor(Date.UTC(y,mo-1,d)/86400000);
+ const off=/비시즌/.test(p)||!!(policy&&policy.offPolicy); const maxRpe=policy&&policy.offPolicy?Number(policy.offPolicy.maxRpe||0):0;
+ let tier="mid"; if(md===1||(score!==null&&score<55))tier="recovery"; else if(md===-1||md===-2||(score!==null&&score>=75)||(off&&maxRpe>=8))tier="high";
+ const menus=["연어덮밥+미소된장국","소고기불고기+밥+시금치나물","닭가슴살카레+밥","참치김치찌개+계란말이+밥","돼지안심된장국+밥+두부조림","새우볶음밥+계란국","고등어구이+밥+콩나물국","소고기미역국+밥+닭가슴살구이","닭다리살간장조림+밥+브로콜리","두부스테이크+소고기덮밥"];
+ const snacks=["바나나 1개","떡 1개","고구마 1개","꿀토스트 1장","바나나 1개+우유 1컵","주먹밥 1개","베이글 반 개+잼"];
+ const menu=menus[Math.abs(seed+dow)%menus.length]; const snack=snacks[Math.abs(seed*3+dow)%snacks.length];
+ const plan=tier==="high"?{pre:"밥 1.5공기",post:"밥 2공기",protein:"닭가슴살 1팩+계란 2개",when:"훈련 2시간 전 식사, 30분 전 "+snack+", 훈련 후 60분 안에"}:tier==="recovery"?{pre:"밥 1공기",post:"밥 1.5공기",protein:"닭가슴살 1팩 또는 계란 3개",when:"훈련 2~3시간 전 가볍게, 훈련 후 90분 안에"}:{pre:"밥 1공기",post:"밥 1.5공기",protein:"닭가슴살 1팩+계란 1개",when:"훈련 2시간 전 식사, 훈련 후 60~90분 안에"};
+ const ctx=[score!==null?"점수 "+score:"",md!==null?"MD"+(md>0?"+"+md:md):"","일월화수목금토"[dow]+"요일"].filter(Boolean).join("·");
+ return "영양("+ctx+"): "+plan.when+" "+plan.post+"+"+plan.protein+" (예: "+menu+"). 훈련 전에는 "+plan.pre+" 기준으로 탄수를 채우세요.";
+}
+function isExerciseCardLine(line) { if(isGuidanceNoteLine(line))return false;
   const trimmed = String(line || '').trim();
   if (/^[-*•·]\s*/.test(trimmed) || /^\d+[.)]\s+/.test(trimmed)) return true;
   return trimmed.includes('|') && !/^(요약|주의사항|내일 체크 포인트)\s*:/.test(trimmed);
@@ -1256,7 +1278,7 @@ function calcExerciseMin(sets, reps, isCardio) {
   const explicit = String(reps || '').match(/(\d{1,3})\s*분/); if (explicit) return Math.max(1, Number(explicit[1])); return Math.max(3, Math.round(s * 2.2));
 }
 
-function buildStructuredPhysicalLocal(prompt, finalReply, mode) {
+function buildStructuredPhysicalLocal(prompt, finalReply, mode) { const guidanceNotes=[];
   const policy = computeUnifiedCoachPolicy(prompt);
   const baseWeights = parseBaseWeights(prompt);
   const unchecked = isMorningUncheckedPrompt(prompt);
@@ -1275,7 +1297,7 @@ function buildStructuredPhysicalLocal(prompt, finalReply, mode) {
   };
 
   for (const rawLine of String(finalReply || '').split(/\r?\n/)) {
-    const tr = rawLine.trim();
+    const tr = rawLine.trim(); if(isGuidanceNoteLine(tr)){const note=tr.replace(/^[-*• ]+/,"").split("|").join(" · ").trim(); if(note.length>8&&guidanceNotes.indexOf(note)<0)guidanceNotes.push(note); continue;}
     if (!tr || /^요약\s*:/i.test(tr) || /^근거\s*:/i.test(tr)) continue;
     if (/^(?:오늘의 판단|주의사항|내일 체크 포인트)/.test(tr)) { curBlock = null; curEx = null; continue; }
     if (isPhysicalBlockHeader(tr) || isWeeklySectionHeader(tr)) {
@@ -1328,7 +1350,7 @@ function buildStructuredPhysicalLocal(prompt, finalReply, mode) {
     intent: `${policy.sessionTitle} · ${policy.judgmentTone} · RPE ${policy.maxRpe || 6}`,
     blocks,
     totalMinutes,
-    coachNote: stripPlayerLeakage(painNotes.length ? painNotes.join(' ') : '운동 중 날카로운 통증이나 관절 뻐근함이 올라오면 즉시 중단해.', prompt)
+    coachNote: [stripPlayerLeakage(painNotes.length ? painNotes.join(' ') : '운동 중 날카로운 통증이나 관절 뻐근함이 올라오면 즉시 중단해.', prompt)].concat(guidanceNotes.filter(function(n){return !/영양|식단/.test(n);})).concat([buildDailyNutritionNote(prompt,policy)]).filter(Boolean).join(String.fromCharCode(10))
   };
 }
 

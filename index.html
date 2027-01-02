@@ -750,7 +750,7 @@
   if (!structuredData || !Array.isArray(structuredData.blocks) || !structuredData.blocks.length) return ''; structuredData = normalizeStructuredForDisplay(structuredData);
   var usedAlt = {}, todayPrefix = getLocalDateStr(0);
   var html = structuredData.blocks.map(function (blk, bIdx) {
-    var cards = (blk.exercises || []).map(function (ex, eIdx) {
+    var cards = (blk.exercises || []).filter(function(ex){return !isGuidanceItem(ex&&(ex.name||ex.title||""));}).map(function (ex, eIdx) {
       var exKey = todayPrefix + '_sd_' + bIdx + '_' + eIdx;
       var metaBase = (ex.sets ? (ex.sets + '바퀴×' + (ex.reps || '') + ' · ') : '') + 'RPE ' + (ex.rpe || '-') + (ex.minutes ? (' · ' + ex.minutes + '분') : '');
       var altObj = getNoEquipmentFallback(ex.name, metaBase, usedAlt, ex.alternative);
@@ -1403,9 +1403,11 @@
       return { name: parts[0] || '맨몸 대체 운동', meta: parts.slice(1).join(' · ') || 'RPE 4' };
     }
 
-    function extractExerciseCard(line) {
-      var raw = sanitizeCoachText(line).replace(/^\s*(?:[-*•·]\s*|\d+[.)]\s+)/, '').trim();
-      if (!raw || /^(?:목적|진행팁|휴식|요약|근거|이유|왜|팁|포인트|선택형|대체)\s*:/i.test(raw) || /^오늘의 판단/.test(raw) || isHiddenUiLabelLine(raw)) return null;
+    
+ function isGuidanceItem(line){var x=String(line||"").replace(/^[-*•0-9.) ]+/,"").trim(); var head=x.split("|")[0]; return /(영양|수면|취침|식단|단백질|탄수화물|수분 ?섭취|보충제|회복 ?(안내|가이드|전략|체크)|허용 ?범위|중단 ?신호|주의 ?(사항|신호|점)|통증[^|]*(중단|멈추)|어지러|호흡 ?곤란|내일 ?체크|체크포인트)/.test(head)||/^(안내|참고|메모|코치 ?노트) ?[:：]/.test(x);}
+function extractExerciseCard(line) {
+      var raw = sanitizeCoachText(line).replace(/^\s*(?:[-*•·]\s*|\d+[.)]\s+)/, '').trim(); if(isGuidanceItem(raw))return null;
+      if (isGuidanceItem(raw)) return null; if (!raw || /^(?:목적|진행팁|휴식|요약|근거|이유|왜|팁|포인트|선택형|대체)\s*:/i.test(raw) || /^오늘의 판단/.test(raw) || isHiddenUiLabelLine(raw)) return null;
       if (raw.indexOf('|') > 0) {
         var parts = raw.split('|').map(function(x){ return x.trim(); });
         if (parts[0] && parts[0].length <= 48) return { name: parts[0], meta: parts.slice(1).join(' · '), hasVideo: !isNonExerciseItem(parts[0]) };
@@ -1468,7 +1470,7 @@
       if (structuredData && Array.isArray(structuredData.blocks) && structuredData.blocks.length) { return renderStructuredPhysicalCards(structuredData, isStale); } if (false) {
         var usedAlt = {}, todayPrefix = getLocalDateStr(0);
         var blocksHtml = structuredData.blocks.map(function(blk, bIdx){
-          var cardsHtml = (blk.exercises || []).map(function(ex, eIdx){
+          var cardsHtml = (blk.exercises || []).filter(function(ex){return !isGuidanceItem(ex&&(ex.name||ex.title||""));}).map(function(ex, eIdx){
             var exKey = todayPrefix + '_s_' + bIdx + '_' + eIdx;
             var metaBase = (ex.sets ? (ex.sets + '바퀴×' + (ex.reps || '') + ' · ') : '') + 'RPE ' + (ex.rpe || '-') + (ex.minutes ? (' · ' + ex.minutes + '분') : '');
             var altObj = getNoEquipmentFallback(ex.name, metaBase, usedAlt);
