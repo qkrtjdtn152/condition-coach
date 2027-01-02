@@ -1,11 +1,14 @@
 name: syntax
-on: [push, workflow_dispatch]
+on: [push, pull_request, workflow_dispatch]
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: cp api/coach.js /tmp/coach.mjs && node --check /tmp/coach.mjs
+      - run: node --check upgrade7.js && node --check tests/session-quality-gate.mjs
+      - name: 세션 품질 게이트
+        run: node tests/session-quality-gate.mjs
       - run: |
           python3 - <<'PY'
           import re, subprocess, sys
