@@ -1161,7 +1161,7 @@
     function getTodayPlanSignature() {
       var sc = calcReadiness(), painSig = Object.keys(state.painLevels || {}).sort().map(function(k){ return k + ':' + state.painLevels[k]; }).join(',');
       var sessSig = getTodayCompletedSessions().map(function(s){ return [s.time, s.type, s.feel || '', s.duration, s.rpe, s.note || ''].join(':'); }).join(',');
-      return [getLocalDateStr(0), state.todayRestDay ? 'REST' : 'TRAIN', state.playerLevel, state.position, state.role, state.style, state.seasonMode, state.phase, state.nextMatchDate || '', sc !== null ? sc : 'null', painSig, sessSig].join('|');
+      return [getLocalDateStr(0), state.todayRestDay ? 'REST' : 'TRAIN', state.playerLevel, state.position, state.role, state.style, state.seasonMode, state.phase, state.nextMatchDate || '', sc !== null ? getScoreBand(sc) : 'null', painSig, sessSig].join('|');
     }
     function getLatestTodayPlan() { var plan = state.aiReply || db.lastPhysicalReply || ''; if (!plan) return ''; if (db.lastPhysicalDate && db.lastPhysicalDate !== getLocalDateStr(0)) return ''; return plan; }
     function getValidTodayPlan() { var plan = getLatestTodayPlan(); if (!plan || db.lastPhysicalSig !== getTodayPlanSignature() || isLegacyThinPrescription(plan)) return ''; return plan; }
