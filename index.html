@@ -2478,3 +2478,37 @@ var d=null;new (window.__ccMO||MutationObserver)(fix).observe(document.body,{chi
 <script>/*스크롤 중 재렌더 금지: 멈춘 뒤 한 번만 반영*/(function(){try{if(window.__ccScrollGuard||typeof render!=='function')return;window.__ccScrollGuard=1;var orig=render,scrolling=false,pending=false,timer=null;window.addEventListener('scroll',function(){scrolling=true;clearTimeout(timer);timer=setTimeout(function(){scrolling=false;if(pending){pending=false;orig();}},200);},{passive:true});render=function(){if(scrolling){pending=true;return;}return orig.apply(this,arguments);};}catch(e){}})();</script>
 
 <style>/*안정화2:탭바폭고정·자식전부숨겨진빈카드제거*/.bottom-nav{left:50%!important;right:auto!important;width:min(512px,calc(100% - 24px));transform:translateX(-50%);background:#0f172a!important}.surface:has(>[style*="display: none"]):not(:has(>:not([style*="display: none"]))){display:none!important}</style></style>
+<script>/*동기화 복구: records 배열 기준으로 병합하고, 날짜가 아닌 키로 저장된 클라우드 행에서도 data.date로 기록을 되살린다. 빈 기록이 채워진 기록을 덮지 않는다.*/
+(function(){try{if(window.__ccSyncFix)return;window.__ccSyncFix=1;
+var DATE=/^\d{4}-\d{2}-\d{2}$/;
+function isDate(s){return typeof s==='string'&&DATE.test(s);}
+function stamp(r){return String((r&&(r.updatedAt||r.updated_at))||'');}
+function mergeRec(a,b){if(!a)return b;if(!b)return a;var newer=stamp(b)>=stamp(a)?b:a,older=newer===b?a:b,out={},k;for(k in older)out[k]=older[k];for(k in newer){var v=newer[k];if(v===null||v===undefined||v==='')continue;if(['sleep','fatigue','freshness','muscle','muscleState','stress','calm','mood','score'].indexOf(k)>=0&&!(Number(v)>0))continue;out[k]=v;}return out;}
+function collect(map,list){(list||[]).forEach(function(r){if(r&&isDate(r.date))map[r.date]=mergeRec(map[r.date],r);});}
+var running=false,queued=false,first=true;
+window.syncNow=async function(){if(running){queued=true;return;}running=true;try{
+if(typeof db==='undefined')return;
+var map={};collect(map,Object.values(db.records||{}));
+try{var bk=JSON.parse(localStorage.getItem('cc_morning_backup_v1')||'null');if(bk&&isDate(bk.date))collect(map,[{date:bk.date,sleep:bk.sleep,freshness:bk.freshness,muscleState:bk.muscle,calm:bk.calm,mood:bk.mood,updatedAt:bk.ts?new Date(bk.ts).toISOString():''}]);}catch(e){}
+var canCloud=(typeof supabaseClient!=='undefined'&&supabaseClient&&typeof currentUser!=='undefined'&&currentUser),cloudOk=false;
+if(canCloud){
+var res=await supabaseClient.from('cc_records').select('date,data,updated_at').eq('user_id',currentUser.id);
+if(!res.error&&res.data){cloudOk=true;res.data.forEach(function(row){var d=row&&row.data;if(d&&isDate(d.date))collect(map,[d]);else if(d&&isDate(row.date))collect(map,[Object.assign({},d,{date:row.date})]);});}
+var leg=await supabaseClient.from('cc_data').select('data').eq('user_id',currentUser.id).maybeSingle();
+if(!leg.error&&leg.data&&leg.data.data)collect(map,Object.values(leg.data.data.records||{}));
+}
+var arr=Object.keys(map).sort().reverse().map(function(d){return map[d];});
+db.records=arr;
+try{saveLocal();}catch(e){}
+try{if(typeof renderAll==='function')renderAll();else if(typeof render==='function')render();}catch(e){}
+if(first){first=false;try{var t=(typeof getLocalDateStr==='function')?getLocalDateStr(0):null;var today=arr.find(function(r){return r.date===t;});if(today&&Number(today.sleep)>0)Array.prototype.slice.call(document.querySelectorAll('button')).forEach(function(b){if(b.textContent.trim()==='나중에')b.click();});}catch(e){}}
+if(canCloud&&cloudOk){
+var payload=arr.map(function(r){return{user_id:currentUser.id,date:r.date,data:r,updated_at:new Date().toISOString()};});
+if(payload.length)await supabaseClient.from('cc_records').upsert(payload,{onConflict:'user_id,date'});
+await supabaseClient.from('cc_data').upsert({user_id:currentUser.id,data:Object.assign({},db,{records:arr}),updated_at:new Date().toISOString()},{onConflict:'user_id'});
+try{updateSyncBadge('동기화 완료','ok');}catch(e){}
+}
+}catch(e){console.warn('[syncFix]',e);}finally{running=false;if(queued){queued=false;window.syncNow();}}};
+setTimeout(function(){try{window.syncNow();}catch(e){}},900);
+setTimeout(function(){try{window.syncNow();}catch(e){}},3500);
+}catch(e){}})();</script>
