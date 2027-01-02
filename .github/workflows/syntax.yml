@@ -19,3 +19,5 @@ jobs:
               r=subprocess.run(['node','--check','/tmp/app.js'])
               if r.returncode: sys.exit(r.returncode)
           PY
+      - name: 피드백·주간 적응 fixture
+        run: node tests/feedback-weekly.test.mjs
