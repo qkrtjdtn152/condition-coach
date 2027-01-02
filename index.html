@@ -2512,3 +2512,31 @@ try{updateSyncBadge('동기화 완료','ok');}catch(e){}
 setTimeout(function(){try{window.syncNow();}catch(e){}},900);
 setTimeout(function(){try{window.syncNow();}catch(e){}},3500);
 }catch(e){}})();</script>
+<script>/*동기화 복구2: 클라우드 행이 있어도 스냅샷 기록을 항상 병합한다. 스냅샷에만 남은 오늘 아침 체크가 버려지던 문제와, 빈 기록이 채워진 기록을 덮는 문제를 막는다. 날짜+종류 단위로 병합한다.*/
+(function(){try{if(window.__ccSyncFix2)return;window.__ccSyncFix2=1;
+var DATE=/^\d{4}-\d{2}-\d{2}$/,first=true,running=false,queued=false;
+function ts(r){var v=r&&(r.updatedAt||r.updated_at),n=Number(v);if(n>100000000000)return n;var d=Date.parse(v);return isNaN(d)?0:d;}
+function mergeRec(a,b){if(!a)return b;if(!b)return a;var newer=ts(b)>=ts(a)?b:a,older=newer===b?a:b,out={},k;for(k in older)out[k]=older[k];for(k in newer){var v=newer[k];if(v===null||v===undefined||v==='')continue;if(['sleep','fatigue','freshness','muscle','muscleState','energy','stress','calm','mood','score'].indexOf(k)>=0&&!(Number(v)>0))continue;out[k]=v;}return out;}
+async function recover(){
+if(typeof db==='undefined')return false;
+var map={};
+function collect(list){(list||[]).forEach(function(r){if(r&&DATE.test(r.date||'')){var k=r.date+'|'+(r.checkType||'morning');map[k]=mergeRec(map[k],r);}});}
+collect(db.records);
+try{var bk=JSON.parse(localStorage.getItem('cc_morning_backup_v1')||'null');if(bk&&DATE.test(bk.date||''))collect([{date:bk.date,checkType:'morning',sleep:bk.sleep,freshness:bk.freshness,muscle:bk.muscle,calm:bk.calm,mood:bk.mood,fatigue:bk.freshness,energy:bk.muscle,stress:bk.calm,updatedAt:bk.ts||0}]);}catch(e){}
+var canCloud=(typeof sb!=='undefined'&&sb&&typeof state!=='undefined'&&state.user);
+if(canCloud){var res=await sb.from('condition_records').select('date,check_type,payload,updated_at').eq('user_id',state.user.id);
+if(!res.error&&res.data)res.data.forEach(function(row){if(row.check_type==='meta'){var snap=row.payload&&row.payload.__snapshot&&row.payload.__snapshot.db;if(snap)collect(snap.records);}else if(row.payload)collect([Object.assign({},row.payload,{date:row.payload.date||row.date,checkType:row.payload.checkType||row.check_type})]);});}
+db.records=Object.keys(map).map(function(k){return map[k];}).sort(function(a,b){return String(b.date).localeCompare(String(a.date));});
+var today=null;try{var t=getLocalDateStr(0);today=db.records.find(function(r){return r.date===t&&(r.checkType||'morning')==='morning'&&Number(r.sleep)>0;});}catch(e){}
+if(today&&typeof state!=='undefined'){state.sleep=today.sleep;state.fatigue=today.fatigue!=null?today.fatigue:today.freshness;state.energy=today.energy!=null?today.energy:today.muscle;state.stress=today.stress!=null?today.stress:today.calm;if(today.mood!=null)state.mood=today.mood;state.freshness=today.freshness;state.muscle=today.muscle;state.calm=today.calm;}
+try{saveDB();}catch(e){}
+try{render();}catch(e){}
+if(first){first=false;if(today)Array.prototype.slice.call(document.querySelectorAll('button')).forEach(function(b){if(b.textContent.trim()==='나중에')b.click();});}
+return canCloud;}
+async function push(){var rows=db.records.filter(function(r){return DATE.test(r.date||'');}).map(function(r){return{user_id:state.user.id,date:r.date,check_type:r.checkType||'morning',payload:r,updated_at:new Date().toISOString()};});
+if(rows.length)await sb.from('condition_records').upsert(rows,{onConflict:'user_id,date,check_type'});
+await sb.from('condition_records').upsert({user_id:state.user.id,date:'1970-01-01',check_type:'meta',payload:{__snapshot:{db:db,at:Date.now()}},updated_at:new Date().toISOString()},{onConflict:'user_id,date,check_type'});}
+window.syncNow=async function(){if(running){queued=true;return;}running=true;try{var can=await recover();if(can)await push();try{updateSyncBadge('동기화 완료','ok');}catch(e){}}catch(e){console.warn('[syncFix2]',e);}finally{running=false;if(queued){queued=false;window.syncNow();}}};
+setTimeout(function(){try{window.syncNow();}catch(e){}},900);
+setTimeout(function(){try{window.syncNow();}catch(e){}},3500);
+}catch(e){}})();</script>
