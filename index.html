@@ -1635,7 +1635,7 @@ function extractExerciseCard(line) {
               db.lastPhysicalSig = sigNow;
               db.coachSessionCache = { key: getCoachSessionCacheKey(), data: state.aiData, reply: state.aiReply };
               state.recordChangedForCoach = false;
-              saveRecord('코칭 완료', true, 'morning');
+              
             }
             saveDB(); render();
           showToast(mode==='nutrition'?'✓ 영양 코칭이 도착했어요':(isPostReview?'✓ 리뷰가 도착했어요':'✓ 새 세션이 도착했어요')); } else throw new Error('EMPTY_REPLY');
