@@ -18,7 +18,7 @@ function buildWeeklyAwarePrompt(prompt, mode) { const p = String(prompt || ''); 
     }
 
     const sessionKey = buildSharedSessionKey(prompt, mode);
-    const cacheKey = "v2:" + `${mode}::${sessionKey}`;
+    const cacheKey = "v3:" + `${mode}::${sessionKey}`;
     const cached = getCoachCache(cacheKey);
     if (cached) {
       res.setHeader('X-Coach-Cache', 'HIT');
@@ -1812,4 +1812,212 @@ getModeConfig = function (mode) {
   return Object.assign({}, config, {
     systemInstruction: String(config.systemInstruction || '') + '\n\n' + EXPERTISE_GUIDE,
   });
+};
+/* 코칭 품질 엔진: 처방 검수 + 4주 블록/앵커 진행 + 자극 예산/팀 훈련 보완.
+   화면·안정화·글씨 색은 건드리지 않고, AI 처방을 구조화한 뒤 안전선 안에서만 보정한다. */
+function ccqOriginalPrompt(prompt) {
+  let t = String(prompt || '');
+  const markers = ['[세션 구조', '[근거 기반 변형 운동 풀]', '[오늘의 컨셉', '[선수 맥락 구조화', '[회복일에도 변형으로]', '[웰니스·RPE 기준]', '[흐름 반영]', '[코칭 품질 설계'];
+  let cut = t.length;
+  markers.forEach(function (m) { const i = t.indexOf(m); if (i >= 0) cut = Math.min(cut, i); });
+  return t.slice(0, cut);
+}
+function ccqStimuli(name) {
+  const n = String(name || '');
+  const out = [];
+  if (/측면|스케이터|크로스오버|셔플|컷인|방향전환/.test(n)) out.push('측면 파워');
+  if (/점프|바운드|홉|플라이오|메디신|토스|슬램|파워 스텝/.test(n)) out.push('폭발 파워');
+  if (/스쿼트|데드리프트|프레스|로우|풀업|친업|힌지|스텝업|런지|힙쓰러스트/.test(n)) out.push('근력');
+  if (/노르딕|레이저|레그 컬|RDL|루마니안|햄스트링/.test(n)) out.push('햄스트링');
+  if (/코펜하겐|내전근/.test(n)) out.push('내전근');
+  if (/카프|솔레우스|종아리|아킬레스/.test(n)) out.push('종아리·아킬레스');
+  if (/어깨|손목|외회전|Y-T-W|푸시업/.test(n)) out.push('어깨·손목');
+  if (/팔로프|데드버그|코어|플랭크|버드독|할로우/.test(n)) out.push('코어');
+  if (/러닝|조깅|자전거|바이크|셔틀|스프린트|인터벌|걷기|로잉|빠른 스텝/.test(n)) out.push('컨디셔닝');
+  if (/한발|싱글|스플릿|불가리안|B스탠스/.test(n)) out.push('한발 안정성');
+  return out;
+}
+function ccqContext(prompt) {
+  const t = ccqOriginalPrompt(prompt);
+  const dm = t.match(/(20\d{2})-(\d{2})-(\d{2})/);
+  const kst = new Date(Date.now() + 9 * 3600 * 1000);
+  const y = dm ? Number(dm[1]) : kst.getUTCFullYear();
+  const mo = dm ? Number(dm[2]) : kst.getUTCMonth() + 1;
+  const d = dm ? Number(dm[3]) : kst.getUTCDate();
+  const dayIndex = Math.floor(Date.UTC(y, mo - 1, d) / 86400000);
+  const dow = new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
+  const mondayIndex = Math.floor((dayIndex + 3) / 7);
+  const blockWeek = ((mondayIndex % 4) + 4) % 4 + 1;
+  const scoreMatch = t.match(/(?:점수|준비도)\s*[:：]?\s*(\d{1,3})\s*점/);
+  const capMatch = t.match(/\[RPE\s*상한\]\s*(\d+(?:\.\d+)?)/i);
+  const posMatch = t.match(/\b(GK|DF|MF|FW)\b/);
+  const position = posMatch ? posMatch[1] : (/골키퍼/.test(t) ? 'GK' : /수비/.test(t) ? 'DF' : /미드/.test(t) ? 'MF' : /공격/.test(t) ? 'FW' : 'GK');
+  const inSeason = (/시즌\s*중|MD[+-]?\d*/i.test(t) && !/비시즌/.test(t));
+  const mdMatch = t.match(/MD\s*([+-]\d+)?/i);
+  const md = mdMatch ? (mdMatch[1] ? Number(mdMatch[1]) : 0) : null;
+  const rest = isTodayRestPrompt(t) || (!inSeason && dow === 0);
+  const unchecked = isMorningUncheckedPrompt(t);
+  const pains = parsePainLevelsFromPrompt(t);
+  const maxPain = pains.reduce(function (a, p) { return Math.max(a, p.level || 0); }, 0);
+  const blockGoals = ['적응·기술 다지기', '훈련량 축적', '강도 강화', '회복·정리'];
+  const anchors = {
+    GK: ['스플릿 스쿼트', '루마니안 데드리프트', '측면 바운드 후 스틱', '코펜하겐 플랭크'],
+    DF: ['스플릿 스쿼트', '루마니안 데드리프트', '한발 착지 고정', '코펜하겐 플랭크'],
+    MF: ['스플릿 스쿼트', '루마니안 데드리프트', '가속 후 감속', '슬라이더 한발 레그 컬'],
+    FW: ['스플릿 스쿼트', '루마니안 데드리프트', '스플릿 스텝 후 파워 스텝', '노르딕 컬 변형']
+  };
+  let todayRole = '부족한 자극 보완';
+  let nextStrongDay = '월요일';
+  if (rest) { todayRole = '완전 회복'; nextStrongDay = '월요일'; }
+  else if (inSeason && md !== null) {
+    if (md === 0) todayRole = '경기일 활성화';
+    else if (md === 1) todayRole = '경기 후 회복·보완';
+    else if (md === -1) todayRole = '경기 전날 가볍게 깨우기';
+    else if (md <= -3) todayRole = '시즌 중 강도 유지';
+    else todayRole = '시즌 중 피로 관리';
+    nextStrongDay = '경기 일정에 맞춰 조정';
+  } else {
+    const roles = { 1: '강한 하체·파워', 2: '상체·기능·컨디셔닝', 3: '회복·보강', 4: '강한 전신·파워', 5: '속도·기능', 6: '컨디셔닝·보강', 0: '완전 회복' };
+    todayRole = roles[dow] || todayRole;
+    nextStrongDay = (dow === 1 || dow === 2 || dow === 3) ? '목요일' : '월요일';
+  }
+  const recent = {};
+  t.split(/\r?\n/).filter(function (l) { return /(최근|어제|전날|완료\s*세션|세션\s*기록|지난\s*7일|최근\s*7일)/.test(l); }).forEach(function (l) {
+    ccqStimuli(l).forEach(function (s) { recent[s] = (recent[s] || 0) + 1; });
+    if (/팀\s*훈련|본운동/.test(l)) { const key = position === 'GK' ? '측면 파워' : '컨디셔닝'; recent[key] = (recent[key] || 0) + 1; }
+    if (/웨이트|트레이닝센터/.test(l)) recent['근력'] = (recent['근력'] || 0) + 1;
+    if (/풋살/.test(l)) { recent['측면 파워'] = (recent['측면 파워'] || 0) + 1; recent['컨디셔닝'] = (recent['컨디셔닝'] || 0) + 1; }
+  });
+  const desired = position === 'GK'
+    ? ['측면 파워', '근력', '햄스트링', '종아리·아킬레스', '코어']
+    : ['폭발 파워', '근력', '햄스트링', '한발 안정성', '코어'];
+  const missing = desired.filter(function (s) { return !recent[s]; });
+  const overdone = Object.keys(recent).filter(function (s) { return recent[s] >= 3; });
+  return {
+    text: t, dow: dow, blockWeek: blockWeek, blockGoal: blockGoals[blockWeek - 1],
+    score: scoreMatch ? Number(scoreMatch[1]) : null,
+    cap: capMatch ? Number(capMatch[1]) : null,
+    position: position, inSeason: inSeason, md: md, rest: rest, unchecked: unchecked,
+    pains: pains, maxPain: maxPain, anchors: anchors[position] || anchors.GK,
+    todayRole: todayRole, nextStrongDay: nextStrongDay, recent: recent, missing: missing, overdone: overdone
+  };
+}
+function ccqDesignText(ctx) {
+  const progression = [
+    '1주차는 자세와 속도 품질을 먼저 잡고 RIR 3 정도로 여유 있게 간다.',
+    '2주차는 같은 앵커에서 세트나 반복을 조금 늘려 훈련량을 쌓는다.',
+    '3주차는 같은 앵커에서 RIR 1~2까지 강도를 올리되 자세가 무너지면 바로 멈춘다.',
+    '4주차는 양을 줄이고 속도와 가벼운 느낌을 되찾는다.'
+  ][ctx.blockWeek - 1];
+  return [
+    '[코칭 품질 설계 — 검수·4주 블록·자극 예산]',
+    '이번 4주 블록은 ' + ctx.blockWeek + '주차(' + ctx.blockGoal + ')다. ' + progression,
+    '오늘 역할은 "' + ctx.todayRole + '"이고 다음 강한 날은 ' + ctx.nextStrongDay + '이다. 단, 컨디션·통증·최근 부하가 나쁘면 역할을 회복 쪽으로 바꾸는 것이 우선이다.',
+    '앵커 종목 가족은 ' + ctx.anchors.join(', ') + '이다. 4주 동안 앵커는 유지하고 보조 종목만 바꿔라. 앵커를 매번 새 운동으로 교체하지 마라. 기준 중량이 없으면 kg를 만들지 말고 RPE/RIR로 진행하라.',
+    '최근 자극 기록에서 부족해 보이는 자극: ' + (ctx.missing.length ? ctx.missing.join(', ') : '뚜렷한 부족 없음') + '. 이미 많이 쌓인 자극: ' + (ctx.overdone.length ? ctx.overdone.join(', ') : '뚜렷한 과잉 없음') + '. 입력에 없는 최근 훈련을 지어내지 마라.',
+    '팀 훈련·본운동·풋살·웨이트에서 이미 한 자극은 오늘 또 몰지 말고, 부족한 자극을 보완하라. 같은 방향·같은 부위 고강도 자극을 회복 없이 반복하지 마라.',
+    '종목별 용량은 목적에 맞게 다르게 써라. 파워·점프는 적은 반복과 긴 휴식, 메인 근력은 RIR 기준, 보조 근력은 중간 반복, 등척성은 시간, 컨디셔닝은 인터벌 시간으로 구분하라. 모든 종목을 같은 세트·반복으로 만들지 마라.',
+    '출력 전 검수하라: 비시즌인데 약한 보강으로 끝나지 않았는가, 앵커가 보이는가, 부족한 자극이 채워졌는가, 과한 자극이 겹치지 않았는가, 통증·경기 일정·RPE 상한을 지켰는가, 안내 문장이 종목 카드로 들어가지 않았는가. 어긋나면 스스로 고쳐 출력하라.',
+    '선수 화면에는 이번 주 목표·오늘 역할·다음 강한 날을 짧게 한 줄로만 보여라. 내부 검수 과정이나 자극 예산 표를 길게 나열하지 마라.'
+  ].join('\n');
+}
+const __origBuildSeasonAwarePromptQuality = buildSeasonAwarePrompt;
+buildSeasonAwarePrompt = function (prompt, mode) {
+  const base = __origBuildSeasonAwarePromptQuality(prompt, mode);
+  if ((mode !== 'physical' && mode !== 'daily') || String(base).includes('[코칭 품질 설계')) return base;
+  return base + '\n\n' + ccqDesignText(ccqContext(prompt));
+};
+function ccqPainText(ctx) { return ctx.pains.map(function (p) { return p.site; }).join(' '); }
+function ccqPoolExercise(ctx, category) {
+  const pain = ccqPainText(ctx);
+  const cap = ctx.cap || 7.5;
+  const rpe = Math.min(cap, category === '컨디셔닝' ? 6.5 : 7.5);
+  const pool = {
+    '측면 파워': /무릎|발목|아킬레스/.test(pain) ? null : { name: '측면 바운드 후 스틱', sets: 3, reps: '3회씩', rpe: rpe, minutes: 6, equipment: '맨몸', cue: '옆으로 한발로 밀고 착지에서 2초 버티는 힘이라 다이빙·방향전환 때 몸이 덜 흔들려요. 휴식 90초, 착지가 흔들리면 높이보다 고정부터 잡아요.', alternative: '' },
+    '폭발 파워': /무릎|발목|아킬레스/.test(pain) ? null : { name: '스플릿 스쿼트 점프 스위치', sets: 3, reps: '3회씩', rpe: rpe, minutes: 6, equipment: '맨몸', cue: '한발씩 번갈아 폭발하는 점프 파워를 만들어요. 휴식 90~120초, 점프 높이가 떨어지면 바로 멈춰요.', alternative: '' },
+    '근력': /무릎/.test(pain) ? { name: '글루트 브릿지', sets: 3, reps: '10회', rpe: Math.min(cap, 6), minutes: 6, equipment: '맨몸', cue: '엉덩이 힘으로 골반을 들어 올리는 기본 근력을 채워요. 허리가 꺾이지 않게 갈비뼈를 내려요.', alternative: '' } : { name: '스플릿 스쿼트', sets: 3, reps: ctx.blockWeek === 3 ? '5회씩' : '6회씩', rpe: rpe, minutes: 8, equipment: '맨몸', cue: '한발씩 버티는 하체 근력이 앵커라 4주 동안 같은 패턴으로 조금씩 강해져요. RIR 2 정도 남기고 몸통이 앞으로 무너지지 않게 해요.', alternative: '' },
+    '햄스트링': { name: '싱글레그 RDL 리치', sets: 3, reps: '6회씩', rpe: Math.min(cap, 7), minutes: 7, equipment: '맨몸', cue: '한발로 버티며 엉덩이와 햄스트링을 쓰는 힘이라 지지다리가 흔들리지 않아요. 골반이 열리지 않게 천천히 내려가요.', alternative: '' },
+    '내전근': /어깨|손목/.test(pain) ? null : { name: '짧은 지레 코펜하겐 플랭크', sets: 2, reps: '20초씩', rpe: Math.min(cap, 6.5), minutes: 5, equipment: '맨몸', cue: '사타구니 안쪽 근육을 강화해 방향전환과 킥에서 안쪽 다리를 지켜줘요. 몸이 처지면 지레를 더 짧게 줄여요.', alternative: '' },
+    '종아리·아킬레스': /발목|아킬레스/.test(pain) ? null : { name: '솔레우스 카프 레이즈', sets: 3, reps: '10회', rpe: Math.min(cap, 7), minutes: 6, equipment: '맨몸', cue: '종아리 깊은 근육을 강화해 점프·착지·잔스텝의 탄성을 지켜줘요. 무릎을 살짝 굽힌 채 뒤꿈치를 끝까지 들어요.', alternative: '' },
+    '어깨·손목': /어깨|손목/.test(pain) ? null : { name: 'Y-T-W', sets: 2, reps: '6회씩', rpe: Math.min(cap, 5.5), minutes: 5, equipment: '맨몸', cue: '어깨 뒤쪽과 날개뼈를 깨워 펀칭·스로잉 자세를 안정시켜요. 목에 힘이 들어가면 범위를 줄여요.', alternative: '' },
+    '코어': { name: '데드버그', sets: 2, reps: '6회씩', rpe: Math.min(cap, 5.5), minutes: 5, equipment: '맨몸', cue: '몸통이 흔들리지 않게 버티는 코어 힘이라 다이빙 후 자세 회복과 킥 자세가 안정돼요. 허리가 뜨지 않게 호흡을 길게 뱉어요.', alternative: '' },
+    '한발 안정성': /무릎|발목|아킬레스/.test(pain) ? { name: 'B스탠스 RDL', sets: 3, reps: '6회씩', rpe: Math.min(cap, 6.5), minutes: 7, equipment: '맨몸', cue: '한발에 무게를 싣고 버티는 힘이라 지지다리가 흔들리지 않아요. 뒷발은 균형만 잡아요.', alternative: '' } : { name: '한발 착지 리치', sets: 3, reps: '4회씩', rpe: Math.min(cap, 7), minutes: 6, equipment: '맨몸', cue: '착지 후 한발로 버티며 멀리 뻗는 힘이라 무릎이 안으로 무너지지 않게 해요. 착지에서 2초 고정해요.', alternative: '' },
+    '컨디셔닝': { name: '제자리 빠른 스텝 인터벌', sets: 4, reps: '20초', rpe: Math.min(cap, 6.5), minutes: 6, equipment: '맨몸', cue: '짧게 빠르게 움직이고 충분히 쉬는 반복 능력을 채워요. 40초 쉬고 자세가 무너지면 강도를 낮춰요.', alternative: '' }
+  };
+  return pool[category] || null;
+}
+function ccqApplyQuality(data, prompt) {
+  try {
+    if (!data || !Array.isArray(data.blocks)) return data;
+    const ctx = ccqContext(prompt);
+    const all = [];
+    data.blocks.forEach(function (block) {
+      (block.exercises || []).forEach(function (ex) { if (ex && ex.name && !isGuidanceNoteLine(ex.name)) all.push({ block: block, ex: ex }); });
+    });
+    const counts = {};
+    all.forEach(function (item) { ccqStimuli(item.ex.name).forEach(function (s) { counts[s] = (counts[s] || 0) + 1; }); });
+    all.forEach(function (item) {
+      const ex = item.ex;
+      const name = String(ex.name || '');
+      const kg = (String(ex.reps || '').match(/·\s*\d+(?:\.\d+)?\s*kg/i) || [''])[0];
+      const stimuli = ccqStimuli(name);
+      if ((stimuli.includes('폭발 파워') || stimuli.includes('측면 파워')) && /(8|10|12)\s*회/.test(String(ex.reps || ''))) ex.reps = '3~5회' + kg;
+      if (/플랭크|아이소메트릭|등척|월 싯/.test(name) && /회/.test(String(ex.reps || ''))) ex.reps = '20~40초';
+      if (/메인/.test(String(item.block.title || '')) && stimuli.includes('근력') && /(8|10|12)\s*회/.test(String(ex.reps || ''))) ex.reps = (ctx.blockWeek === 3 ? '4~6회' : '6~8회') + kg;
+      if ((stimuli.includes('폭발 파워') || stimuli.includes('측면 파워')) && !/휴식|멈춰|중단/.test(String(ex.cue || ''))) ex.cue = String(ex.cue || '') + ' 휴식 90~120초, 속도나 착지가 떨어지면 바로 멈춰요.';
+      if (ctx.anchors.some(function (a) { return name.includes(a.split(' ')[0]) && name.includes(a.split(' ').slice(-1)[0]); }) && !/앵커|4주/.test(String(ex.cue || ''))) {
+        ex.cue = String(ex.cue || '') + ' 4주 앵커 종목이라 같은 패턴으로 조금씩 강해져요.';
+      }
+      if (ctx.cap) ex.rpe = Math.min(Number(ex.rpe) || ctx.cap, ctx.cap);
+    });
+    Object.keys(counts).forEach(function (s) {
+      if (counts[s] < 4 || s === '코어') return;
+      let seen = 0;
+      all.forEach(function (item) {
+        if (!ccqStimuli(item.ex.name).includes(s)) return;
+        seen += 1;
+        if (seen >= 3) item.ex.sets = Math.max(2, (Number(item.ex.sets) || 3) - 1);
+      });
+    });
+    const safeToBuild = !ctx.rest && !ctx.unchecked && (ctx.score === null || ctx.score >= 60) && (ctx.cap === null || ctx.cap >= 6) && ctx.maxPain < 2 && !(ctx.inSeason && ctx.md !== null && ctx.md >= -1 && ctx.md <= 1);
+    const added = [];
+    if (safeToBuild) {
+      const desired = ctx.position === 'GK'
+        ? ['측면 파워', '근력', '햄스트링', '종아리·아킬레스', '코어']
+        : ['폭발 파워', '근력', '햄스트링', '한발 안정성', '코어'];
+      const missingNow = desired.filter(function (s) { return !counts[s] && !ctx.overdone.includes(s); });
+      const totalSets = all.reduce(function (a, item) { return a + (Number(item.ex.sets) || 0); }, 0);
+      const weak = ctx.inSeason ? all.length < 5 : (all.length < 7 || totalSets < 18);
+      const queue = missingNow.slice();
+      if (weak && !queue.length) queue.push(ctx.position === 'GK' ? '종아리·아킬레스' : '한발 안정성');
+      let aux = data.blocks.find(function (b) { return /보조|기능/.test(String(b.title || '')); });
+      if (!aux) { aux = { title: '보조·기능운동', exercises: [] }; data.blocks.splice(Math.max(0, data.blocks.length - 1), 0, aux); }
+      queue.slice(0, 2).forEach(function (category) {
+        const ex = ccqPoolExercise(ctx, category);
+        if (!ex) return;
+        if (all.some(function (item) { return item.ex.name === ex.name; })) return;
+        aux.exercises.push(ex);
+        added.push(ex.name);
+        counts[category] = (counts[category] || 0) + 1;
+      });
+    }
+    data.totalMinutes = data.blocks.reduce(function (sum, block) {
+      return sum + (block.exercises || []).reduce(function (a, ex) { return a + (Number(ex.minutes) || 0); }, 0);
+    }, 0);
+    const planLine = '이번 주 목표: ' + ctx.blockGoal + ' · 오늘 역할: ' + ctx.todayRole + ' · 다음 강한 날: ' + ctx.nextStrongDay + '.';
+    if (data.coachNote && !String(data.coachNote).includes('이번 주 목표')) data.coachNote = planLine + '\n' + data.coachNote;
+    if (data.intent && !String(data.intent).includes(ctx.todayRole)) data.intent = data.intent + ' · ' + ctx.todayRole;
+    data.coachingQuality = {
+      blockWeek: ctx.blockWeek, blockGoal: ctx.blockGoal, todayRole: ctx.todayRole,
+      nextStrongDay: ctx.nextStrongDay, anchors: ctx.anchors, stimulus: counts, added: added
+    };
+    return data;
+  } catch (e) {
+    return data;
+  }
+}
+const __origBuildStructuredPhysicalLocalQuality = buildStructuredPhysicalLocal;
+buildStructuredPhysicalLocal = function (prompt, reply, mode) {
+  const data = __origBuildStructuredPhysicalLocalQuality(prompt, reply, mode);
+  return (mode === 'physical' || mode === 'daily') ? ccqApplyQuality(data, prompt) : data;
 };
