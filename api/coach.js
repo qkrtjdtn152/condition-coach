@@ -18,7 +18,7 @@ function buildWeeklyAwarePrompt(prompt, mode) { const p = String(prompt || ''); 
     }
 
     const sessionKey = buildSharedSessionKey(prompt, mode);
-    const cacheKey = "v45" + `${mode}::${sessionKey}`;
+    const cacheKey = "v46" + `${mode}::${sessionKey}`;
     const cached = getCoachCache(cacheKey);
     if (cached) {
       res.setHeader('X-Coach-Cache', 'HIT');
@@ -2191,3 +2191,10 @@ for(var i=0;i<MAIN.length&&main.exercises.length<2;i++){if(!names[MAIN[i].name.r
 if(aux){for(var j=0;j<AUX.length&&aux.exercises.length<2;j++){if(!names[AUX[j].name.replace(/\s+/g,'')])aux.exercises.push(AUX[j])}}
 data.totalMinutes=data.blocks.reduce(function(a,b){return a+(b.exercises||[]).reduce(function(x,e){return x+(Number(e.minutes)||0)},0)},0);return data}
 var __orig2=buildStructuredPhysicalLocal;buildStructuredPhysicalLocal=function(prompt,reply,mode){var data=__orig2(prompt,reply,mode);return(mode==='physical'||mode==='daily')?guard(data,prompt):data};})();
+
+// Guard v3: physical sessions always get a real main block.
+(function(){function ex(name,sets,reps,rpe,minutes,reason,cue){return{name:name,sets:sets,reps:reps,dose:sets+'세트×'+reps,rpe:rpe,minutes:minutes,reason:reason,point:cue,cue:cue}}
+var MAIN=[ex('덤벨 루마니안 데드리프트(경량)','3','8회','6.5',12,'후면사슬 앵커 근력을 키워 점프·착지·첫 스텝의 힘 기반을 만들기 위해서야.','엉덩이를 뒤로 빼고 덤벨을 다리에 붙인 채 등 각도를 유지해.'),ex('한발 힙힌지 리치','3','각 8회','6',10,'편측 힙힌지와 골반 안정성을 키워 착지와 측면 이동을 버티기 위해서야.','골반 수평을 유지하고 지지발 전체로 바닥을 눌러.')];
+var AUX=[ex('카프 레이즈','3','12회','6',6,'종아리·아킬레스 조직 내성을 키워 반복 점프와 착지를 버티기 위해서야.','엄지발가락 쪽으로 끝까지 올라가 천천히 내려와.'),ex('데드버그','2','각 8회','5',5,'몸통 강성을 키워 다이빙·착지 때 힘이 새지 않게 하기 위해서야.','갈비뼈를 내리고 허리가 뜨지 않게 팔·다리를 뻗어.')];
+function guard(data){if(!data||!Array.isArray(data.blocks))return data;var main=null,aux=null;data.blocks.forEach(function(b){var t=String(b.title||b.name||b.type||'');if(/메인/.test(t))main=b;if(/보조|액세서리/.test(t))aux=b});if(!main){main={title:'메인운동',exercises:[]};data.blocks.splice(Math.min(1,data.blocks.length),0,main)}var names={};data.blocks.forEach(function(b){(b.exercises||[]).forEach(function(e){names[String(e.name||'').replace(/\s+/g,'')]=1})});for(var i=0;i<MAIN.length&&main.exercises.length<2;i++){if(!names[MAIN[i].name.replace(/\s+/g,'')])main.exercises.push(MAIN[i])}if(aux){for(var j=0;j<AUX.length&&aux.exercises.length<2;j++){if(!names[AUX[j].name.replace(/\s+/g,'')])aux.exercises.push(AUX[j])}}data.totalMinutes=data.blocks.reduce(function(a,b){return a+(b.exercises||[]).reduce(function(x,e){return x+(Number(e.minutes)||0)},0)},0);return data}
+var __orig3=buildStructuredPhysicalLocal;buildStructuredPhysicalLocal=function(prompt,reply,mode){var data=__orig3(prompt,reply,mode);return(mode==='physical'||mode==='daily')?guard(data):data};})();
