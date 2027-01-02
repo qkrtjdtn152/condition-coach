@@ -1,0 +1,97 @@
+/* condition-coach upgrade 1-7 additive only; never writes morning records */
+(function(){
+'use strict';
+if(window.__ccUpgrade7)return;
+var KEY='cc_upgrade7_v1';
+function store(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return{}}}
+function save(s){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
+function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function plusDays(n){var d=new Date();d.setDate(d.getDate()+n);return (d.getMonth()+1)+'/'+d.getDate()}
+function db(){if(window.db)return window.db;try{return JSON.parse(localStorage.getItem('cc_db_v2')||'{}')}catch(e){return{}}}
+function arr(x){return Array.isArray(x)?x:[]}
+function num(x){var n=Number(x);return isFinite(n)?n:null}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function isGK(){var p=(window.state&&window.state.profile)||db().profile||{};return /GK|goalkeeper/i.test(String(p.position||p.pos||''))||document.body.innerText.slice(0,4000).indexOf('골키퍼')>=0}
+function morning(){var r=arr(db().records).slice();r.sort(function(a,b){return String(a.date||'').localeCompare(String(b.date||''))});var t=r.filter(function(x){return x.date===today()});return{all:r,cur:t[t.length-1]||r[r.length-1]||null}}
+function recentLoad(){var s=0,c=0;morning().all.slice(-7).forEach(function(r){var v=num(r.sessionLoad)||((num(r.rpe)||0)*(num(r.duration)||0));if(v){s+=v;c++}});return{sum:Math.round(s),days:c}}
+function painInfo(){var logs=arr(db().painLogs);if(!logs.length)return{max:null,text:'통증 기록 없음(임의값 사용 금지)'};var last=logs[logs.length-1],vals=[],mx=null;Object.keys(last||{}).forEach(function(k){if(/knee|calf|ankle|hip|shoulder|wrist/i.test(k)){var v=num(last[k]);if(v!=null){vals.push(k+' '+v);mx=mx==null?v:Math.max(mx,v)}}});return{max:mx,text:vals.length?vals.join(', '):'최근 통증 기록 있음(수치 미확인)'}}
+function lastPrediction(){var p=arr(db().predictions).filter(function(x){return x&&x.outcome});var l=p[p.length-1];if(!l)return null;var d=(num(l.outcome.actualRpe)!=null&&num(l.expectedRpe)!=null)?Math.round((l.outcome.actualRpe-l.expectedRpe)*10)/10:null;return{diff:d,readiness:num(l.outcome.nextMorningReadiness)}}
+function exposure(){var s=store();return(s.exposure&&s.exposure.date===today())?s.exposure.value:''}
+function warmup(){var s=store();return(s.warmup&&s.warmup.date===today())?s.warmup.value:''}
+function tests(){return arr(store().tests)}
+function model(){var m=morning(),c=m.cur||{},load=recentLoad(),pain=painInfo(),pred=lastPrediction();
+var sleep=num(c.sleepQuality),fat=num(c.fatigue),sore=num(c.soreness),stress=num(c.stress),score=num(c.score);
+var sleepDebt=sleep==null?'기준선 만드는 중':(sleep<=2?'높음':sleep===3?'보통':'낮음');
+var neural=(fat==null||stress==null)?'기준선 만드는 중':((fat>=4||stress>=4)?'높음':(fat===3||stress===3)?'보통':'낮음');
+var tissue=(sore==null&&pain.max==null)?'기준선 만드는 중':(((sore||0)>=4||(pain.max||0)>=4)?'높음':((sore||0)===3||(pain.max||0)>=2)?'보통':'낮음');
+var painSens=pain.max==null?'기준선 만드는 중':(pain.max>=4?'높음':pain.max>=2?'보통':'낮음');
+var recovery=pred&&pred.readiness!=null?(pred.readiness>=75?'빠른 편':pred.readiness>=60?'보통':'느린 편'):'기준선 만드는 중';
+var maturity=m.all.length>=14&&arr(db().predictions).length>=5?'충분':m.all.length>=5?'쌓이는 중':'기준선 만드는 중';
+var axes=[['신경계 피로',neural],['조직 부담',tissue],['수면 부채',sleepDebt],['통증 민감도',painSens],['회복 속도',recovery],['데이터 성숙도',maturity]];
+var dom='데이터 성숙도',line='상태 모델: 아직 기준선 만드는 중이라 기존 아침 점수와 RPE 상한을 우선합니다.';
+if(sleepDebt==='높음'||(sleepDebt==='보통'&&neural!=='높음')){dom='수면 부채';line='상태 모델: 수면 부채가 커서 반응 과제보다 근력 질과 짧은 세트에 집중합니다.'}
+else if(neural==='높음'){dom='신경계 피로';line='상태 모델: 신경계 피로가 높아 고속·반응 자극은 줄이고 기술 질을 우선합니다.'}
+else if(tissue==='높음'||painSens==='높음'){dom='조직 부담';line='상태 모델: 조직 부담이 높아 점프·착지 볼륨을 줄이고 등척성·저충격 자극으로 바꿉니다.'}
+else if(score!=null&&score>=85){dom='회복 속도';line='상태 모델: 회복 신호가 좋아 상한 안에서 파워 질을 노릴 수 있습니다.'}
+else if(score!=null){dom='균형';line='상태 모델: 뚜렷한 제한 축이 없어 오늘은 부족한 능력을 채우는 날입니다.'}
+return{axes:axes,dominant:dom,line:line,score:score,load:load,pain:pain,pred:pred,sleep:sleep}}
+function decision(){var md=model(),exp=exposure();var dir=md.score==null?'유지':md.score<70?'내림':md.score>=85?'소폭 올림(상한 내)':'유지';
+if(exp==='경기 출전')dir='내림(회복 우선)';if(exp==='경기 미출전'&&isGK())dir='올림 후보(보강)';
+var removed=md.dominant==='수면 부채'?'긴 반응·인지 과제':md.dominant==='신경계 피로'?'고속 반복 자극':md.dominant==='조직 부담'?'고충격 점프 볼륨':exp==='팀 훈련 강함'?'팀 훈련과 겹치는 스프린트·점프':exp==='이동 많음'?'긴 이동 뒤 고충격 자극':'없음';
+var reaction=md.pred?(md.pred.diff!=null?('지난 실제 RPE가 예상보다 '+(md.pred.diff>0?'+':'')+md.pred.diff+'라 볼륨을 '+(md.pred.diff>=1?'줄임':md.pred.diff<=-1?'조금 허용':'유지')):'지난 반응 기록 반영'):'지난 반응 기록이 아직 적어 기준선 만드는 중';
+var next=(dir.indexOf('내림')===0||md.load.sum>1800)?plusDays(2):plusDays(1);
+var log={date:today(),direction:dir,removed:removed,reaction:reaction,nextStrong:next,dominant:md.dominant,exposure:exp||'선택 없음'};
+var s=store();s.decisions=arr(s.decisions).filter(function(x){return x.date!==today()});s.decisions.push(log);s.decisions=s.decisions.slice(-30);save(s);
+log.line='결정 로그: 오늘 강도 '+dir+' · 뺀 자극 '+removed+' · 다음 강한 날 '+next;return log}
+var GK_AB=[['측면 파워',/측면|bound|바운드|한발/i],['첫 스텝',/첫 스텝|first step|스텝|반응/i],['공중볼 점프',/점프|jump|공중볼/i],['착지',/착지|landing|감속/i],['손목/어깨 내성',/손목|어깨|wrist|shoulder|푸시/i]];
+var FIELD_AB=[['스프린트',/스프린트|sprint|고속/i],['감속',/감속|착지/i],['반복 고강도',/반복|인터벌|고강도/i],['근력',/스쿼트|데드리프트|근력/i],['점프',/점프|jump|플라이오/i]];
+function ability(){var list=isGK()?GK_AB:FIELD_AB,since=Date.now()-7*864e5,texts=[];arr(db().coachPlans).forEach(function(p){var t=Date.parse(p.date||p.createdAt||'');if(!t||t>=since)texts.push(JSON.stringify(p))});morning().all.slice(-7).forEach(function(r){texts.push(JSON.stringify(r))});var blob=texts.join(' ');return list.map(function(a){return{name:a[0],touched:a[1].test(blob)}})}
+function abilityLine(){return '능력 지도('+(isGK()?'GK':'필드')+'): '+ability().map(function(a){return(a.touched?'●':'○')+a.name}).join(' · ')}
+function promptBlock(kind){var md=model(),dc=decision(),exp=exposure(),wu=warmup(),ts=tests(),last=ts[ts.length-1];
+var lines=['','[업그레이드 상태 모델·결정 로그 — 기존 아침 점수/RPE 상한을 바꾸지 말고 처방 조정 근거로만 사용]','상태 축: '+md.axes.map(function(a){return a[0]+'='+a[1]}).join(', '),'오늘 처방을 바꾼 축: '+md.dominant+' / '+md.line,'최근 7일 부하 합(기록 '+md.load.days+'일): '+md.load.sum,'통증: '+md.pain.text,'팀 훈련·경기 노출(선택): '+(exp||'선택 없음 — 기존 세션 기록으로 판단')];
+if(exp==='경기 출전')lines.push('노출 규칙: 경기 출전 후는 회복 우선, 겹치는 고충격·스프린트 자극 제거.');
+if(exp==='경기 미출전')lines.push('노출 규칙: '+(isGK()?'GK 미출전 MD+1은 강한 보강 후보(측면 파워·첫 스텝·점프 질), 단 아침 점수와 RPE 상한 우선.':'미출전은 부족한 고강도 자극을 채울 후보, 단 상한 우선.'));
+if(exp==='팀 훈련 강함')lines.push('노출 규칙: 팀 훈련과 겹치는 자극은 빼고 부족한 근력·조직 내성만 채움.');
+if(exp==='이동 많음')lines.push('노출 규칙: 이동 피로 반영해 고충격 볼륨 축소, 수분·수면 행동 포함.');
+lines.push('능력 지도 이번 주: '+abilityLine());
+lines.push('월간 테스트(선택 입력): '+(last?JSON.stringify(last):'입력 없음 — 값을 만들지 말 것'));
+lines.push('결정 로그: 강도 '+dc.direction+', 뺀 자극 '+dc.removed+', 지난 반응 반영: '+dc.reaction+', 다음 강한 날 '+dc.nextStrong);
+if(wu)lines.push('워밍업 후 몸 상태: '+wu);
+lines.push('실행 기준: 파워·점프는 속도·착지 품질이 떨어지면 중단. 부상 확률 숫자·카메라 분석·HRV 단독 취소 금지. 종목 교체 시 이유 명시.');
+if(kind==='nutrition')lines.push('영양 실행: 단백질 끼니 분배, 카페인 컷오프, 수분·전해질, 훈련/경기일 식사 타임라인, 보충제 도핑 체크(제3자 인증·성분표), 수면 나쁜 날 낮잠·카페인·취침 전 행동을 짧게 행동 단위로. 체중 없으면 총량 지어내지 말고 음식 환산·비율로.');
+return lines.join('\n')}
+function shareText(){var md=model(),dc=decision(),rec=morning().all.slice(-7);var scores=rec.map(function(r){return(r.date||'')+' '+(r.score==null?'-':r.score)}).join(', ');
+return ['[코치·피지오 공유 리포트]','주간 부하(최근 7일 기록 합): '+md.load.sum+' (기록 '+md.load.days+'일)','아침 점수 흐름: '+(scores||'기록 없음'),'통증 흐름: '+md.pain.text,'처방-반응: '+(md.pred?('예상 대비 실제 RPE 차이 '+(md.pred.diff==null?'미확인':md.pred.diff)+', 다음날 준비도 '+(md.pred.readiness==null?'미확인':md.pred.readiness)):'기록 부족 — 기준선 만드는 중'),'상태 모델 핵심: '+md.line+' ('+md.axes.map(function(a){return a[0]+' '+a[1]}).join(', ')+')',abilityLine(),'결정 로그: 강도 '+dc.direction+' / 뺀 자극 '+dc.removed+' / 지난 반응: '+dc.reaction+' / 노출: '+dc.exposure,'다음 주 방향: 다음 강한 날 '+dc.nextStrong+', 부족한 능력(○ 표시) 우선, 겹치는 자극 제거'].join('\n')}
+function panel(id,html){var d=document.createElement('div');d.id=id;d.setAttribute('style','margin:10px 0;padding:10px 12px;border:1px solid var(--border,#8884);border-radius:12px;background:var(--surface-sub,transparent);color:inherit;font-size:13px;line-height:1.55');d.innerHTML=html;return d}
+function chip(label,active,fn){var b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('style','margin:2px;padding:6px 10px;border-radius:999px;border:1px solid var(--border,#8886);background:'+(active?'var(--accent,#2563eb)':'transparent')+';color:'+(active?'#fff':'inherit')+';font-size:12px');b.onclick=fn;return b}
+function findBtn(text){var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf(text)>=0&&bs[i].offsetParent)return bs[i]}return null}
+function findText(text){var els=document.querySelectorAll('h1,h2,h3,div,section');for(var i=0;i<els.length;i++){if(els[i].children.length<8&&els[i].textContent.indexOf(text)>=0&&els[i].offsetParent)return els[i]}return null}
+function injectCoach(){if(document.getElementById('cc7-coach'))return;var btn=findBtn('오늘 세션 받기')||findBtn('세션 받기');if(!btn)return;var md=model(),dc=decision();
+var p=panel('cc7-coach','<div>'+esc(md.line)+'</div><div>'+esc(dc.line)+'</div><div>'+esc(abilityLine())+'</div><div style="margin-top:6px">오늘 팀 훈련·경기 노출 (선택)</div>');
+['경기 출전','경기 미출전','팀 훈련 강함','이동 많음'].forEach(function(v){p.appendChild(chip(v,exposure()===v,function(){var s=store();s.exposure=(exposure()===v)?null:{date:today(),value:v};save(s);var o=document.getElementById('cc7-coach');if(o)o.remove();injectCoach()}))});
+btn.parentNode.insertBefore(p,btn)}
+function injectGate(){if(document.getElementById('cc7-gate'))return;var anchor=findText('예상 RPE')||findText('운동 중 체크리스트')||findText('체크리스트');if(!anchor||!anchor.parentNode)return;var wu=warmup();
+var msg=wu==='무거움'?'메인 강도를 낮추거나 마지막 세트를 빼세요. 종목 교체 이유: 속도·착지 품질 보호.':wu==='가벼움'?'계획 상한 안에서 질을 우선하세요. 볼륨을 늘리지는 마세요.':wu==='보통'?'계획대로 진행하세요.':'워밍업 후 한 번만 고르세요(선택).';
+var p=panel('cc7-gate','<div><b>실행 코치</b> · 워밍업 후 몸 상태</div><div>'+esc(msg)+'</div><div>파워·점프는 속도·착지 품질이 떨어지면 중단하세요.</div>');
+['가벼움','보통','무거움'].forEach(function(v){p.appendChild(chip(v,wu===v,function(){var s=store();s.warmup=(warmup()===v)?null:{date:today(),value:v};save(s);var o=document.getElementById('cc7-gate');if(o)o.remove();injectGate()}))});
+anchor.parentNode.insertBefore(p,anchor.nextSibling)}
+function injectRecords(){if(document.getElementById('cc7-records'))return;var anchor=findText('주간 리포트')||findText('최근 기록');if(!anchor||!anchor.parentNode)return;var ts=tests(),last=ts[ts.length-1];
+var p=panel('cc7-records','<div>'+esc(abilityLine())+'</div><div style="margin-top:6px"><b>월간 테스트 (선택)</b> '+(last?('최근 '+esc(last.date)+' '+esc(JSON.stringify(last.values))):'아직 입력 없음 — 비워둬도 정상 동작합니다')+'</div>');
+var fields=isGK()?['점프(cm)','측면 바운드(cm)','종아리 버티기(초)','손목/어깨 버티기(초)']:['점프(cm)','측면 바운드(cm)','종아리 버티기(초)','내전근 버티기(초)'],inputs=[];
+fields.forEach(function(f){var i=document.createElement('input');i.type='number';i.placeholder=f;i.setAttribute('style','width:46%;margin:2px;padding:6px;border-radius:8px;border:1px solid var(--border,#8886);background:transparent;color:inherit');inputs.push([f,i]);p.appendChild(i)});
+p.appendChild(chip('테스트 저장',false,function(){var vals={};inputs.forEach(function(x){if(x[1].value!=='')vals[x[0]]=Number(x[1].value)});if(!Object.keys(vals).length)return;var s=store();s.tests=arr(s.tests);s.tests.push({date:today(),values:vals});save(s);var o=document.getElementById('cc7-records');if(o)o.remove();injectRecords()}));
+var sb=chip('코치·피지오 공유 복사',false,function(){if(navigator.clipboard)navigator.clipboard.writeText(shareText());sb.textContent='복사됨'});p.appendChild(sb);
+anchor.parentNode.insertBefore(p,anchor.nextSibling)}
+function injectNutrition(){if(document.getElementById('cc7-nutrition'))return;var anchor=findText('영양 코칭')||findText('오늘 식사');if(!anchor||!anchor.parentNode)return;var md=model(),exp=exposure(),bad=md.sleep!=null&&md.sleep<=3;
+var day=(exp==='경기 출전'||exp==='경기 미출전')?'경기일':'훈련일';
+var html='<div><b>영양·회복 실행</b> ('+day+' 기준)</div><div>타임라인: 운동 2~3시간 전 탄수+단백질 한 끼 → 30~60분 전 가벼운 탄수 → 운동 직후 단백질+탄수 → 취침 전 단백질 간식(선택)</div><div>단백질 분배: 끼니마다 손바닥 1.5~2개 분량(체중 없으면 총량 대신 비율), 3~4끼에 나눠서</div><div>카페인 컷오프: '+(bad?'오늘은 정오 이후 금지':'취침 8시간 전부터 금지')+'</div><div>수분·전해질: 운동 전 물 한 컵, 땀 많으면 전해질 음료, 운동 후 소변 색이 옅어질 때까지 나눠 마시기</div><div>보충제 도핑 체크: 제3자 인증(Informed Sport/NSF) 확인, 성분표에 금지·복합성분 없는지 확인 후에만 사용</div>'+(bad?'<div>수면 회복 액션: 낮잠 20분(15시 전), 오후 카페인 중단, 취침 1시간 전 화면·밝은 빛 줄이기</div>':'<div>회복 액션: 취침 시간 고정, 취침 1시간 전 화면 줄이기</div>');
+anchor.parentNode.insertBefore(panel('cc7-nutrition',html),anchor.nextSibling)}
+function injectAll(){try{injectCoach()}catch(e){}try{injectGate()}catch(e){}try{injectRecords()}catch(e){}try{injectNutrition()}catch(e){}}
+function wrap(name,kind){var orig=window[name];if(typeof orig!=='function'||orig.__cc7)return;var fn=function(){var out=orig.apply(this,arguments);try{return String(out)+promptBlock(kind)}catch(e){return out}};fn.__cc7=true;window[name]=fn}
+wrap('buildPhysicalPrompt','physical');wrap('buildNutritionPrompt','nutrition');
+var ob=window.buildBriefingText;if(typeof ob==='function'&&!ob.__cc7){var bf=function(){var out=ob.apply(this,arguments);try{return String(out)+'\n\n'+shareText()}catch(e){return out}};bf.__cc7=true;window.buildBriefingText=bf}
+window.__ccUpgrade7={model:model,decision:decision,ability:ability,shareText:shareText,promptBlock:promptBlock};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',injectAll);else injectAll();
+new MutationObserver(function(){injectAll()}).observe(document.documentElement,{childList:true,subtree:true});
+setInterval(injectAll,3000);
+})();
