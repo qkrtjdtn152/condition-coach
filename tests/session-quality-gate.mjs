@@ -79,7 +79,7 @@ function staticChecks(files) {
     }
   }
   // upgrade7은 자기 키(KEY) 또는 세션 계열 키만 정제해 되쓰며, 아침 기록 키는 건드리지 않는다
-  const sessionKeyFilter = /session\|coach\|physical\|workout\|today\|plan/.test(u7) && !/morning/.test(u7.match(/\/[^/]*session[^/]*\/i/)?.[0] || '');
+  const sessionKeyFilter = /obj\.sessions/.test(u7) && /obj\.coachPlans/.test(u7) && !/\.morning\s*=/.test(u7) && !/\.records\s*=/.test(u7);
   for (const m of u7.matchAll(/localStorage\.setItem\(\s*([^,)]+)/g)) {
     const arg = m[1].trim();
     if (arg !== 'KEY' && !(arg === 'k' && sessionKeyFilter)) {
