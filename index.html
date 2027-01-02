@@ -529,7 +529,7 @@
       if (/러닝|트레드밀|인클라인|자전거|사이클|바이크|로잉|에르고/.test(n)) return 'cardio';
       return 'mobility';
     }
-    function getNoEquipmentFallback(name, meta, usedSet, preferredAlt) { var preferredName = preferredAlt ? String(preferredAlt.name || preferredAlt).split('|')[0].trim() : ''; var preferredMeta = preferredAlt && preferredAlt.meta ? preferredAlt.meta : (preferredAlt && String(preferredAlt).indexOf('|') >= 0 ? String(preferredAlt).split('|').slice(1).join('|').trim() : ''); if (preferredName && preferredName !== name && requiresEquipmentForExercise(name, meta) && !requiresEquipmentForExercise(preferredName, preferredMeta)) { if (usedSet) { if (usedSet.add) usedSet.add(preferredName); else usedSet[preferredName] = true; } return { name: preferredName, meta: (preferredMeta && /(분|바퀴|세트)/.test(preferredMeta) ? preferredMeta : null) || ('맨몸 대체 · ' + (((meta||'').match(/[0-9]+[ ]*분/)||(meta||'').match(/[0-9]+[ ]*(바퀴|세트)/)||['3바퀴×8회'])[0]) + ' · ' + (((meta || '').match(/RPE\s*[\d.]+/) || ['RPE 6'])[0])) }; }
+    function getNoEquipmentFallback(name, meta, usedSet, preferredAlt) { var preferredName = preferredAlt ? String(preferredAlt.name || preferredAlt).split('|')[0].trim() : ''; var preferredMeta = preferredAlt && preferredAlt.meta ? preferredAlt.meta : (preferredAlt && String(preferredAlt).indexOf('|') >= 0 ? String(preferredAlt).split('|').slice(1).join('|').trim() : ''); if (preferredName && preferredName !== name && requiresEquipmentForExercise(name, meta) && !requiresEquipmentForExercise(preferredName, preferredMeta)) { if (usedSet) { if (usedSet.add) usedSet.add(preferredName); else usedSet[preferredName] = true; } return { name: preferredName, meta: (preferredMeta && /(분|바퀴|세트)/.test(preferredMeta) ? preferredMeta : null) || ('맨몸 대체 · ' + (((meta||'').match(/[0-9]+[ ]*분/)||(meta||'').match(/[0-9]+[ ]*(바퀴|세트)/)||['3세트×8회'])[0]) + ' · ' + (((meta || '').match(/RPE\s*[\d.]+/) || ['RPE 6'])[0])) }; }
       if (!requiresEquipmentForExercise(name, meta)) return null;
       var pat = detectPatternForAlt(name);
       var pool = LOCAL_ALT_POOLS[pat] || LOCAL_ALT_POOLS.core;
@@ -543,7 +543,7 @@
       var rpeM = m.match(/RPE\s*\d+(?:\.\d+)?/i);
       var minM = m.match(/(\d+\s*분)/);
       var setM = m.match(/(\d+\s*(?:바퀴|세트)(?:\s*[×x*]\s*[^·|]+)?)/i);
-      var baseMeta = [setM ? setM[1].trim() : (minM ? minM[1] : '3바퀴×8회'), rpeM ? rpeM[0].toUpperCase() : 'RPE 4'].join(' · ');
+      var baseMeta = [setM ? setM[1].trim() : (minM ? minM[1] : '3세트×8회'), rpeM ? rpeM[0].toUpperCase() : 'RPE 4'].join(' · ');
       return { name: chosen, meta: baseMeta };
     }
 
@@ -752,7 +752,7 @@
   var html = structuredData.blocks.map(function (blk, bIdx) {
     var cards = (blk.exercises || []).filter(function(ex){return !isGuidanceItem(ex&&(ex.name||ex.title||""));}).map(function (ex, eIdx) {
       var exKey = todayPrefix + '_sd_' + bIdx + '_' + eIdx;
-      var metaBase = (ex.sets ? (ex.sets + '바퀴×' + (ex.reps || '') + ' · ') : '') + 'RPE ' + (ex.rpe || '-') + (ex.minutes ? (' · ' + ex.minutes + '분') : '');
+      var metaBase = (ex.sets ? (ex.sets + '세트×' + (ex.reps || '') + ' · ') : '') + 'RPE ' + (ex.rpe || '-') + (ex.minutes ? (' · ' + ex.minutes + '분') : '');
       var altObj = getNoEquipmentFallback(ex.name, metaBase, usedAlt, ex.alternative);
       var useAlt = Boolean(altObj && (state.cardAltState || {})[exKey]);
       var title = useAlt ? altObj.name : ex.name;
@@ -1375,7 +1375,7 @@
       if (state.checkType === 'post') {
         return '[역할] EPL 1군 피지컬 코치가 선수에게 직접 말하는 구어체로 리뷰해줘.\n[선수 정보] ' + (isYouth()?'유소년·대학':'프로')+' · '+state.position + ' · ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + getMdContextText() + (getMdDirectionText() ? ' · ' + getMdDirectionText() : '') + ')\n[오늘 완료 내역] 휴식일:' + (state.isRestDay?'YES':'NO') + ' · 부위:' + partsTxt + ' · 체감:' + (state.feel||'-') + ' · RPE:' + (state.rpe||'-') + ' · 시간:' + (state.duration||'-') + '분\n[오늘 이미 완료한 세션]\n' + (sc !== null ? completedSessTxt : '오늘 아침 체크가 없다') + '\n[통증/근육통] 통증:' + formatPainMap(state.painLevels) + ' / 근육통:' + formatDomsMap(state.domsLevels) + '\n\n판정: [적정/주의/과부하] - 코치 말투 한 줄\n다음 세션: [증량/유지/감량] - 조건 한 줄\n오늘 밤 액션: 핵심 2가지';
       }
-      return '[역할] EPL 1군 피지컬 코치 구어체.\n[오늘 휴식 여부] ' + (state.todayRestDay ? 'YES' : 'NO') + '\n[목표시간] ' + '목표 시간 ' + state.durationPref + '분\n[RPE 상한] ' + snap.rpeCap + ' · 볼륨:' + snap.direction + '\n[원칙] ' + offRule + '\n[프로필] ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + (getMdDirectionText() ? ' · ' + getMdDirectionText() : '') + '\n[점수] ' + (sc!==null?sc+'점':'오늘 아침 체크가 없다. 옛 아침 점수나 오늘 세션 횟수·부하를 사실처럼 말하지 말고 오늘 아침 체크가 없다고만 해') + '\n[전날 RPE] ' + (sc !== null ? yestPostRpeTxt : '오늘 아침 체크가 없다') + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + subTxt + '\n[기준 중량] ' + big3Txt + '\n[오늘 이미 완료한 세션]\n' + (sc !== null ? completedSessTxt : '오늘 아침 체크가 없다') + '\n\n오늘의 판단\n요약: ...\n메인 블록\n요약: ...\n- 종목명 | 3바퀴×횟수 | RPE | 실행 큐\n대체: 종목명 | 세트/시간 | RPE\n근거: ...';
+      return '[역할] EPL 1군 피지컬 코치 구어체.\n[오늘 휴식 여부] ' + (state.todayRestDay ? 'YES' : 'NO') + '\n[목표시간] ' + '목표 시간 ' + state.durationPref + '분\n[RPE 상한] ' + snap.rpeCap + ' · 볼륨:' + snap.direction + '\n[원칙] ' + offRule + '\n[프로필] ' + state.role + ' · ' + state.style + ' · ' + modeKo + '(' + state.phase + ') · ' + getMdContextText() + (getMdDirectionText() ? ' · ' + getMdDirectionText() : '') + '\n[점수] ' + (sc!==null?sc+'점':'오늘 아침 체크가 없다. 옛 아침 점수나 오늘 세션 횟수·부하를 사실처럼 말하지 말고 오늘 아침 체크가 없다고만 해') + '\n[전날 RPE] ' + (sc !== null ? yestPostRpeTxt : '오늘 아침 체크가 없다') + '\n[통증/제외] ' + formatPainMap(state.painLevels) + ' / ' + subTxt + '\n[기준 중량] ' + big3Txt + '\n[오늘 이미 완료한 세션]\n' + (sc !== null ? completedSessTxt : '오늘 아침 체크가 없다') + '\n\n오늘의 판단\n요약: ...\n메인 블록\n요약: ...\n- 종목명 | 3세트×횟수 | RPE | 실행 큐\n대체: 종목명 | 세트/시간 | RPE\n근거: ...';
     }
 
     function buildNutritionPrompt() {
@@ -1472,7 +1472,7 @@ function extractExerciseCard(line) {
         var blocksHtml = structuredData.blocks.map(function(blk, bIdx){
           var cardsHtml = (blk.exercises || []).filter(function(ex){return !isGuidanceItem(ex&&(ex.name||ex.title||""));}).map(function(ex, eIdx){
             var exKey = todayPrefix + '_s_' + bIdx + '_' + eIdx;
-            var metaBase = (ex.sets ? (ex.sets + '바퀴×' + (ex.reps || '') + ' · ') : '') + 'RPE ' + (ex.rpe || '-') + (ex.minutes ? (' · ' + ex.minutes + '분') : '');
+            var metaBase = (ex.sets ? (ex.sets + '세트×' + (ex.reps || '') + ' · ') : '') + 'RPE ' + (ex.rpe || '-') + (ex.minutes ? (' · ' + ex.minutes + '분') : '');
             var altObj = getNoEquipmentFallback(ex.name, metaBase, usedAlt);
             var useAlt = Boolean(altObj && (state.cardAltState || {})[exKey]);
             var title = useAlt ? altObj.name : ex.name;
@@ -1970,7 +1970,7 @@ function extractExerciseCard(line) {
 /* audit-fix-1: coach */
 (function(){
 function txt(el){return (el&&el.textContent||'').replace(/\s+/g,' ').trim();}
-if(typeof buildPhysicalPrompt==='function'&&!buildPhysicalPrompt.__audit1){var bp=buildPhysicalPrompt;buildPhysicalPrompt=function(){var p=bp.apply(this,arguments);return p+'\n[형식 고정] 반드시 준비운동/메인운동/보조운동/마무리 4블록을 모두 포함하고 각 블록 제목에 소요시간을 적어라. 종목마다 세트×횟수(또는 초)와 소요시간(분)을 함께 적고, 블록 시간 합=종목 시간 합, 전체 시간=블록 합이 되게 계산하라. 횟수가 빈 표기(예: 1바퀴×/7분) 금지, 한 바퀴면 1세트 × 종목별 횟수 · 총 7분으로 써라. 포인트는 휴식 한 단어가 아니라 자세·호흡·강도 기준을 한 문장으로 써라. 도구 없음 대체 종목도 원래 세트×횟수·시간을 그대로 유지하라. 종목 이름은 선수가 바로 아는 자연스러운 이름으로 써라(예: 흉추 회전 쿼드러패드→네발기기 흉추 회전, 앉아서 하는 발목 펌프 운동→발목 펌프, 벽 기댄 무릎 굽힌 발목 버티기→벽 스쿼트 발목 아이소메트릭). 효과 설명은 목적에 맞춰 수행 능력을 보강 같은 템플릿 문장 금지, 종목마다 어떤 부위·움직임에 왜 좋은지 쉽게 한 문장으로 써라.';};buildPhysicalPrompt.__audit1=1;}
+if(typeof buildPhysicalPrompt==='function'&&!buildPhysicalPrompt.__audit1){var bp=buildPhysicalPrompt;buildPhysicalPrompt=function(){var p=bp.apply(this,arguments);return p+'\n[형식 고정] 반드시 준비운동/메인운동/보조운동/마무리 4블록을 모두 포함하고 각 블록 제목에 소요시간을 적어라. 종목마다 세트×횟수(또는 초)와 소요시간(분)을 함께 적고, 블록 시간 합=종목 시간 합, 전체 시간=블록 합이 되게 계산하라. 횟수가 빈 표기(예: 1세트×/7분) 금지, 한 바퀴면 1세트 × 종목별 횟수 · 총 7분으로 써라. 포인트는 휴식 한 단어가 아니라 자세·호흡·강도 기준을 한 문장으로 써라. 도구 없음 대체 종목도 원래 세트×횟수·시간을 그대로 유지하라. 종목 이름은 선수가 바로 아는 자연스러운 이름으로 써라(예: 흉추 회전 쿼드러패드→네발기기 흉추 회전, 앉아서 하는 발목 펌프 운동→발목 펌프, 벽 기댄 무릎 굽힌 발목 버티기→벽 스쿼트 발목 아이소메트릭). 효과 설명은 목적에 맞춰 수행 능력을 보강 같은 템플릿 문장 금지, 종목마다 어떤 부위·움직임에 왜 좋은지 쉽게 한 문장으로 써라.';};buildPhysicalPrompt.__audit1=1;}
 function classify(name){if(/스트레칭|호흡|이완|쿨다운|마무리|폼롤|마사지/.test(name))return 3;if(/워밍|준비|모빌리티|가동|활성|동적/.test(name))return 0;if(/보조|코어|플랭크|데드버그|버드독|둔근|햄스트링|종아리|발목/.test(name))return 2;return 1;}
 function mins(card){var a=txt(card).match(/(\d+)\s*분/g);return a?+a[a.length-1].match(/\d+/)[0]:0;}
 var busy=false;
@@ -2559,4 +2559,4 @@ body{background-color:var(--cc-bg)!important;color:var(--cc-ink)!important}
 <style>/*dark toast pill is light, so its text is dark*/html.dark-theme #app .app-toast,html.dark-theme #app .app-toast *{color:#0f172a!important;-webkit-text-fill-color:#0f172a!important}</style>
 <style>@media(prefers-color-scheme:dark){html:not(.light-theme) #app .app-toast,html:not(.light-theme) #app .app-toast *{color:#0f172a!important;-webkit-text-fill-color:#0f172a!important}}</style>
 <script>/*처방-반응 학습 연결: 저장된 이전 prediction을 다음 프롬프트에 포함*/(function(){try{if(window.__ccPredLink)return;window.__ccPredLink=1;var o=buildPhysicalPrompt;buildPhysicalPrompt=function(){var p=o();try{var d=(typeof db!=='undefined'&&db&&db.lastPhysicalData)||null;var pr=d&&d.prediction;if(pr)p+='\n[이전 처방 예측] 예상 RPE '+(pr.expectedRpe!=null?pr.expectedRpe:'')+', 예상 근육통 '+(pr.expectedSoreness||'')+', 자극 '+((pr.stimulus||[]).join('/')||'')+', 조정 기준 '+(pr.adjustRule||'');}catch(e){}return p;};}catch(e){}})();</script>
-<script src="/upgrade7.js?v=14"></script>
+<script src="/upgrade7.js?v=15"></script>
