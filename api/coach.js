@@ -2040,8 +2040,8 @@ function cc2Context(prompt) {
     else learning = 'keep';
   } else if (actualRpe !== null || soreness !== null) learning = 'actual-only';
   let painStage = '안정', painCap = null;
-  if (maxPain >= 5) { painStage = '높음·고부하 제외'; painCap = 5; }
-  else if (maxPain >= 3) { painStage = '중간·부하 축소'; painCap = 6; }
+  if (maxPain >= 3) { painStage = '높음·고부하 제외'; painCap = 5; }
+  else if (maxPain >= 2) { painStage = '중간·부하 축소'; painCap = 6; }
   else if (maxPain >= 1) { painStage = '가벼움·등척성/경량'; painCap = 7; }
   return {
     text: t, pains: pains, maxPain: maxPain, prevRpe: prevRpe, actualRpe: actualRpe,
